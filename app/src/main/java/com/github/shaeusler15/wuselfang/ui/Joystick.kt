@@ -2,7 +2,7 @@ package com.github.shaeusler15.wuselfang.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -63,15 +63,27 @@ fun Joystick(value: MutableState<Vec2>, modifier: Modifier = Modifier) {
                     value.value = Vec2.ZERO
                 }
 
-                detectDragGestures(
-                    onDragStart = { offset -> update(offset) },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        update(change.position)
-                    },
-                    onDragEnd = { reset() },
-                    onDragCancel = { reset() }
-                )
+                // Direkt auf Berührung reagieren (auch Tippen + Halten in
+                // eine Richtung), nicht erst nach Drag-Schwelle.
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        update(down.position)
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) {
+                                pressed = false
+                            } else {
+                                change.consume()
+                                update(change.position)
+                            }
+                        }
+                        reset()
+                    }
+                }
             },
         contentAlignment = Alignment.Center
     ) {

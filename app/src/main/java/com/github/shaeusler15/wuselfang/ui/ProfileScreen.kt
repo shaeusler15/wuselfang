@@ -59,9 +59,8 @@ fun ProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = "Wuselfang 🐾",
@@ -79,15 +78,22 @@ fun ProfileScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(210.dp)
+                .height(168.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color(0xFFEAF7E3))
                 .border(2.dp, Color(0xFFB8E4C0), RoundedCornerShape(28.dp)),
             contentAlignment = Alignment.Center
         ) {
-            FigurePreview(figure = figure, modifier = Modifier.size(190.dp))
+            FigurePreview(figure = figure, modifier = Modifier.size(150.dp))
         }
 
+        // Nur die Optionen scrollen – die Figur oben bleibt immer sichtbar.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         OutlinedTextField(
             value = profile.name,
             onValueChange = { newName ->
@@ -174,18 +180,6 @@ fun ProfileScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Button(
-            onClick = onPlay,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(62.dp),
-            shape = RoundedCornerShape(31.dp)
-        ) {
-            Text("Mit Bots spielen! 🐾", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        }
-
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)),
             shape = RoundedCornerShape(20.dp),
@@ -201,7 +195,18 @@ fun ProfileScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(4.dp))
+        }
+
+        Button(
+            onClick = onPlay,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp),
+            shape = RoundedCornerShape(31.dp)
+        ) {
+            Text("Mit Bots spielen! 🐾", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
