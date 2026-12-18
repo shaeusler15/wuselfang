@@ -1,0 +1,798 @@
+package com.github.shaeusler15.wuselfang.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.PlayerProfile
+import com.github.shaeusler15.wuselfang.core.Role
+import com.github.shaeusler15.wuselfang.core.Vec2
+import com.github.shaeusler15.wuselfang.data.JoystickSide
+import com.github.shaeusler15.wuselfang.net.ClientSession
+import com.github.shaeusler15.wuselfang.net.GameAdvertiser
+import com.github.shaeusler15.wuselfang.net.GameBrowser
+import com.github.shaeusler15.wuselfang.net.HostSession
+import com.github.shaeusler15.wuselfang.net.NetPhase
+import com.github.shaeusler15.wuselfang.net.NetUtil
+import com.github.shaeusler15.wuselfang.net.Protocol
+import kotlin.math.ceil
+import kotlin.math.exp
+
+private val INK = Color(0xFF3B2F2F)
+private val GREEN_DARK = Color(0xFF2E7D4F)
+private val GREEN_BG = Color(0xFFEAF7E3)
+private val SAND_BORDER = Color(0xFFE8DFCF)
+
+// ================= Host =================
+
+@Composable
+fun HostScreen(
+    profile: PlayerProfile,
+    joystickSide: JoystickSide,
+    onExit: () -> Unit
+) {
+    val context = LocalContext.current
+    val session = remember { HostSession(profile) }
+    val advertiser = remember { GameAdvertiser(context.applicationContext) }
+
+    DisposableEffect(Unit) {
+        session.start()
+        advertiser.start(profile.name)
+        onDispose {
+            advertiser.stop()
+            session.close()
+        }
+    }
+
+    val state = session.state
+    when (state.phase) {
+        NetPhase.LOBBY -> HostLobby(
+            state = state,
+            onRoundSeconds = session::setRoundSeconds,
+            onBotCount = session::setBotCount,
+            onStart = session::startRound,
+            onExit = onExit
+        )
+
+        NetPhase.RUNNING -> NetGameView(
+            players = state.players,
+            snapshot = state.snapshot,
+            snapshotAtNanos = 0L,
+            ownId = session.ownId,
+            catchCounter = state.catchCounter,
+            message = state.message,
+            joystickSide = joystickSide,
+            onSendInput = session::setLocalInput,
+            onDash = session::requestLocalDash,
+            onLeave = onExit
+        )
+
+        NetPhase.ENDED -> ResultScreen(
+            entries = resultEntries(state.ranking, state.players, session.ownId),
+            onAgain = session::startRound,
+            onSecondary = session::backToLobby,
+            secondaryLabel = "Zur Lobby",
+            onHome = onExit,
+            homeLabel = "Lobby verlassen"
+        )
+
+        NetPhase.ERROR -> MessageScreen(
+            title = "Hoppla! 🙈",
+            text = state.message ?: "Das Spiel konnte nicht erstellt werden.",
+            buttonLabel = "Zum Start",
+            onButton = onExit
+        )
+
+        else -> MessageScreen(
+            title = "Wuselfang 🐾",
+            text = "Einen Moment …",
+            buttonLabel = "Zum Start",
+            onButton = onExit
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HostLobby(
+    state: HostSession.State,
+    onRoundSeconds: (Int) -> Unit,
+    onBotCount: (Int) -> Unit,
+    onStart: () -> Unit,
+    onExit: () -> Unit
+) {
+    val participants = state.players.size + state.botCount
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Spiel erstellt! 🎉", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
+        Text(
+            "Alle im gleichen WLAN sehen dein Spiel automatisch unter " +
+                "„Spiel beitreten“. Falls nicht: Raumcode oder IP eintippen.",
+            fontSize = 16.sp,
+            color = Color(0xFF5D5348)
+        )
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)),
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("Raumcode", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5D5348))
+                Text(
+                    state.roomCode,
+                    fontSize = 52.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = INK
+                )
+                Text(
+                    "Deine IP: ${state.ip ?: "unbekannt – WLAN an?"}",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = INK
+                )
+                Text(
+                    "Tipp: Ohne WLAN geht auch ein Handy-Hotspot – alle verbinden sich damit.",
+                    fontSize = 14.sp,
+                    color = Color(0xFF5D5348)
+                )
+            }
+        }
+
+        if (state.message != null) {
+            Text(state.message, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE63946))
+        }
+
+        Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+        PlayerList(players = state.players, ownId = HostSession.HOST_ID)
+
+        Text("Rundendauer", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(60, 90, 120).forEach { seconds ->
+                FilterChip(
+                    selected = state.roundSeconds == seconds,
+                    onClick = { onRoundSeconds(seconds) },
+                    label = { Text("$seconds s", fontSize = 17.sp) }
+                )
+            }
+        }
+
+        Text("Bots zum Auffüllen 🤖", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            OutlinedButton(
+                onClick = { onBotCount(state.botCount - 1) },
+                enabled = state.botCount > 0,
+                modifier = Modifier.size(56.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) { Text("−", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            Text(
+                state.botCount.toString(),
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = INK
+            )
+            OutlinedButton(
+                onClick = { onBotCount(state.botCount + 1) },
+                enabled = state.botCount < 8,
+                modifier = Modifier.size(56.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) { Text("+", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            Text(
+                "macht auch zu zweit Spaß!",
+                fontSize = 15.sp,
+                color = Color(0xFF5D5348)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = onStart,
+            enabled = participants >= 2,
+            modifier = Modifier.fillMaxWidth().height(62.dp),
+            shape = RoundedCornerShape(31.dp)
+        ) {
+            Text(
+                if (participants >= 2) {
+                    "Los geht's! ($participants Teilnehmer) 🐾"
+                } else {
+                    "Warte auf Mitspieler …"
+                },
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        OutlinedButton(
+            onClick = onExit,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(27.dp)
+        ) {
+            Text("Lobby verlassen", fontSize = 17.sp)
+        }
+    }
+}
+
+// ================= Client / Beitreten =================
+
+@Composable
+fun JoinScreen(
+    profile: PlayerProfile,
+    joystickSide: JoystickSide,
+    onExit: () -> Unit
+) {
+    val context = LocalContext.current
+    val browser = remember { GameBrowser(context.applicationContext) }
+    var session by remember { mutableStateOf<ClientSession?>(null) }
+    val sessionState = rememberUpdatedState(session)
+
+    DisposableEffect(Unit) {
+        browser.start()
+        onDispose {
+            browser.stop()
+            sessionState.value?.leave()
+        }
+    }
+
+    fun connect(ip: String, port: Int) {
+        browser.stop()
+        val newSession = ClientSession(profile)
+        session = newSession
+        newSession.connect(ip, port)
+    }
+
+    fun resetToSearch() {
+        session?.leave()
+        session = null
+        browser.start()
+    }
+
+    val currentSession = session
+    if (currentSession == null) {
+        JoinSearch(
+            browser = browser,
+            onConnect = { ip, port -> connect(ip, port) },
+            onExit = onExit
+        )
+        return
+    }
+
+    val state = currentSession.state
+    when (state.phase) {
+        NetPhase.CONNECTING -> MessageScreen(
+            title = "Verbinde … 📡",
+            text = "Ich klopfe beim Host an.",
+            buttonLabel = "Abbrechen",
+            onButton = { resetToSearch() }
+        )
+
+        NetPhase.LOBBY -> ClientLobby(
+            state = state,
+            onLeave = { resetToSearch() }
+        )
+
+        NetPhase.RUNNING -> NetGameView(
+            players = state.players,
+            snapshot = state.snapshot,
+            snapshotAtNanos = state.snapshotAtNanos,
+            ownId = state.ownId,
+            catchCounter = state.catchCounter,
+            message = null,
+            joystickSide = joystickSide,
+            onSendInput = currentSession::sendInput,
+            onDash = currentSession::requestDash,
+            onLeave = onExit
+        )
+
+        NetPhase.ENDED -> ResultScreen(
+            entries = resultEntries(state.ranking, state.players, state.ownId),
+            onAgain = null,
+            waitingText = "Warte, ob der Host nochmal startet … ⏳",
+            onHome = onExit,
+            homeLabel = "Lobby verlassen"
+        )
+
+        NetPhase.DISCONNECTED, NetPhase.ERROR -> MessageScreen(
+            title = "Verbindung weg 🙈",
+            text = state.message ?: "Die Verbindung ist abgebrochen.",
+            buttonLabel = "Nochmal suchen",
+            onButton = { resetToSearch() },
+            secondaryLabel = "Zum Start",
+            onSecondary = onExit
+        )
+
+        NetPhase.CLOSED -> MessageScreen(
+            title = "Wuselfang 🐾",
+            text = "Bis bald!",
+            buttonLabel = "Zum Start",
+            onButton = onExit
+        )
+    }
+}
+
+@Composable
+private fun JoinSearch(
+    browser: GameBrowser,
+    onConnect: (String, Int) -> Unit,
+    onExit: () -> Unit
+) {
+    var manualInput by remember { mutableStateOf("") }
+    var manualError by remember { mutableStateOf<String?>(null) }
+    val ownIp = remember { NetUtil.localIpv4() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Spiel beitreten 🐾", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
+        Text(
+            if (browser.searching) {
+                "Ich suche offene Spiele in deinem WLAN … 📡"
+            } else {
+                "Suche angehalten."
+            },
+            fontSize = 16.sp,
+            color = Color(0xFF5D5348)
+        )
+
+        if (browser.games.isEmpty()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "Noch kein Spiel gefunden. Hat jemand schon „Spiel erstellen“ " +
+                        "gedrückt? Seid ihr im gleichen WLAN (oder Hotspot)? " +
+                        "Gäste-WLANs trennen Geräte oft – dann hilft ein Hotspot.",
+                    modifier = Modifier.padding(16.dp),
+                    fontSize = 15.sp,
+                    color = Color(0xFF5D5348)
+                )
+            }
+        } else {
+            browser.games.forEach { game ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White)
+                        .border(1.5.dp, SAND_BORDER, RoundedCornerShape(20.dp))
+                        .clickable { onConnect(game.ip, game.port) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🎮", fontSize = 30.sp)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Spiel von ${game.hostName}",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = INK
+                        )
+                        Text(game.ip, fontSize = 14.sp, color = Color(0xFF5D5348))
+                    }
+                    Text("Beitreten ›", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Text("Oder Raumcode / IP eintippen", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+        OutlinedTextField(
+            value = manualInput,
+            onValueChange = {
+                manualInput = it
+                manualError = null
+            },
+            label = { Text("z. B. 042 oder 192.168.1.42") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (manualError != null) {
+            Text(manualError!!, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE63946))
+        }
+        Button(
+            onClick = {
+                val parsed = NetUtil.parseHostInput(manualInput, ownIp)
+                if (parsed == null) {
+                    manualError = "Das sieht nicht nach Raumcode oder IP aus. " +
+                        "Raumcode = 3 Ziffern vom Host-Handy."
+                } else {
+                    onConnect(parsed.first, parsed.second)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(58.dp),
+            shape = RoundedCornerShape(29.dp)
+        ) {
+            Text("Verbinden 📡", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        }
+        OutlinedButton(
+            onClick = onExit,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(27.dp)
+        ) {
+            Text("Zum Start", fontSize = 17.sp)
+        }
+    }
+}
+
+@Composable
+private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Du bist drin! 🎉", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
+        Text(
+            "Raumcode ${state.roomCode} · Runde ${state.roundSeconds} s" +
+                if (state.botCount > 0) " · ${state.botCount} Bots 🤖" else "",
+            fontSize = 16.sp,
+            color = Color(0xFF5D5348)
+        )
+        Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+        PlayerList(players = state.players, ownId = state.ownId)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = GREEN_BG),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                "Warte, bis der Host auf „Los geht's!“ drückt … ⏳",
+                modifier = Modifier.padding(16.dp),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = INK
+            )
+        }
+        OutlinedButton(
+            onClick = onLeave,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(27.dp)
+        ) {
+            Text("Lobby verlassen", fontSize = 17.sp)
+        }
+    }
+}
+
+// ================= Gemeinsame Bausteine =================
+
+@Composable
+private fun PlayerList(players: List<Protocol.NetPlayer>, ownId: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        players.forEach { player ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (player.id == ownId) GREEN_BG else Color.White)
+                    .border(
+                        1.5.dp,
+                        if (player.id == ownId) Color(0xFF8FD694) else SAND_BORDER,
+                        RoundedCornerShape(18.dp)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FigurePreview(figure = player.figure, modifier = Modifier.size(46.dp))
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = player.name +
+                        (if (player.id == ownId) " (du)" else "") +
+                        (if (player.isHost) " 👑" else "") +
+                        (if (player.isBot) " 🤖" else ""),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = INK
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageScreen(
+    title: String,
+    text: String,
+    buttonLabel: String,
+    onButton: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Spacer(modifier = Modifier.height(40.dp))
+        Text(title, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
+        Text(text, fontSize = 18.sp, color = INK)
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(
+            onClick = onButton,
+            modifier = Modifier.fillMaxWidth().height(58.dp),
+            shape = RoundedCornerShape(29.dp)
+        ) {
+            Text(buttonLabel, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        }
+        if (secondaryLabel != null && onSecondary != null) {
+            OutlinedButton(
+                onClick = onSecondary,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(27.dp)
+            ) {
+                Text(secondaryLabel, fontSize = 17.sp)
+            }
+        }
+    }
+}
+
+private fun resultEntries(
+    ranking: List<Protocol.RankEntry>,
+    players: List<Protocol.NetPlayer>,
+    ownId: Int
+): List<ResultEntry> = ranking.map { entry ->
+    val player = players.firstOrNull { it.id == entry.id }
+    ResultEntry(
+        name = player?.name ?: "Wusel",
+        figure = player?.figure ?: com.github.shaeusler15.wuselfang.core.FigureConfig(),
+        score = entry.score,
+        isOwn = entry.id == ownId
+    )
+}
+
+/**
+ * Spielansicht fürs LAN (Host und Client gleich): rendert den letzten
+ * Snapshot des Hosts mit Glättung zwischen den Positionen.
+ */
+@Composable
+private fun NetGameView(
+    players: List<Protocol.NetPlayer>,
+    snapshot: Protocol.Snapshot?,
+    snapshotAtNanos: Long,
+    ownId: Int,
+    catchCounter: Int,
+    message: String?,
+    joystickSide: JoystickSide,
+    onSendInput: (Vec2) -> Unit,
+    onDash: () -> Unit,
+    onLeave: () -> Unit
+) {
+    val joystickValue = remember { mutableStateOf(Vec2.ZERO) }
+    val arenaTouchValue = remember { mutableStateOf(Vec2.ZERO) }
+    val displayPositions = remember { HashMap<Int, Vec2>() }
+    var tick by remember { mutableIntStateOf(0) }
+
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(catchCounter) {
+        if (catchCounter > 0) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    val snapshotState = rememberUpdatedState(snapshot)
+    val sendInputState = rememberUpdatedState(onSendInput)
+
+    LaunchedEffect(Unit) {
+        var lastFrame = 0L
+        var sinceSend = 1.0
+        while (true) {
+            withFrameNanos { frame ->
+                val dt = if (lastFrame == 0L) {
+                    0.016
+                } else {
+                    ((frame - lastFrame) / 1_000_000_000.0).coerceIn(0.0, 0.05)
+                }
+                lastFrame = frame
+
+                // Positionen sanft zum Snapshot ziehen (Interpolation).
+                val snap = snapshotState.value
+                if (snap != null) {
+                    val alpha = 1.0 - exp(-dt * 14.0)
+                    val seen = HashSet<Int>()
+                    snap.players.forEach { snapPlayer ->
+                        seen += snapPlayer.id
+                        val target = Vec2(snapPlayer.x, snapPlayer.y)
+                        val current = displayPositions[snapPlayer.id]
+                        displayPositions[snapPlayer.id] = when {
+                            current == null -> target
+                            current.distanceTo(target) > 35.0 -> target
+                            else -> current + (target - current) * alpha
+                        }
+                    }
+                    displayPositions.keys.retainAll(seen)
+                }
+
+                // Eingabe ~20×/s an den Host (bzw. in die Host-Simulation).
+                sinceSend += dt
+                if (sinceSend >= 0.05) {
+                    sinceSend = 0.0
+                    val move = if (joystickValue.value.length > 0.05) {
+                        joystickValue.value
+                    } else {
+                        arenaTouchValue.value
+                    }
+                    sendInputState.value(move)
+                }
+                tick++
+            }
+        }
+    }
+    if (tick < 0) return
+
+    val snap = snapshot
+    val ownSnap = snap?.players?.firstOrNull { it.id == ownId }
+    val ageSeconds = if (snapshotAtNanos == 0L) {
+        0.0
+    } else {
+        ((System.nanoTime() - snapshotAtNanos) / 1_000_000_000.0).coerceIn(0.0, 1.0)
+    }
+    val timeLeft = ((snap?.timeLeft ?: 0.0) - ageSeconds).coerceAtLeast(0.0)
+    val secondsLeft = ceil(timeLeft).toInt()
+    val timeText = "%d:%02d".format(secondsLeft / 60, secondsLeft % 60)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("⏰ $timeText", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK)
+            Spacer(modifier = Modifier.width(16.dp))
+            Text("⭐ ${ownSnap?.score?.toInt() ?: 0}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK)
+            Spacer(modifier = Modifier.weight(1f))
+            TextButton(onClick = onLeave) { Text("Verlassen") }
+        }
+
+        val hint = when {
+            snap == null -> "Verbinde … 📡"
+            ownSnap == null -> "Du schaust zu 👀"
+            ownSnap.role == Role.CATCHER -> "Du bist der Fänger! Fang die anderen! 🏃"
+            ownSnap.immune -> "Du bist kurz geschützt ✨"
+            else -> "Lauf weg vom roten Schal!"
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    if (ownSnap?.role == Role.CATCHER) Color(0xFFFFE0E0) else GREEN_BG
+                )
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(hint, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = INK)
+        }
+        if (message != null) {
+            Text(
+                message,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF5D5348),
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+
+        val renderPlayers = if (snap == null) {
+            emptyList()
+        } else {
+            snap.players.mapNotNull { snapPlayer ->
+                val meta = players.firstOrNull { it.id == snapPlayer.id }
+                    ?: return@mapNotNull null
+                RenderPlayer(
+                    id = snapPlayer.id,
+                    name = meta.name,
+                    figure = meta.figure,
+                    pos = displayPositions[snapPlayer.id]
+                        ?: Vec2(snapPlayer.x, snapPlayer.y),
+                    vel = Vec2(snapPlayer.vx, snapPlayer.vy),
+                    role = snapPlayer.role,
+                    immune = snapPlayer.immune
+                )
+            }
+        }
+        ArenaCanvas(
+            players = renderPlayers,
+            fieldRadius = snap?.fieldRadius ?: 55.0,
+            time = (snap?.time ?: 0.0) + ageSeconds,
+            ownId = ownId,
+            inputVector = if (joystickValue.value.length > 0.05) {
+                joystickValue.value
+            } else {
+                arenaTouchValue.value
+            },
+            onTouchInput = { arenaTouchValue.value = it },
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        )
+
+        val dashRemaining = ((ownSnap?.dashReadyIn ?: 0.0) - ageSeconds).coerceAtLeast(0.0)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (joystickSide == JoystickSide.LEFT) {
+                Joystick(value = joystickValue)
+                Spacer(modifier = Modifier.weight(1f))
+                DashButton(
+                    ready = dashRemaining <= 0.0,
+                    remainingSeconds = dashRemaining,
+                    onDash = onDash
+                )
+            } else {
+                DashButton(
+                    ready = dashRemaining <= 0.0,
+                    remainingSeconds = dashRemaining,
+                    onDash = onDash
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Joystick(value = joystickValue)
+            }
+        }
+    }
+}

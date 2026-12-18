@@ -1,30 +1,54 @@
 # Wuselfang 🐾
 
 Fangen spielen mit niedlichen Wuseln – als Android-App, ganz ohne
-Internet, Konto oder Server. Später spielen alle im gleichen WLAN
+Internet, Konto oder Server. Alle spielen im gleichen WLAN
 miteinander (wie auf dem Schulhof, nur digital), das Spielfeld ist
 eine runde Wiese, die mit der Spielerzahl wächst.
 
-## Was die App aktuell kann (Sprint 1)
+## Was die App aktuell kann (Sprint 2)
 
 - **Figur-Editor:** Name eingeben und die eigene Figur gestalten –
   Körperfarbe, Körperform (Kugelrund, Ei, Würfelchen, Birne),
   Ohren/Hörnchen/Fühler, Augen, Mund und Accessoire wie Schleife,
   Käppi oder Partyhut. Mit Live-Vorschau, alles wird lokal auf dem
   Handy gespeichert.
-- **Klassisch gegen Bots:** Du spielst gegen Mimi, Poldi, Lotti,
-  Fips und Nono auf der runden Wiese. Einer ist der Fänger – zu
-  erkennen am roten Schal und am hüpfenden „!“ über dem Kopf.
-- **Steuerung:** Analoger Joystick (Seite einstellbar) plus
-  „Flitz!“-Dash mit 4 Sekunden Abklingzeit.
-- **Regeln:** 90-Sekunden-Runden, Fänger ist ein bisschen schneller,
-  nach einem Fang gibt es eine Schrecksekunde und kurze Schutzzeit,
-  Punkte fürs Überleben und für jeden Fang. Am Ende gibt es ein
-  Podium mit Rangliste.
-- **Noch nicht dabei:** Mit Freunden im gleichen WLAN spielen
-  (Sprint 2) und die weiteren Modi Infektion, Versteinern,
+- **Mit Freunden im WLAN (Klassisch):** Einer erstellt das Spiel,
+  alle anderen treten bei – ganz ohne Internet, Konto oder Server.
+  Siehe Anleitung unten.
+- **Mit Bots üben:** Du spielst gegen Mimi, Poldi, Lotti, Fips und
+  Nono auf der runden Wiese. Einer ist der Fänger – zu erkennen am
+  roten Schal und am hüpfenden „!“ über dem Kopf.
+- **Steuerung:** Analoger Joystick (Seite einstellbar), Finger aufs
+  Feld halten geht auch, plus „Flitz!“-Dash mit 4 Sekunden
+  Abklingzeit.
+- **Regeln:** 60/90/120-Sekunden-Runden, Fänger ist ein bisschen
+  schneller, nach einem Fang gibt es eine Schrecksekunde und kurze
+  Schutzzeit, Punkte fürs Überleben und für jeden Fang. Am Ende gibt
+  es ein Podium mit Rangliste, der Host kann direkt nochmal starten.
+- **Noch nicht dabei:** Die weiteren Modi Infektion, Versteinern,
   Kronenklau und Bombenfangen. Die komplette Planung steht in
   [`docs/SPEC.md`](docs/SPEC.md).
+
+## Zu zweit (oder mehr) spielen – so geht's
+
+1. **Gleiches WLAN:** Alle Handys müssen im selben WLAN sein.
+   Kein WLAN da? Ein Handy macht einen **Hotspot** auf, alle anderen
+   verbinden sich damit – geht auch im Park oder Zug.
+   Achtung: Viele **Gäste-WLANs** trennen Geräte voneinander, dann
+   finden sich die Handys nicht – Hotspot nehmen.
+2. **Host:** Auf einem Handy „Spiel erstellen“ drücken. Rundendauer
+   wählen und Bots einstellen (4 sind voreingestellt, damit es auch
+   zu zweit wuselig wird).
+3. **Mitspieler:** Auf den anderen Handys „Spiel beitreten“ drücken.
+   Das offene Spiel erscheint automatisch in der Liste – antippen,
+   fertig. Falls nicht: den **Raumcode** (3 Ziffern) oder die **IP**
+   vom Host-Handy eintippen.
+4. **Start:** Der Host drückt „Los geht's!“, wenn alle in der Lobby
+   sind. Späteinsteiger können auch während der Runde noch
+   dazukommen.
+5. Nach der Runde kann der Host „Nochmal!“ drücken oder alle gehen
+   zurück in die Lobby. Geht jemand mitten in der Runde, läuft das
+   Spiel für den Rest weiter.
 
 ## Build
 

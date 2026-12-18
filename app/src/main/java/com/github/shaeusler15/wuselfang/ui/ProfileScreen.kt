@@ -22,6 +22,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -47,7 +48,9 @@ import com.github.shaeusler15.wuselfang.data.StoredProfile
 fun ProfileScreen(
     stored: StoredProfile,
     onChange: (StoredProfile) -> Unit,
-    onPlay: () -> Unit
+    onPlay: () -> Unit,
+    onCreateGame: () -> Unit,
+    onJoinGame: () -> Unit
 ) {
     val profile = stored.profile
     val figure = profile.figure
@@ -78,13 +81,13 @@ fun ProfileScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(168.dp)
+                .height(148.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color(0xFFEAF7E3))
                 .border(2.dp, Color(0xFFB8E4C0), RoundedCornerShape(28.dp)),
             contentAlignment = Alignment.Center
         ) {
-            FigurePreview(figure = figure, modifier = Modifier.size(150.dp))
+            FigurePreview(figure = figure, modifier = Modifier.size(132.dp))
         }
 
         // Nur die Optionen scrollen – die Figur oben bleibt immer sichtbar.
@@ -186,8 +189,9 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Mit Freunden im gleichen WLAN spielen kommt als Nächstes. " +
-                    "Bis dahin übst du mit Mimi, Poldi, Lotti, Fips und Nono – " +
+                text = "Mit Freunden: Einer erstellt das Spiel, alle anderen " +
+                    "treten im gleichen WLAN bei (oder per Handy-Hotspot). " +
+                    "Zum Üben gibt es Mimi, Poldi, Lotti, Fips und Nono – " +
                     "einer von euch ist der Fänger mit dem roten Schal!",
                 modifier = Modifier.padding(16.dp),
                 fontSize = 15.sp,
@@ -199,13 +203,35 @@ fun ProfileScreen(
         }
 
         Button(
+            onClick = onCreateGame,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp),
+            shape = RoundedCornerShape(29.dp)
+        ) {
+            Text("Spiel erstellen 🎉", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Button(
+            onClick = onJoinGame,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp),
+            shape = RoundedCornerShape(29.dp),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFFFB84D),
+                contentColor = Color(0xFF3B2F2F)
+            )
+        ) {
+            Text("Spiel beitreten 🐾", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        OutlinedButton(
             onClick = onPlay,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp),
-            shape = RoundedCornerShape(31.dp)
+                .height(52.dp),
+            shape = RoundedCornerShape(26.dp)
         ) {
-            Text("Mit Bots spielen! 🐾", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Mit Bots üben 🤖", fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

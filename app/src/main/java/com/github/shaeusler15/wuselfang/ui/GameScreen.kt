@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -56,6 +57,7 @@ import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.BotController
+import com.github.shaeusler15.wuselfang.core.botRoster
 import com.github.shaeusler15.wuselfang.core.ClassicMode
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
@@ -77,32 +79,20 @@ import kotlin.random.Random
 
 private const val HUMAN_ID = 0
 
-private fun botPlayers(): List<PlayerState> = listOf(
-    PlayerState(
-        1, "Mimi",
-        FigureConfig(0xFFFF8FA3, BodyShape.ROUND, Ears.ROUND, Eyes.HAPPY, Mouth.CAT, Accessory.BOW),
-        isBot = true
-    ),
-    PlayerState(
-        2, "Poldi",
-        FigureConfig(0xFF6EC6E8, BodyShape.SQUARE, Ears.NONE, Eyes.DOTS, Mouth.GRIN, Accessory.CAP),
-        isBot = true
-    ),
-    PlayerState(
-        3, "Lotti",
-        FigureConfig(0xFF7ED6A5, BodyShape.PEAR, Ears.ANTENNA, Eyes.STARS, Mouth.SMILE, Accessory.FLOWER),
-        isBot = true
-    ),
-    PlayerState(
-        4, "Fips",
-        FigureConfig(0xFFFFF176, BodyShape.OVAL, Ears.HORNS, Eyes.DOTS, Mouth.OPEN, Accessory.PARTY_HAT),
-        isBot = true
-    ),
-    PlayerState(
-        5, "Nono",
-        FigureConfig(0xFFB39DDB, BodyShape.ROUND, Ears.POINTY, Eyes.SLEEPY, Mouth.SMILE, Accessory.GLASSES),
-        isBot = true
-    )
+private fun botPlayers(): List<PlayerState> =
+    botRoster().take(5).mapIndexed { index, botProfile ->
+        PlayerState(index + 1, botProfile.name, botProfile.figure, isBot = true)
+    }
+
+/** Was die Arena zum Zeichnen braucht – egal ob Bot-Spiel oder LAN. */
+data class RenderPlayer(
+    val id: Int,
+    val name: String,
+    val figure: FigureConfig,
+    val pos: Vec2,
+    val vel: Vec2,
+    val role: Role,
+    val immune: Boolean
 )
 
 @Composable
@@ -233,7 +223,20 @@ fun GameScreen(
         }
 
         ArenaCanvas(
-            game = game,
+            players = game.players.map { player ->
+                RenderPlayer(
+                    id = player.id,
+                    name = player.name,
+                    figure = player.figure,
+                    pos = player.pos,
+                    vel = player.vel,
+                    role = player.role,
+                    immune = player.isImmune(game.time)
+                )
+            },
+            fieldRadius = game.fieldRadius,
+            time = game.time,
+            ownId = HUMAN_ID,
             inputVector = if (joystickValue.value.length > 0.05) {
                 joystickValue.value
             } else {
@@ -252,9 +255,17 @@ fun GameScreen(
             if (joystickSide == JoystickSide.LEFT) {
                 Joystick(value = joystickValue)
                 Spacer(modifier = Modifier.weight(1f))
-                DashButton(game = game, human = human, onDash = { dashRequested.value = true })
+                DashButton(
+                    ready = human.dashReady(game.time),
+                    remainingSeconds = (human.dashReadyAt - game.time).coerceAtLeast(0.0),
+                    onDash = { dashRequested.value = true }
+                )
             } else {
-                DashButton(game = game, human = human, onDash = { dashRequested.value = true })
+                DashButton(
+                    ready = human.dashReady(game.time),
+                    remainingSeconds = (human.dashReadyAt - game.time).coerceAtLeast(0.0),
+                    onDash = { dashRequested.value = true }
+                )
                 Spacer(modifier = Modifier.weight(1f))
                 Joystick(value = joystickValue)
             }
@@ -263,9 +274,8 @@ fun GameScreen(
 }
 
 @Composable
-private fun DashButton(game: Game, human: PlayerState, onDash: () -> Unit) {
-    val ready = human.dashReady(game.time)
-    val remaining = (human.dashReadyAt - game.time).coerceAtLeast(0.0)
+fun DashButton(ready: Boolean, remainingSeconds: Double, onDash: () -> Unit) {
+    val remaining = remainingSeconds
     val fraction = if (ready) 1f else (1.0 - remaining / Balance.DASH_COOLDOWN_SECONDS).toFloat()
 
     Box(
@@ -298,12 +308,21 @@ private fun DashButton(game: Game, human: PlayerState, onDash: () -> Unit) {
 }
 
 @Composable
-private fun ArenaCanvas(
-    game: Game,
+fun ArenaCanvas(
+    players: List<RenderPlayer>,
+    fieldRadius: Double,
+    time: Double,
+    ownId: Int,
     inputVector: Vec2,
     onTouchInput: (Vec2) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Aktuelle Werte für den Pointer-Input (dessen Block läuft nur einmal).
+    val ownPosState = rememberUpdatedState(
+        players.firstOrNull { it.id == ownId }?.pos ?: Vec2.ZERO
+    )
+    val fieldRadiusState = rememberUpdatedState(fieldRadius)
+    val onTouchInputState = rememberUpdatedState(onTouchInput)
     val textMeasurer = rememberTextMeasurer()
     // Feste Blümchen-Deko auf der Wiese (deterministisch).
     val flowers = remember {
@@ -330,23 +349,21 @@ private fun ArenaCanvas(
                     var position = down.position
                     while (pressed) {
                         val scale = (min(size.width, size.height) / 2f) /
-                            (game.fieldRadius.toFloat() * 1.07f)
+                            (fieldRadiusState.value.toFloat() * 1.07f)
                         val center = Offset(size.width / 2f, size.height / 2f)
-                        val human = game.playerById(HUMAN_ID)
-                        if (human != null) {
-                            val humanPx = Offset(
-                                center.x + human.pos.x.toFloat() * scale,
-                                center.y + human.pos.y.toFloat() * scale
-                            )
-                            val delta = position - humanPx
-                            val full = min(size.width, size.height) * 0.22f
-                            onTouchInput(
-                                Vec2(
-                                    (delta.x / full).toDouble(),
-                                    (delta.y / full).toDouble()
-                                ).clamped(1.0)
-                            )
-                        }
+                        val ownPos = ownPosState.value
+                        val ownPx = Offset(
+                            center.x + ownPos.x.toFloat() * scale,
+                            center.y + ownPos.y.toFloat() * scale
+                        )
+                        val delta = position - ownPx
+                        val full = min(size.width, size.height) * 0.22f
+                        onTouchInputState.value(
+                            Vec2(
+                                (delta.x / full).toDouble(),
+                                (delta.y / full).toDouble()
+                            ).clamped(1.0)
+                        )
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null || !change.pressed) {
@@ -356,14 +373,14 @@ private fun ArenaCanvas(
                             position = change.position
                         }
                     }
-                    onTouchInput(Vec2.ZERO)
+                    onTouchInputState.value(Vec2.ZERO)
                 }
             }
         }
     ) {
-        val scale = (min(size.width, size.height) / 2f) / (game.fieldRadius.toFloat() * 1.07f)
+        val scale = (min(size.width, size.height) / 2f) / (fieldRadius.toFloat() * 1.07f)
         val center = Offset(size.width / 2f, size.height / 2f)
-        val fieldPx = game.fieldRadius.toFloat() * scale
+        val fieldPx = fieldRadius.toFloat() * scale
 
         fun toPx(pos: Vec2): Offset =
             Offset(center.x + pos.x.toFloat() * scale, center.y + pos.y.toFloat() * scale)
@@ -388,7 +405,7 @@ private fun ArenaCanvas(
 
         val flowerColors = listOf(Color(0xFFFFAFCC), Color(0xFFFFD93D), Color.White)
         flowers.forEach { (pos, colorIndex) ->
-            val px = toPx(pos * game.fieldRadius)
+            val px = toPx(pos * fieldRadius)
             drawCircle(flowerColors[colorIndex], 4.5f, px)
             drawCircle(Color(0xFFFFB703), 2f, px)
         }
@@ -406,7 +423,7 @@ private fun ArenaCanvas(
         )
 
         // Von hinten nach vorne zeichnen (y-Reihenfolge).
-        game.players.sortedBy { it.pos.y }.forEach { player ->
+        players.sortedBy { it.pos.y }.forEach { player ->
             val px = toPx(player.pos)
 
             // Schatten
@@ -417,7 +434,7 @@ private fun ArenaCanvas(
             )
 
             // Eigene Figur markieren
-            if (player.id == HUMAN_ID) {
+            if (player.id == ownId) {
                 drawCircle(
                     color = Color.White.copy(alpha = 0.9f),
                     radius = playerPx * 1.22f,
@@ -427,7 +444,7 @@ private fun ArenaCanvas(
             }
 
             // Schutzblase bei Immunität
-            if (player.isImmune(game.time)) {
+            if (player.immune) {
                 drawCircle(
                     color = Color(0xFF6EC6E8).copy(alpha = 0.35f),
                     radius = playerPx * 1.3f,
@@ -436,7 +453,7 @@ private fun ArenaCanvas(
             }
 
             // Eingabe-Richtung anzeigen (sichtbares Feedback zur Steuerung)
-            if (player.id == HUMAN_ID && inputVector.length > 0.05) {
+            if (player.id == ownId && inputVector.length > 0.05) {
                 val dir = inputVector.normalized()
                 val tip = Offset(
                     px.x + dir.x.toFloat() * playerPx * 1.7f,
@@ -452,7 +469,7 @@ private fun ArenaCanvas(
             }
 
             val speedRatio = (player.vel.length / Balance.BASE_SPEED).coerceIn(0.0, 1.5)
-            val wobble = (sin(game.time * 15.0 + player.id * 1.7) * speedRatio).toFloat()
+            val wobble = (sin(time * 15.0 + player.id * 1.7) * speedRatio).toFloat()
             drawFigure(player.figure, px, playerPx, player.role, wobble)
 
             // Name über der Figur
@@ -475,7 +492,7 @@ private fun ArenaCanvas(
             // Fänger-Ausrufezeichen
             if (player.role == Role.CATCHER) {
                 val bangLayout = textMeasurer.measure(AnnotatedString("!"), bangStyle)
-                val bounce = (sin(game.time * 6.0) * 4.0).toFloat()
+                val bounce = (sin(time * 6.0) * 4.0).toFloat()
                 drawText(
                     bangLayout,
                     topLeft = Offset(
@@ -488,14 +505,42 @@ private fun ArenaCanvas(
     }
 }
 
+/** Ein Eintrag auf dem Podium (Bot-Spiel wie LAN). */
+data class ResultEntry(
+    val name: String,
+    val figure: FigureConfig,
+    val score: Double,
+    val isOwn: Boolean
+)
+
 @Composable
 fun ResultScreen(
     game: Game,
     onAgain: () -> Unit,
     onHome: () -> Unit
 ) {
-    val ranking = game.ranking()
-    val humanRank = ranking.indexOfFirst { it.id == HUMAN_ID } + 1
+    ResultScreen(
+        entries = game.ranking().map { player ->
+            ResultEntry(player.name, player.figure, player.score, player.id == HUMAN_ID)
+        },
+        onAgain = onAgain,
+        onHome = onHome
+    )
+}
+
+@Composable
+fun ResultScreen(
+    entries: List<ResultEntry>,
+    onAgain: (() -> Unit)?,
+    onHome: () -> Unit,
+    againLabel: String = "Nochmal! 🐾",
+    homeLabel: String = "Zum Start",
+    waitingText: String? = null,
+    onSecondary: (() -> Unit)? = null,
+    secondaryLabel: String = ""
+) {
+    val ranking = entries
+    val humanRank = ranking.indexOfFirst { it.isOwn } + 1
     val headline = when (humanRank) {
         1 -> "Du hast gewonnen! 🎉"
         2 -> "Knapp daneben – Platz 2! 🌟"
@@ -530,11 +575,11 @@ fun ResultScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(
-                        if (player.id == HUMAN_ID) Color(0xFFEAF7E3) else Color.White
+                        if (player.isOwn) Color(0xFFEAF7E3) else Color.White
                     )
                     .border(
                         1.5.dp,
-                        if (player.id == HUMAN_ID) Color(0xFF8FD694) else Color(0xFFE8DFCF),
+                        if (player.isOwn) Color(0xFF8FD694) else Color(0xFFE8DFCF),
                         RoundedCornerShape(18.dp)
                     )
                     .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -553,7 +598,7 @@ fun ResultScreen(
                 FigurePreview(figure = player.figure, modifier = Modifier.size(46.dp))
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = player.name + if (player.id == HUMAN_ID) " (du)" else "",
+                    text = player.name + if (player.isOwn) " (du)" else "",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
@@ -564,14 +609,35 @@ fun ResultScreen(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        Button(
-            onClick = onAgain,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp),
-            shape = RoundedCornerShape(30.dp)
-        ) {
-            Text("Nochmal! 🐾", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        if (waitingText != null) {
+            Text(
+                waitingText,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF5D5348)
+            )
+        }
+        if (onAgain != null) {
+            Button(
+                onClick = onAgain,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(60.dp),
+                shape = RoundedCornerShape(30.dp)
+            ) {
+                Text(againLabel, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (onSecondary != null) {
+            OutlinedButton(
+                onClick = onSecondary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                shape = RoundedCornerShape(27.dp)
+            ) {
+                Text(secondaryLabel, fontSize = 17.sp)
+            }
         }
         OutlinedButton(
             onClick = onHome,
@@ -580,7 +646,7 @@ fun ResultScreen(
                 .height(54.dp),
             shape = RoundedCornerShape(27.dp)
         ) {
-            Text("Zum Start", fontSize = 17.sp)
+            Text(homeLabel, fontSize = 17.sp)
         }
     }
 }

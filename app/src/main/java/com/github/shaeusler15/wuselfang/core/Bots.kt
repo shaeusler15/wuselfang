@@ -100,3 +100,39 @@ class BotController(private val random: Random = Random.Default) {
         return Vec2(v.x * c - v.y * s, v.x * s + v.y * c)
     }
 }
+
+/** Die festen Bot-Wusel (Training und LAN-Auffüllung). */
+fun botRoster(): List<PlayerProfile> = listOf(
+    PlayerProfile(
+        "Mimi",
+        FigureConfig(0xFFFF8FA3, BodyShape.ROUND, Ears.ROUND, Eyes.HAPPY, Mouth.CAT, Accessory.BOW)
+    ),
+    PlayerProfile(
+        "Poldi",
+        FigureConfig(0xFF6EC6E8, BodyShape.SQUARE, Ears.NONE, Eyes.DOTS, Mouth.GRIN, Accessory.CAP)
+    ),
+    PlayerProfile(
+        "Lotti",
+        FigureConfig(0xFF7ED6A5, BodyShape.PEAR, Ears.ANTENNA, Eyes.STARS, Mouth.SMILE, Accessory.FLOWER)
+    ),
+    PlayerProfile(
+        "Fips",
+        FigureConfig(0xFFFFF176, BodyShape.OVAL, Ears.HORNS, Eyes.DOTS, Mouth.OPEN, Accessory.PARTY_HAT)
+    ),
+    PlayerProfile(
+        "Nono",
+        FigureConfig(0xFFB39DDB, BodyShape.ROUND, Ears.POINTY, Eyes.SLEEPY, Mouth.SMILE, Accessory.GLASSES)
+    ),
+    PlayerProfile(
+        "Kiki",
+        FigureConfig(0xFFFF7043, BodyShape.PEAR, Ears.POINTY, Eyes.HAPPY, Mouth.GRIN, Accessory.NONE)
+    ),
+    PlayerProfile(
+        "Bodo",
+        FigureConfig(0xFF90A4AE, BodyShape.SQUARE, Ears.ROUND, Eyes.SLEEPY, Mouth.SMILE, Accessory.NONE)
+    ),
+    PlayerProfile(
+        "Tilda",
+        FigureConfig(0xFF4DB6AC, BodyShape.OVAL, Ears.HORNS, Eyes.STARS, Mouth.CAT, Accessory.FLOWER)
+    )
+)

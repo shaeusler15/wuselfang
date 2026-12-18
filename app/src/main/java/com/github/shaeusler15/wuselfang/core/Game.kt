@@ -8,7 +8,7 @@ import kotlin.random.Random
  * genutzt. Der Host ist die Wahrheit: Nur hier werden Fänge entschieden.
  */
 class Game(
-    val players: List<PlayerState>,
+    players: List<PlayerState>,
     val mode: GameMode,
     val roundSeconds: Double = Balance.DEFAULT_ROUND_SECONDS,
     random: Random = Random.Default
@@ -20,7 +20,13 @@ class Game(
     var phase: GamePhase = GamePhase.RUNNING
         private set
 
-    val fieldRadius: Double = Balance.fieldRadiusFor(players.size)
+    // Veränderbar, damit im LAN Spieler mitten in der Runde dazukommen
+    // oder gehen können. Nach außen nur als Liste sichtbar.
+    private val mutablePlayers: MutableList<PlayerState> = players.toMutableList()
+    val players: List<PlayerState> get() = mutablePlayers
+
+    var fieldRadius: Double = Balance.fieldRadiusFor(players.size)
+        private set
 
     val timeLeft: Double get() = (roundSeconds - time).coerceAtLeast(0.0)
 
@@ -43,6 +49,58 @@ class Game(
     }
 
     fun playerById(id: Int): PlayerState? = players.firstOrNull { it.id == id }
+
+    /**
+     * Späteinsteiger (LAN): spawnt am Feldrand, ist kurz immun und
+     * startet mit den Median-Punkten, damit es fair bleibt (Spec).
+     */
+    fun addPlayerLate(player: PlayerState, random: Random = Random.Default) {
+        if (mutablePlayers.any { it.id == player.id }) return
+        val angle = random.nextDouble() * 2.0 * Math.PI
+        val dist = (fieldRadius - Balance.PLAYER_RADIUS * 1.5).coerceAtLeast(0.0)
+        player.pos = Vec2(kotlin.math.cos(angle) * dist, kotlin.math.sin(angle) * dist)
+        player.vel = Vec2.ZERO
+        player.role = Role.RUNNER
+        player.immuneUntil = time + Balance.IMMUNE_SECONDS
+        val scores = mutablePlayers.map { it.score }.sorted()
+        player.score = if (scores.isEmpty()) 0.0 else scores[scores.size / 2]
+        mutablePlayers += player
+        // Feld darf wachsen, aber nie mitten in der Runde schrumpfen.
+        fieldRadius = maxOf(fieldRadius, Balance.fieldRadiusFor(mutablePlayers.size))
+    }
+
+    /**
+     * Spieler verlässt die Runde (LAN-Abbruch). War er der Fänger, wird
+     * die Rolle an einen Läufer weitergegeben, die Runde läuft weiter.
+     */
+    fun removePlayer(id: Int, random: Random = Random.Default) {
+        val leaving = mutablePlayers.firstOrNull { it.id == id } ?: return
+        mutablePlayers.remove(leaving)
+        if (phase == GamePhase.FINISHED) return
+        if (mutablePlayers.size < 2) {
+            finishNow()
+            return
+        }
+        if (leaving.role == Role.CATCHER &&
+            mutablePlayers.none { it.role == Role.CATCHER }
+        ) {
+            val runners = mutablePlayers.filter { it.role == Role.RUNNER }
+            val next = runners.randomOrNull(random)
+            if (next == null) {
+                finishNow()
+            } else {
+                next.role = Role.CATCHER
+                next.slowUntil = time + Balance.SLOW_SECONDS
+            }
+        }
+    }
+
+    /** Runde sofort beenden (z. B. zu wenige Spieler übrig). */
+    fun finishNow() {
+        if (phase == GamePhase.FINISHED) return
+        phase = GamePhase.FINISHED
+        emit(GameEvent.RoundOver)
+    }
 
     /** Rangliste, bester Spieler zuerst. */
     fun ranking(): List<PlayerState> = players.sortedByDescending { it.score }

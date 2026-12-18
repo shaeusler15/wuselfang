@@ -21,10 +21,12 @@ import androidx.compose.ui.platform.LocalContext
 import com.github.shaeusler15.wuselfang.core.Game
 import com.github.shaeusler15.wuselfang.data.ProfileStore
 import com.github.shaeusler15.wuselfang.ui.GameScreen
+import com.github.shaeusler15.wuselfang.ui.HostScreen
+import com.github.shaeusler15.wuselfang.ui.JoinScreen
 import com.github.shaeusler15.wuselfang.ui.ProfileScreen
 import com.github.shaeusler15.wuselfang.ui.ResultScreen
 
-private enum class Screen { PROFILE, GAME, RESULT }
+private enum class Screen { PROFILE, GAME, RESULT, HOST, JOIN }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,7 +75,21 @@ private fun WuselfangApp() {
                     onPlay = {
                         gameKey++
                         screen = Screen.GAME
-                    }
+                    },
+                    onCreateGame = { screen = Screen.HOST },
+                    onJoinGame = { screen = Screen.JOIN }
+                )
+
+                Screen.HOST -> HostScreen(
+                    profile = stored.profile,
+                    joystickSide = stored.joystickSide,
+                    onExit = { screen = Screen.PROFILE }
+                )
+
+                Screen.JOIN -> JoinScreen(
+                    profile = stored.profile,
+                    joystickSide = stored.joystickSide,
+                    onExit = { screen = Screen.PROFILE }
                 )
 
                 Screen.GAME -> key(gameKey) {
