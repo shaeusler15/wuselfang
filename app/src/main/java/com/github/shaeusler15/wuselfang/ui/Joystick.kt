@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.github.shaeusler15.wuselfang.core.Vec2
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -40,7 +41,7 @@ fun Joystick(value: MutableState<Vec2>, modifier: Modifier = Modifier) {
             .border(3.dp, Color(0xFF8FD694), CircleShape)
             .pointerInput(Unit) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val maxOffset = size.minDimension / 2f * 0.62f
+                val maxOffset = min(size.width, size.height) / 2f * 0.62f
 
                 fun update(position: Offset) {
                     val delta = position - center
