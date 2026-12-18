@@ -1,0 +1,188 @@
+# Wuselfang – Spezifikation
+
+Stand: 2026-12-18 · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
+Ton: niedlich-kindlich (Simon, 2026-12-18) · SDLC Phase 1–3
+
+## Phase 1: Discovery (Zusammenfassung)
+
+- Native Android-App: Fangen spielen als Multiplayer, nur im gleichen
+  lokalen Netzwerk („offline“, kein Server, kein Konto, kein Internet nötig).
+- Spieler geben einen Namen ein, gestalten eine niedliche Figur und betreten
+  ein rundes Spielfeld, das mit der Spielerzahl wächst.
+- Entschieden (Simon, 2026-12-18): Alle fünf Modi kommen rein –
+  Klassisch, Infektion, Versteinern, Kronenklau, Bombenfangen.
+- Leitprinzip: Niemand scheidet aus und schaut zu.
+
+## Phase 2: Requirements
+
+### Zielgruppe / Nutzungssituation
+
+- Gruppe im selben Raum (Freunde, Jugendgruppe, Familie), 3–12 Spieler.
+- Spontanstart: App öffnen, Name/Figur steht schon, Lobby beitreten, los.
+  Ziel: unter 30 Sekunden vom App-Start bis zur ersten Runde.
+
+### User Stories
+
+1. Als Spieler möchte ich Name und Aussehen meiner Figur einmal einstellen,
+   damit ich bei jedem Spiel sofort erkennbar bin (lokal gespeichert).
+2. Als Host möchte ich ein Spiel erstellen und Modus/Rundendauer wählen,
+   damit die Gruppe ohne Diskussion starten kann.
+3. Als Spieler möchte ich offene Spiele im WLAN automatisch sehen und mit
+   einem Tipp beitreten (Fallback: 4-stelliger Raumcode / manuelle IP).
+4. Als Spieler möchte ich mich mit Joystick + Dash präzise bewegen,
+   damit sich Fangen fair und direkt anfühlt.
+5. Als Gruppe möchten wir Modi wechseln (oder Party-Mix), damit es über
+   viele Runden abwechslungsreich bleibt, inkl. Gesamtrangliste.
+6. Als Spieler möchte ich jederzeit ein-/aussteigen können, ohne dass die
+   Runde für alle abbricht.
+
+### Screens
+
+1. **Start/Profil:** Name, Figur-Editor (Körperfarbe/-form, Ohren/Hörner,
+   Augen, Mund, Accessoire), Buttons „Spiel erstellen“ / „Spiel beitreten“,
+   „Mit Bots üben“.
+2. **Lobby:** Spielerliste mit Figuren, Host-Einstellungen (Modus inkl.
+   Party-Mix, Rundendauer 60/90/120 s oder Endlos, Spielerlimit),
+   Raumcode-Anzeige, Start-Button (Host).
+3. **Spiel:** Rundes Feld (immer komplett sichtbar), Figuren mit Namen,
+   Joystick, Dash-Button mit Cooldown-Anzeige, Timer, Punktestand,
+   Modus-Hinweis („Du bist der Fänger!“).
+4. **Rundenende:** Podium/Rangliste, „Nochmal“ (gleiche Lobby),
+   „Modus wechseln“, „Lobby verlassen“.
+
+### Gemeinsame Spielregeln (alle Modi)
+
+- 3–12 Spieler (2 = Duell/Training mit kleinerem Feld, Bots auffüllbar).
+- Feldradius wächst mit sqrt(Spielerzahl), weiche Animation bei Änderung;
+  beim Schrumpfen werden Spieler sanft nach innen geschoben.
+- Analog-Joystick (Seite einstellbar), Dash für alle: kurzer Sprint,
+  4 s Cooldown. Fänger ca. 6 % schneller (verhindert Endlos-Kiten im Kreis).
+- Fang bei Berührung (großzügiger Radius), Entscheidung nur durch Host.
+- Nach Fang: Schrecksekunde 1,2 s (neuer Fänger langsamer),
+  Immunität 3 s (alter Fänger), Haptik + Sound.
+- Späteinsteiger: Spawn am Rand, 3 s Immunität, Startpunkte = Median.
+- Verlässt der Fänger (oder Kronen-/Bombenträger) das Spiel, wird die
+  Rolle zufällig neu vergeben; Runde läuft weiter.
+- Punkte werden modusübergreifend vergleichbar vergeben (Basis ~90 s
+  Runde), damit Party-Mix eine faire Gesamtrangliste ergibt.
+
+### Modi im Detail
+
+1. **Klassisch:** 1 Fänger (ab 7 Spielern 2, ab 13 Spielern 3),
+   Rollenwechsel bei Fang. Punkte: 1/s als Nicht-Fänger, 15 pro Fang.
+2. **Infektion:** Gefangene werden Fänger, bis einer übrig bleibt
+   (gewinnt + Bonus). Punkte für Überlebenszeit und Infektionen.
+3. **Versteinern:** Gefangene erstarren; Mitspieler befreien durch
+   Berührung. Fänger gewinnt, wenn alle versteinert sind; sonst gewinnen
+   die Läufer bei Zeitablauf. Punkte fürs Befreien und Versteinern.
+4. **Kronenklau:** Kronenträger sammelt Punkte pro Sekunde, Berührung
+   klaut die Krone (kurze Klauschutz-Immunität 1 s). Träger minimal
+   schneller oder Extra-Dash als Ausgleich.
+5. **Bombenfangen:** Bombenträger gibt die Bombe per Berührung weiter;
+   Countdown (zufällig 20–35 s, nur grob sichtbar als Blinkfrequenz).
+   Bei Explosion: Punktabzug für Träger, neue Bombe, niemand scheidet aus.
+6. **Party-Mix:** Modus wechselt jede Runde automatisch, Gesamtrangliste.
+
+### Modifier (nach V1-Kern, einzeln zuschaltbar)
+
+Schrumpfendes Feld, Freimal (sichere Insel, max. 3 s), Hindernisse,
+Power-ups (Speed, Schild, Bananenschale), Nebel. Nicht Teil des ersten
+spielbaren Stands; Architektur muss sie erlauben.
+
+### Nicht-funktionale Anforderungen
+
+- Kein Internet, kein Konto, keine Cloud; alle Daten lokal.
+- Funktioniert im Heim-WLAN und im Handy-Hotspot (Park/Zug-Szenario).
+- Flüssig auf Mittelklasse-Geräten: 60 fps Rendering, Simulation 30 Ticks/s.
+- Robust bei Verbindungsabbrüchen: Reconnect in laufende Runde möglich.
+- Deutsch als UI-Sprache (Englisch später möglich), große Touch-Ziele,
+  Rollen nicht nur über Farbe erkennbar (Symbol + Form).
+
+### Out of Scope (V1)
+
+Online-Multiplayer über Internet, Accounts, Chat, iOS, Skins-Shop,
+globale Ranglisten.
+
+## Phase 3: Architecture & Design
+
+### Stack
+
+- Kotlin + Jetpack Compose (wie Soundboard/Surprisly), Canvas-Rendering
+  für die Arena, kein Game-Engine-Framework nötig.
+- Build/Release über GitHub Actions (Debug-APK je Push, später signiertes
+  Release + MIT wie beim Soundboard).
+
+### Module
+
+- `profile`: Name + Figur-Konfiguration, lokale Persistenz (JSON).
+- `game-core`: Reine Spiellogik ohne Android-Abhängigkeiten –
+  Simulation (Positionen, Kollision, Feld), Spielerzustände
+  (normal/Fänger/versteinert/Krone/Bombe/immun), Modus-Regelwerke als
+  austauschbare Klassen mit Hooks `onTouch(a, b)`, `onTick(dt)`,
+  `isRoundOver()`, Punktevergabe. Dadurch unit-testbar und von Bots
+  und Netzwerk gleichermaßen nutzbar.
+- `bots`: Einfache KI (fliehen/jagen mit Reaktionsverzögerung und Fehlern,
+  Schwierigkeit einstellbar) für Training und Tests.
+- `net`: Discovery + Transport (siehe unten), Protokoll als JSON-Nachrichten
+  mit Versionsfeld.
+- `ui`: Screens, Arena-Rendering mit Interpolation, Joystick/Dash,
+  Sounds (synthetisiert, keine Audiodateien), Haptik.
+
+### Netzwerkmodell: Host-autoritativ
+
+- Der Host simuliert das Spiel (30 Ticks/s) und entscheidet Fänge/Punkte.
+  Clients senden nur Eingaben (Joystick-Vektor, Dash) und rendern den
+  Zustand mit Interpolation zwischen Snapshots (20/s).
+- Vorteile: kein Desync-Streit, Cheating praktisch ausgeschlossen,
+  Logik nur einmal vorhanden. Host-Vorteil durch kleine LAN-Latenz
+  vernachlässigbar; Fang-Radius großzügig.
+- Discovery: mDNS/NSD im LAN (`_wuselfang._tcp`), Anzeige offener Lobbys
+  mit Host-Name, Spielerzahl, Modus. Fallbacks: Raumcode (leitet auf
+  Host-IP/Port) und manuelle IP-Eingabe – wichtig bei WLANs mit
+  Client-Isolation (Gäste-WLAN!) oder blockiertem Multicast.
+- Transport: WebSocket (TCP) für Lobby, Ereignisse und Snapshots –
+  im LAN schnell genug und deutlich einfacher als UDP mit eigener
+  Zuverlässigkeit. Protokollnachrichten u. a.: `hello` (Name, Figur,
+  Version), `lobbyState`, `startRound`, `input`, `snapshot`,
+  `event` (Fang, Befreiung, Explosion …), `roundEnd`, `ping/pong`.
+- Verbindungsabbruch: Client reconnectet automatisch (gleiche Spieler-ID),
+  Figur bleibt kurz als „Geist“ stehen; Host-Wechsel (Migration) ist
+  V1-nice-to-have, sonst endet die Runde mit klarer Meldung.
+
+### Datenmodell (Kern)
+
+- `PlayerProfile(name, figure: FigureConfig)`
+- `FigureConfig(bodyColor, bodyShape, ears, eyes, mouth, accessory)`
+- `PlayerState(id, pos, vel, role, immuneUntil, score, connected)`
+- `GameState(mode, phase, timeLeft, fieldRadius, players)`
+- `LobbySettings(mode, roundSeconds, maxPlayers, partyMix)`
+
+### Teststrategie
+
+- Unit-Tests für `game-core`: Fang/Immunität, jeder Modus (Rollenwechsel,
+  Infektion bis zum Letzten, Befreiung, Kronenklau-Schutz, Bomben-Timer),
+  Feldskalierung, Punkte.
+- Bot-gegen-Bot-Simulationen als Balance-Check (z. B. Fangrate in Klassisch).
+- Manueller LAN-Test mit 2–3 Geräten ab Sprint 2.
+
+### Sprintplan
+
+1. **Sprint 1:** Projektgerüst, Profil/Figur-Editor, Arena + Steuerung,
+   Klassisch lokal gegen Bots. Ziel: Spielgefühl beweisen.
+2. **Sprint 2:** Lobby, Discovery, Host/Client, Klassisch im LAN.
+3. **Sprint 3:** Infektion + Versteinern, Punkte/Podium.
+4. **Sprint 4:** Kronenklau + Bombenfangen, Party-Mix + Gesamtrangliste.
+5. **Sprint 5:** Sounds/Haptik, Feinschliff, Release-Setup (signierte APK,
+   README für Nicht-ITler, MIT).
+
+### Risiken / offene Punkte
+
+- Gäste-WLAN mit Client-Isolation verhindert LAN-Spiele → Raumcode hilft
+  nicht, Hotspot-Szenario in der App erklären.
+- Android-Berechtigungen/Energiesparen können Hintergrund-Host killen →
+  WakeLock während der Runde, Vordergrund-Hinweis.
+- Balance (Fänger-Speed, Dash-Cooldown, Feldgröße) braucht Spieltests;
+  Werte als Konstanten zentral pflegen.
+- Entschieden (Simon, 2026-12-18): Ton niedlich-kindlich, Arbeitstitel
+  „Wuselfang“ passt. Offen: finaler App-Name, Repo-Name (Vorschlag:
+  `shaeusler15/wuselfang`).

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Ohren -->
+    <path
+        android:fillColor="#FFB84D"
+        android:pathData="M34,38 L30,20 L46,30 Z" />
+    <path
+        android:fillColor="#FFB84D"
+        android:pathData="M74,38 L78,20 L62,30 Z" />
+    <!-- Körper -->
+    <path
+        android:fillColor="#FFB84D"
+        android:pathData="M54,26 C72,26 84,40 84,58 C84,76 72,88 54,88 C36,88 24,76 24,58 C24,40 36,26 54,26 Z" />
+    <!-- Bauch -->
+    <path
+        android:fillColor="#FFE3B3"
+        android:pathData="M54,58 C64,58 70,66 70,74 C70,82 63,86 54,86 C45,86 38,82 38,74 C38,66 44,58 54,58 Z" />
+    <!-- Augen -->
+    <path
+        android:fillColor="#3B2F2F"
+        android:pathData="M42,50 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#3B2F2F"
+        android:pathData="M66,50 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <!-- Mund -->
+    <path
+        android:strokeColor="#3B2F2F"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M46,60 C50,65 58,65 62,60" />
+    <!-- Roter Fänger-Schal -->
+    <path
+        android:fillColor="#E63946"
+        android:pathData="M30,68 C42,76 66,76 78,68 L78,76 C66,84 42,84 30,76 Z" />
+</vector>

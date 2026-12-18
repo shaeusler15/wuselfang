@@ -1,0 +1,109 @@
+package com.github.shaeusler15.wuselfang
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import com.github.shaeusler15.wuselfang.core.Game
+import com.github.shaeusler15.wuselfang.data.ProfileStore
+import com.github.shaeusler15.wuselfang.ui.GameScreen
+import com.github.shaeusler15.wuselfang.ui.ProfileScreen
+import com.github.shaeusler15.wuselfang.ui.ResultScreen
+
+private enum class Screen { PROFILE, GAME, RESULT }
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            WuselfangApp()
+        }
+    }
+}
+
+@Composable
+private fun WuselfangApp() {
+    val context = LocalContext.current
+    val store = remember { ProfileStore(context.applicationContext) }
+    var stored by remember { mutableStateOf(store.load()) }
+    var screen by remember { mutableStateOf(Screen.PROFILE) }
+    var lastGame by remember { mutableStateOf<Game?>(null) }
+    var gameKey by remember { mutableIntStateOf(0) }
+
+    val colors = lightColorScheme(
+        primary = Color(0xFF57A773),
+        onPrimary = Color.White,
+        secondary = Color(0xFFFFB84D),
+        background = Color(0xFFFFF9EC),
+        surface = Color.White,
+        onBackground = Color(0xFF3B2F2F),
+        onSurface = Color(0xFF3B2F2F)
+    )
+
+    MaterialTheme(colorScheme = colors) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            BackHandler(enabled = screen != Screen.PROFILE) {
+                screen = Screen.PROFILE
+            }
+
+            when (screen) {
+                Screen.PROFILE -> ProfileScreen(
+                    stored = stored,
+                    onChange = { newStored ->
+                        stored = newStored
+                        store.save(newStored)
+                    },
+                    onPlay = {
+                        gameKey++
+                        screen = Screen.GAME
+                    }
+                )
+
+                Screen.GAME -> key(gameKey) {
+                    GameScreen(
+                        profile = stored.profile,
+                        joystickSide = stored.joystickSide,
+                        onRoundEnd = { finishedGame ->
+                            lastGame = finishedGame
+                            screen = Screen.RESULT
+                        },
+                        onExit = { screen = Screen.PROFILE }
+                    )
+                }
+
+                Screen.RESULT -> {
+                    val finishedGame = lastGame
+                    if (finishedGame != null) {
+                        ResultScreen(
+                            game = finishedGame,
+                            onAgain = {
+                                gameKey++
+                                screen = Screen.GAME
+                            },
+                            onHome = { screen = Screen.PROFILE }
+                        )
+                    } else {
+                        screen = Screen.PROFILE
+                    }
+                }
+            }
+        }
+    }
+}

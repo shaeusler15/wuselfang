@@ -1,0 +1,411 @@
+package com.github.shaeusler15.wuselfang.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.BodyShape
+import com.github.shaeusler15.wuselfang.core.Ears
+import com.github.shaeusler15.wuselfang.core.Eyes
+import com.github.shaeusler15.wuselfang.core.FigureConfig
+import com.github.shaeusler15.wuselfang.core.Mouth
+import com.github.shaeusler15.wuselfang.core.Role
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Farben für den Figur-Editor (ARGB). */
+val BODY_COLORS: List<Long> = listOf(
+    0xFFFFB84D, // Orange
+    0xFFFF8FA3, // Rosa
+    0xFF7ED6A5, // Mint
+    0xFF6EC6E8, // Himmelblau
+    0xFFB39DDB, // Flieder
+    0xFFFFF176, // Zitrone
+    0xFFFF7043, // Koralle
+    0xFFA1887F, // Kakao
+    0xFF90A4AE, // Mausgrau
+    0xFF4DB6AC  // Türkis
+)
+
+private val INK = Color(0xFF3B2F2F)
+private val CHEEK = Color(0xFFFF9E9E)
+private val SCARF_RED = Color(0xFFE63946)
+
+private fun lighten(color: Color, factor: Float = 0.45f): Color = Color(
+    red = color.red + (1f - color.red) * factor,
+    green = color.green + (1f - color.green) * factor,
+    blue = color.blue + (1f - color.blue) * factor,
+    alpha = color.alpha
+)
+
+private fun darken(color: Color, factor: Float = 0.18f): Color = Color(
+    red = color.red * (1f - factor),
+    green = color.green * (1f - factor),
+    blue = color.blue * (1f - factor),
+    alpha = color.alpha
+)
+
+/** Vorschau einer Figur, z. B. im Editor und auf dem Podium. */
+@Composable
+fun FigurePreview(
+    figure: FigureConfig,
+    modifier: Modifier = Modifier,
+    role: Role = Role.RUNNER
+) {
+    Canvas(modifier = modifier) {
+        val radius = size.minDimension / 2f * 0.82f
+        drawFigure(figure, center, radius, role, wobble = 0f)
+    }
+}
+
+/**
+ * Zeichnet eine niedliche Figur komplett per Canvas (keine Bild-Assets).
+ * [radius] ist der Körperradius, [wobble] ein Lauf-Wackelwert (-1..1).
+ */
+fun DrawScope.drawFigure(
+    figure: FigureConfig,
+    center: Offset,
+    radius: Float,
+    role: Role = Role.RUNNER,
+    wobble: Float = 0f
+) {
+    val body = Color(figure.bodyColorArgb)
+    val belly = lighten(body, 0.5f)
+    val squash = 1f + wobble * 0.06f
+    val rx = radius * squash
+    val ry = radius / squash
+
+    drawEars(figure.ears, center, rx, ry, body)
+    drawBody(figure.bodyShape, center, rx, ry, body)
+
+    // Bauch
+    drawOval(
+        color = belly,
+        topLeft = Offset(center.x - rx * 0.52f, center.y + ry * 0.12f),
+        size = Size(rx * 1.04f, ry * 0.78f)
+    )
+
+    // Wangen
+    drawCircle(CHEEK.copy(alpha = 0.75f), rx * 0.16f, Offset(center.x - rx * 0.58f, center.y + ry * 0.08f))
+    drawCircle(CHEEK.copy(alpha = 0.75f), rx * 0.16f, Offset(center.x + rx * 0.58f, center.y + ry * 0.08f))
+
+    drawEyes(figure.eyes, center, rx, ry)
+    drawMouth(figure.mouth, center, rx, ry)
+    drawAccessory(figure.accessory, center, rx, ry)
+
+    if (role == Role.CATCHER) {
+        drawScarf(center, rx, ry)
+    }
+}
+
+private fun DrawScope.drawBody(shape: BodyShape, center: Offset, rx: Float, ry: Float, color: Color) {
+    when (shape) {
+        BodyShape.ROUND -> drawOval(
+            color = color,
+            topLeft = Offset(center.x - rx, center.y - ry),
+            size = Size(rx * 2f, ry * 2f)
+        )
+        BodyShape.OVAL -> drawOval(
+            color = color,
+            topLeft = Offset(center.x - rx * 0.82f, center.y - ry * 1.08f),
+            size = Size(rx * 1.64f, ry * 2.16f)
+        )
+        BodyShape.SQUARE -> drawRoundRect(
+            color = color,
+            topLeft = Offset(center.x - rx * 0.92f, center.y - ry * 0.92f),
+            size = Size(rx * 1.84f, ry * 1.84f),
+            cornerRadius = CornerRadius(rx * 0.45f, ry * 0.45f)
+        )
+        BodyShape.PEAR -> {
+            val path = Path().apply {
+                moveTo(center.x, center.y - ry * 1.05f)
+                cubicTo(
+                    center.x + rx * 0.55f, center.y - ry * 1.05f,
+                    center.x + rx * 1.05f, center.y - ry * 0.1f,
+                    center.x + rx * 1.02f, center.y + ry * 0.45f
+                )
+                cubicTo(
+                    center.x + rx * 0.98f, center.y + ry * 0.95f,
+                    center.x + rx * 0.5f, center.y + ry * 1.02f,
+                    center.x, center.y + ry * 1.02f
+                )
+                cubicTo(
+                    center.x - rx * 0.5f, center.y + ry * 1.02f,
+                    center.x - rx * 0.98f, center.y + ry * 0.95f,
+                    center.x - rx * 1.02f, center.y + ry * 0.45f
+                )
+                cubicTo(
+                    center.x - rx * 1.05f, center.y - ry * 0.1f,
+                    center.x - rx * 0.55f, center.y - ry * 1.05f,
+                    center.x, center.y - ry * 1.05f
+                )
+                close()
+            }
+            drawPath(path, color)
+        }
+    }
+}
+
+private fun DrawScope.drawEars(ears: Ears, center: Offset, rx: Float, ry: Float, body: Color) {
+    val darker = darken(body)
+    when (ears) {
+        Ears.NONE -> Unit
+        Ears.POINTY -> {
+            listOf(-1f, 1f).forEach { side ->
+                val path = Path().apply {
+                    moveTo(center.x + side * rx * 0.78f, center.y - ry * 0.55f)
+                    lineTo(center.x + side * rx * 0.95f, center.y - ry * 1.25f)
+                    lineTo(center.x + side * rx * 0.28f, center.y - ry * 0.92f)
+                    close()
+                }
+                drawPath(path, darker)
+            }
+        }
+        Ears.ROUND -> {
+            listOf(-1f, 1f).forEach { side ->
+                val earCenter = Offset(center.x + side * rx * 0.72f, center.y - ry * 0.82f)
+                drawCircle(darker, rx * 0.34f, earCenter)
+                drawCircle(lighten(body, 0.55f), rx * 0.18f, earCenter)
+            }
+        }
+        Ears.HORNS -> {
+            listOf(-1f, 1f).forEach { side ->
+                val path = Path().apply {
+                    moveTo(center.x + side * rx * 0.62f, center.y - ry * 0.78f)
+                    cubicTo(
+                        center.x + side * rx * 0.95f, center.y - ry * 1.05f,
+                        center.x + side * rx * 0.9f, center.y - ry * 1.3f,
+                        center.x + side * rx * 0.55f, center.y - ry * 1.32f
+                    )
+                    cubicTo(
+                        center.x + side * rx * 0.72f, center.y - ry * 1.05f,
+                        center.x + side * rx * 0.45f, center.y - ry * 0.95f,
+                        center.x + side * rx * 0.32f, center.y - ry * 0.88f
+                    )
+                    close()
+                }
+                drawPath(path, Color(0xFFFFE3B3))
+            }
+        }
+        Ears.ANTENNA -> {
+            listOf(-1f, 1f).forEach { side ->
+                val base = Offset(center.x + side * rx * 0.35f, center.y - ry * 0.92f)
+                val tip = Offset(center.x + side * rx * 0.62f, center.y - ry * 1.42f)
+                drawLine(darker, base, tip, strokeWidth = rx * 0.09f, cap = StrokeCap.Round)
+                drawCircle(Color(0xFFFFD93D), rx * 0.16f, tip)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawEyes(eyes: Eyes, center: Offset, rx: Float, ry: Float) {
+    val eyeY = center.y - ry * 0.18f
+    val eyeDx = rx * 0.36f
+    listOf(-1f, 1f).forEach { side ->
+        val eyeCenter = Offset(center.x + side * eyeDx, eyeY)
+        when (eyes) {
+            Eyes.DOTS -> {
+                drawCircle(INK, rx * 0.11f, eyeCenter)
+                drawCircle(
+                    Color.White, rx * 0.04f,
+                    Offset(eyeCenter.x + rx * 0.04f, eyeCenter.y - ry * 0.04f)
+                )
+            }
+            Eyes.HAPPY -> drawArc(
+                color = INK,
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(eyeCenter.x - rx * 0.14f, eyeCenter.y - ry * 0.1f),
+                size = Size(rx * 0.28f, ry * 0.24f),
+                style = Stroke(width = rx * 0.07f, cap = StrokeCap.Round)
+            )
+            Eyes.SLEEPY -> drawArc(
+                color = INK,
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(eyeCenter.x - rx * 0.14f, eyeCenter.y - ry * 0.14f),
+                size = Size(rx * 0.28f, ry * 0.24f),
+                style = Stroke(width = rx * 0.07f, cap = StrokeCap.Round)
+            )
+            Eyes.STARS -> {
+                val path = Path()
+                val outer = rx * 0.17f
+                val inner = rx * 0.075f
+                for (i in 0 until 10) {
+                    val angle = -Math.PI / 2 + i * Math.PI / 5
+                    val r = if (i % 2 == 0) outer else inner
+                    val px = eyeCenter.x + (cos(angle) * r).toFloat()
+                    val py = eyeCenter.y + (sin(angle) * r).toFloat()
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+                drawPath(path, Color(0xFFFFB703))
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawMouth(mouth: Mouth, center: Offset, rx: Float, ry: Float) {
+    val mouthY = center.y + ry * 0.14f
+    when (mouth) {
+        Mouth.SMILE -> drawArc(
+            color = INK,
+            startAngle = 25f,
+            sweepAngle = 130f,
+            useCenter = false,
+            topLeft = Offset(center.x - rx * 0.2f, mouthY - ry * 0.16f),
+            size = Size(rx * 0.4f, ry * 0.32f),
+            style = Stroke(width = rx * 0.07f, cap = StrokeCap.Round)
+        )
+        Mouth.OPEN -> drawOval(
+            color = INK,
+            topLeft = Offset(center.x - rx * 0.11f, mouthY - ry * 0.05f),
+            size = Size(rx * 0.22f, ry * 0.26f)
+        )
+        Mouth.GRIN -> {
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(center.x - rx * 0.24f, mouthY - ry * 0.02f),
+                size = Size(rx * 0.48f, ry * 0.2f),
+                cornerRadius = CornerRadius(rx * 0.08f, ry * 0.08f)
+            )
+            drawRoundRect(
+                color = INK,
+                topLeft = Offset(center.x - rx * 0.24f, mouthY - ry * 0.02f),
+                size = Size(rx * 0.48f, ry * 0.2f),
+                cornerRadius = CornerRadius(rx * 0.08f, ry * 0.08f),
+                style = Stroke(width = rx * 0.045f)
+            )
+            drawLine(
+                INK,
+                Offset(center.x, mouthY - ry * 0.02f),
+                Offset(center.x, mouthY + ry * 0.18f),
+                strokeWidth = rx * 0.04f
+            )
+        }
+        Mouth.CAT -> {
+            listOf(-1f, 1f).forEach { side ->
+                drawArc(
+                    color = INK,
+                    startAngle = if (side < 0) 15f else 35f,
+                    sweepAngle = 130f,
+                    useCenter = false,
+                    topLeft = Offset(
+                        center.x + side * rx * 0.13f - rx * 0.13f,
+                        mouthY - ry * 0.13f
+                    ),
+                    size = Size(rx * 0.26f, ry * 0.24f),
+                    style = Stroke(width = rx * 0.06f, cap = StrokeCap.Round)
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawAccessory(accessory: Accessory, center: Offset, rx: Float, ry: Float) {
+    when (accessory) {
+        Accessory.NONE -> Unit
+        Accessory.BOW -> {
+            val bowCenter = Offset(center.x + rx * 0.55f, center.y - ry * 0.88f)
+            listOf(-1f, 1f).forEach { side ->
+                val path = Path().apply {
+                    moveTo(bowCenter.x, bowCenter.y)
+                    lineTo(bowCenter.x + side * rx * 0.42f, bowCenter.y - ry * 0.24f)
+                    lineTo(bowCenter.x + side * rx * 0.42f, bowCenter.y + ry * 0.24f)
+                    close()
+                }
+                drawPath(path, Color(0xFFFF5D8F))
+            }
+            drawCircle(Color(0xFFE63946), rx * 0.13f, bowCenter)
+        }
+        Accessory.CAP -> {
+            drawArc(
+                color = Color(0xFF4361EE),
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = true,
+                topLeft = Offset(center.x - rx * 0.72f, center.y - ry * 1.18f),
+                size = Size(rx * 1.44f, ry * 1.0f)
+            )
+            drawOval(
+                color = Color(0xFF3A0CA3),
+                topLeft = Offset(center.x + rx * 0.18f, center.y - ry * 0.78f),
+                size = Size(rx * 0.95f, ry * 0.22f)
+            )
+        }
+        Accessory.FLOWER -> {
+            val flowerCenter = Offset(center.x - rx * 0.62f, center.y - ry * 0.82f)
+            for (i in 0 until 5) {
+                val angle = i * 2.0 * Math.PI / 5 - Math.PI / 2
+                val petal = Offset(
+                    flowerCenter.x + (cos(angle) * rx * 0.2f).toFloat(),
+                    flowerCenter.y + (sin(angle) * ry * 0.2f).toFloat()
+                )
+                drawCircle(Color(0xFFFFAFCC), rx * 0.17f, petal)
+            }
+            drawCircle(Color(0xFFFFD93D), rx * 0.14f, flowerCenter)
+        }
+        Accessory.GLASSES -> {
+            val eyeY = center.y - ry * 0.18f
+            listOf(-1f, 1f).forEach { side ->
+                drawCircle(
+                    color = INK,
+                    radius = rx * 0.26f,
+                    center = Offset(center.x + side * rx * 0.36f, eyeY),
+                    style = Stroke(width = rx * 0.06f)
+                )
+            }
+            drawLine(
+                INK,
+                Offset(center.x - rx * 0.1f, eyeY),
+                Offset(center.x + rx * 0.1f, eyeY),
+                strokeWidth = rx * 0.06f
+            )
+        }
+        Accessory.PARTY_HAT -> {
+            val path = Path().apply {
+                moveTo(center.x - rx * 0.38f, center.y - ry * 0.82f)
+                lineTo(center.x + rx * 0.1f, center.y - ry * 1.75f)
+                lineTo(center.x + rx * 0.48f, center.y - ry * 0.78f)
+                close()
+            }
+            drawPath(path, Color(0xFF9D4EDD))
+            drawCircle(
+                Color(0xFFFFD93D), rx * 0.14f,
+                Offset(center.x + rx * 0.1f, center.y - ry * 1.75f)
+            )
+        }
+    }
+}
+
+/** Roter Schal = Fänger-Erkennung (zusätzlich zum „!“ über dem Kopf). */
+private fun DrawScope.drawScarf(center: Offset, rx: Float, ry: Float) {
+    drawArc(
+        color = SCARF_RED,
+        startAngle = 15f,
+        sweepAngle = 150f,
+        useCenter = false,
+        topLeft = Offset(center.x - rx * 0.92f, center.y - ry * 0.35f),
+        size = Size(rx * 1.84f, ry * 1.5f),
+        style = Stroke(width = ry * 0.34f, cap = StrokeCap.Round)
+    )
+    // Schalzipfel
+    val tail = Path().apply {
+        moveTo(center.x + rx * 0.45f, center.y + ry * 0.62f)
+        lineTo(center.x + rx * 0.78f, center.y + ry * 0.55f)
+        lineTo(center.x + rx * 0.7f, center.y + ry * 1.05f)
+        lineTo(center.x + rx * 0.42f, center.y + ry * 0.98f)
+        close()
+    }
+    drawPath(tail, darken(SCARF_RED, 0.12f))
+}
