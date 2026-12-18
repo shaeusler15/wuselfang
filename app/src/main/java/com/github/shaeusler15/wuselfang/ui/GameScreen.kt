@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,6 +40,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -120,7 +126,24 @@ fun GameScreen(
     }
     val botController = remember { BotController() }
     val joystickValue = remember { mutableStateOf(Vec2.ZERO) }
+    val arenaTouchValue = remember { mutableStateOf(Vec2.ZERO) }
     val dashRequested = remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
+
+    // Runde pausiert, wenn die App in den Hintergrund geht – sonst
+    // stehen die Figuren beim Zurückkommen woanders.
+    val activity = LocalContext.current as? androidx.activity.ComponentActivity
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> paused = true
+                Lifecycle.Event.ON_RESUME -> paused = false
+                else -> Unit
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
     val haptic = LocalHapticFeedback.current
     var tick by remember { mutableIntStateOf(0) }
 
@@ -129,11 +152,18 @@ fun GameScreen(
         var finishedFrames = 0
         while (true) {
             withFrameNanos { frame ->
-                if (lastFrame != 0L) {
+                if (paused) {
+                    lastFrame = 0L
+                } else if (lastFrame != 0L) {
                     val dt = ((frame - lastFrame) / 1_000_000_000.0).coerceIn(0.0, 0.05)
                     val inputs = HashMap(botController.inputsFor(game, dt))
+                    val moveInput = if (joystickValue.value.length > 0.05) {
+                        joystickValue.value
+                    } else {
+                        arenaTouchValue.value
+                    }
                     inputs[HUMAN_ID] = PlayerInput(
-                        move = joystickValue.value,
+                        move = moveInput,
                         dash = dashRequested.value
                     )
                     dashRequested.value = false
@@ -201,7 +231,16 @@ fun GameScreen(
             Text(hint, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3B2F2F))
         }
 
-        ArenaCanvas(game = game, modifier = Modifier.weight(1f).fillMaxWidth())
+        ArenaCanvas(
+            game = game,
+            inputVector = if (joystickValue.value.length > 0.05) {
+                joystickValue.value
+            } else {
+                arenaTouchValue.value
+            },
+            onTouchInput = { arenaTouchValue.value = it },
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        )
 
         Row(
             modifier = Modifier
@@ -258,7 +297,12 @@ private fun DashButton(game: Game, human: PlayerState, onDash: () -> Unit) {
 }
 
 @Composable
-private fun ArenaCanvas(game: Game, modifier: Modifier = Modifier) {
+private fun ArenaCanvas(
+    game: Game,
+    inputVector: Vec2,
+    onTouchInput: (Vec2) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val textMeasurer = rememberTextMeasurer()
     // Feste Blümchen-Deko auf der Wiese (deterministisch).
     val flowers = remember {
@@ -273,7 +317,49 @@ private fun ArenaCanvas(game: Game, modifier: Modifier = Modifier) {
         }
     }
 
-    Canvas(modifier = modifier) {
+    Canvas(
+        modifier = modifier.pointerInput(Unit) {
+            // Alternativ-Steuerung: Finger aufs Feld halten/ziehen,
+            // die eigene Figur läuft in diese Richtung.
+            awaitPointerEventScope {
+                while (true) {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    var pressed = true
+                    var position = down.position
+                    while (pressed) {
+                        val scale = (size.minDimension / 2f) /
+                            (game.fieldRadius.toFloat() * 1.07f)
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val human = game.playerById(HUMAN_ID)
+                        if (human != null) {
+                            val humanPx = Offset(
+                                center.x + human.pos.x.toFloat() * scale,
+                                center.y + human.pos.y.toFloat() * scale
+                            )
+                            val delta = position - humanPx
+                            val full = size.minDimension * 0.22f
+                            onTouchInput(
+                                Vec2(
+                                    (delta.x / full).toDouble(),
+                                    (delta.y / full).toDouble()
+                                ).clamped(1.0)
+                            )
+                        }
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null || !change.pressed) {
+                            pressed = false
+                        } else {
+                            change.consume()
+                            position = change.position
+                        }
+                    }
+                    onTouchInput(Vec2.ZERO)
+                }
+            }
+        }
+    ) {
         val scale = (size.minDimension / 2f) / (game.fieldRadius.toFloat() * 1.07f)
         val center = Offset(size.width / 2f, size.height / 2f)
         val fieldPx = game.fieldRadius.toFloat() * scale
@@ -346,6 +432,22 @@ private fun ArenaCanvas(game: Game, modifier: Modifier = Modifier) {
                     radius = playerPx * 1.3f,
                     center = px
                 )
+            }
+
+            // Eingabe-Richtung anzeigen (sichtbares Feedback zur Steuerung)
+            if (player.id == HUMAN_ID && inputVector.length > 0.05) {
+                val dir = inputVector.normalized()
+                val tip = Offset(
+                    px.x + dir.x.toFloat() * playerPx * 1.7f,
+                    px.y + dir.y.toFloat() * playerPx * 1.7f
+                )
+                drawLine(
+                    color = Color(0xFF2E7D4F),
+                    start = px,
+                    end = tip,
+                    strokeWidth = 5f
+                )
+                drawCircle(Color(0xFF2E7D4F), radius = 8f, center = tip)
             }
 
             val speedRatio = (player.vel.length / Balance.BASE_SPEED).coerceIn(0.0, 1.5)
