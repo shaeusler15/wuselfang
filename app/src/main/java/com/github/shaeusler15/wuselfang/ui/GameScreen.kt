@@ -71,6 +71,7 @@ import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import kotlin.math.ceil
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -328,7 +329,7 @@ private fun ArenaCanvas(
                     var pressed = true
                     var position = down.position
                     while (pressed) {
-                        val scale = (size.minDimension / 2f) /
+                        val scale = (min(size.width, size.height) / 2f) /
                             (game.fieldRadius.toFloat() * 1.07f)
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val human = game.playerById(HUMAN_ID)
@@ -338,7 +339,7 @@ private fun ArenaCanvas(
                                 center.y + human.pos.y.toFloat() * scale
                             )
                             val delta = position - humanPx
-                            val full = size.minDimension * 0.22f
+                            val full = min(size.width, size.height) * 0.22f
                             onTouchInput(
                                 Vec2(
                                     (delta.x / full).toDouble(),
@@ -360,7 +361,7 @@ private fun ArenaCanvas(
             }
         }
     ) {
-        val scale = (size.minDimension / 2f) / (game.fieldRadius.toFloat() * 1.07f)
+        val scale = (min(size.width, size.height) / 2f) / (game.fieldRadius.toFloat() * 1.07f)
         val center = Offset(size.width / 2f, size.height / 2f)
         val fieldPx = game.fieldRadius.toFloat() * scale
 
