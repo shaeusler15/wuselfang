@@ -96,6 +96,7 @@ private fun WuselfangApp() {
                     GameScreen(
                         profile = stored.profile,
                         joystickSide = stored.joystickSide,
+                        roundSeconds = stored.roundSeconds,
                         onRoundEnd = { finishedGame ->
                             lastGame = finishedGame
                             screen = Screen.RESULT

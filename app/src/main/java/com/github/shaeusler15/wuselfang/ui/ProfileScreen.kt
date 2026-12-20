@@ -183,6 +183,12 @@ fun ProfileScreen(
             )
         }
 
+        SectionLabel("Rundendauer (Bot-Training)")
+        RoundDurationPicker(
+            roundSeconds = stored.roundSeconds,
+            onRoundSeconds = { onChange(stored.copy(roundSeconds = it)) }
+        )
+
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)),
             shape = RoundedCornerShape(20.dp),

@@ -21,10 +21,15 @@ eine runde Wiese, die mit der Spielerzahl wächst.
 - **Steuerung:** Analoger Joystick (Seite einstellbar), Finger aufs
   Feld halten geht auch, plus „Flitz!“-Dash mit 4 Sekunden
   Abklingzeit.
-- **Regeln:** 60/90/120-Sekunden-Runden, Fänger ist ein bisschen
+- **Regeln:** Rundendauer per Preset (60/90/120 s) oder frei
+  einstellbar (30 s bis 5 min, in der Host-Lobby und fürs
+  Bot-Training auf dem Startbildschirm), Restzeit immer groß im
+  Spiel sichtbar (letzte 10 s rot). Fänger ist ein bisschen
   schneller, nach einem Fang gibt es eine Schrecksekunde und kurze
-  Schutzzeit, Punkte fürs Überleben und für jeden Fang. Am Ende gibt
-  es ein Podium mit Rangliste, der Host kann direkt nochmal starten.
+  Schutzzeit. Punkte: 1 pro Sekunde als Läufer, 15 pro Fang – wer
+  als Fänger lange niemanden erwischt, sammelt in der Zeit keine
+  Punkte. Am Ende gibt es ein Podium mit Rangliste, der Host kann
+  direkt nochmal starten.
 - **Noch nicht dabei:** Die weiteren Modi Infektion, Versteinern,
   Kronenklau und Bombenfangen. Die komplette Planung steht in
   [`docs/SPEC.md`](docs/SPEC.md).

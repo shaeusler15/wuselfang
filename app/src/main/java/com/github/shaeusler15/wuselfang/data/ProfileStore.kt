@@ -13,7 +13,9 @@ enum class JoystickSide { LEFT, RIGHT }
 
 data class StoredProfile(
     val profile: PlayerProfile = PlayerProfile(),
-    val joystickSide: JoystickSide = JoystickSide.LEFT
+    val joystickSide: JoystickSide = JoystickSide.LEFT,
+    /** Rundendauer fürs Bot-Training in Sekunden (Presets oder frei). */
+    val roundSeconds: Int = 90
 )
 
 /** Speichert Name, Figur und Einstellungen lokal (kein Konto, keine Cloud). */
@@ -35,7 +37,9 @@ class ProfileStore(context: Context) {
                 name = prefs.getString(KEY_NAME, "Wusel") ?: "Wusel",
                 figure = figure
             ),
-            joystickSide = enumValue(KEY_JOYSTICK_SIDE, JoystickSide.LEFT)
+            joystickSide = enumValue(KEY_JOYSTICK_SIDE, JoystickSide.LEFT),
+            roundSeconds = com.github.shaeusler15.wuselfang.core.Balance
+                .clampRoundSeconds(prefs.getInt(KEY_ROUND_SECONDS, 90))
         )
     }
 
@@ -50,6 +54,7 @@ class ProfileStore(context: Context) {
             .putString(KEY_MOUTH, figure.mouth.name)
             .putString(KEY_ACCESSORY, figure.accessory.name)
             .putString(KEY_JOYSTICK_SIDE, stored.joystickSide.name)
+            .putInt(KEY_ROUND_SECONDS, stored.roundSeconds)
             .apply()
     }
 
@@ -67,5 +72,6 @@ class ProfileStore(context: Context) {
         const val KEY_MOUTH = "mouth"
         const val KEY_ACCESSORY = "accessory"
         const val KEY_JOYSTICK_SIDE = "joystick_side"
+        const val KEY_ROUND_SECONDS = "round_seconds"
     }
 }

@@ -1,0 +1,370 @@
+package com.github.shaeusler15.wuselfang.net
+
+import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.BodyShape
+import com.github.shaeusler15.wuselfang.core.Ears
+import com.github.shaeusler15.wuselfang.core.Eyes
+import com.github.shaeusler15.wuselfang.core.FigureConfig
+import com.github.shaeusler15.wuselfang.core.Mouth
+import com.github.shaeusler15.wuselfang.core.PlayerProfile
+import com.github.shaeusler15.wuselfang.core.Role
+import com.github.shaeusler15.wuselfang.core.Vec2
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.net.ServerSocket
+
+/**
+ * Ersatz für den 2-Handy-Test: Host und simulierte Clients sprechen
+ * über echtes TCP (localhost) das echte Protokoll – Join, Lobby-Sync,
+ * Rundenstart, Bewegungs-/Zustands-Sync, Fang, Rundenende/Ranking,
+ * Späteinsteiger, Disconnect.
+ *
+ * Was hier NICHT geprüft werden kann: NSD-Discovery im echten WLAN
+ * (Android-Systemdienst, Multicast, Client-Isolation im Gäste-WLAN)
+ * und das Verhalten auf echter Hardware (Energiesparen, WLAN-Wechsel).
+ */
+class MultiplayerIntegrationTest {
+
+    private val hosts = mutableListOf<HostSession>()
+    private val clients = mutableListOf<ClientSession>()
+
+    @After
+    fun tearDown() {
+        clients.forEach { runCatching { it.leave() } }
+        hosts.forEach { runCatching { it.close() } }
+        clients.clear()
+        hosts.clear()
+        Thread.sleep(100)
+    }
+
+    // ---------- Helfer ----------
+
+    private fun freePort(): Int = ServerSocket(0).use { it.localPort }
+
+    private fun profile(name: String, color: Long) = PlayerProfile(
+        name = name,
+        figure = FigureConfig(
+            bodyColorArgb = color,
+            bodyShape = BodyShape.PEAR,
+            ears = Ears.HORNS,
+            eyes = Eyes.STARS,
+            mouth = Mouth.GRIN,
+            accessory = Accessory.PARTY_HAT
+        )
+    )
+
+    private fun startHost(
+        minRoundSeconds: Int = 30
+    ): Pair<HostSession, Int> {
+        val port = freePort()
+        val host = HostSession(
+            profile("Hosti", 0xFFFFB84D),
+            port = port,
+            minRoundSeconds = minRoundSeconds
+        )
+        hosts += host
+        host.start()
+        return host to port
+    }
+
+    /** Verbinden mit Wiederholung, falls der Host noch nicht lauscht. */
+    private fun connectClient(
+        port: Int,
+        name: String,
+        color: Long = 0xFF6EC6E8
+    ): ClientSession {
+        val deadline = System.currentTimeMillis() + 10_000
+        var attempt = 0
+        while (true) {
+            val client = ClientSession(profile(name, color))
+            clients += client
+            if (attempt % 2 == 0) {
+                // Wie in der App: IP-Eingabe parsen, dann verbinden.
+                val parsed = NetUtil.parseHostInput("127.0.0.1:$port", null)
+                    ?: throw AssertionError("IP-Eingabe muss parsen")
+                client.connect(parsed.first, parsed.second)
+            } else {
+                // Fallback IPv6-Loopback (manche Testumgebungen
+                // blockieren IPv4-TCP, der Host lauscht auf beiden).
+                client.connect("::1", port)
+            }
+            attempt++
+            waitUntilOrNull(3_000) {
+                client.state.phase != NetPhase.CONNECTING
+            }
+            val joined = client.state.phase == NetPhase.LOBBY ||
+                client.state.phase == NetPhase.RUNNING ||
+                client.state.phase == NetPhase.ENDED
+            if (joined) return client
+            clients.remove(client)
+            runCatching { client.leave() }
+            if (System.currentTimeMillis() > deadline) {
+                fail("Client $name konnte sich nicht verbinden")
+            }
+            Thread.sleep(200)
+        }
+    }
+
+    private fun waitUntilOrNull(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return true
+            Thread.sleep(25)
+        }
+        return condition()
+    }
+
+    private fun waitUntil(description: String, timeoutMs: Long = 10_000, condition: () -> Boolean) {
+        if (!waitUntilOrNull(timeoutMs, condition)) {
+            fail("Timeout: $description")
+        }
+    }
+
+    // ---------- Tests ----------
+
+    @Test
+    fun `Client tritt per IP bei Lobby synchronisiert Namen Figuren und Dauer`() {
+        val (host, port) = startHost()
+        host.setRoundSeconds(75) // freie Dauer, kein Preset
+
+        val client = connectClient(port, "Änna")
+        waitUntil("Client sieht Lobby mit beiden Spielern") {
+            client.state.players.size == 2
+        }
+        waitUntil("Host sieht Client in der Lobby") {
+            host.state.players.size == 2
+        }
+
+        assertEquals(host.state.roomCode, client.state.roomCode)
+        assertEquals(75, client.state.roundSeconds)
+
+        val hostSeenByClient = client.state.players.first { it.isHost }
+        assertEquals("Hosti", hostSeenByClient.name)
+        assertEquals(0xFFFFB84D, hostSeenByClient.figure.bodyColorArgb)
+
+        val clientSeenByHost = host.state.players.first { !it.isHost }
+        assertEquals("Änna", clientSeenByHost.name)
+        assertEquals(BodyShape.PEAR, clientSeenByHost.figure.bodyShape)
+        assertEquals(Accessory.PARTY_HAT, clientSeenByHost.figure.accessory)
+        assertEquals(client.state.ownId, clientSeenByHost.id)
+
+        // Host ändert die Dauer -> Client bekommt sie per Lobby-Update.
+        host.setRoundSeconds(105)
+        waitUntil("Client übernimmt neue Rundendauer") {
+            client.state.roundSeconds == 105
+        }
+    }
+
+    @Test
+    fun `Rundenstart uebertraegt Dauer Bots und Snapshots mit sinkender Restzeit`() {
+        val (host, port) = startHost()
+        host.setRoundSeconds(105)
+        host.setBotCount(2)
+        val client = connectClient(port, "Ben")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+
+        host.startRound()
+        waitUntil("Client läuft") { client.state.phase == NetPhase.RUNNING }
+        assertEquals(105, client.state.roundSeconds)
+        waitUntil("Snapshot mit allen Teilnehmern") {
+            (client.state.snapshot?.players?.size ?: 0) == 4
+        }
+        assertEquals(2, client.state.players.count { it.isBot })
+        assertTrue(
+            client.state.snapshot!!.players.any { it.id == client.state.ownId }
+        )
+
+        val firstLeft = client.state.snapshot!!.timeLeft
+        assertTrue("Restzeit startet bei der gewählten Dauer", firstLeft in 100.0..105.0)
+        Thread.sleep(700)
+        val laterLeft = client.state.snapshot!!.timeLeft
+        assertTrue("Restzeit sinkt host-autoritativ", laterLeft < firstLeft - 0.3)
+    }
+
+    @Test
+    fun `Client-Bewegung wird vom Host simuliert und zurueckgemeldet`() {
+        val (host, port) = startHost()
+        host.setBotCount(0)
+        val client = connectClient(port, "Clara")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+        host.startRound()
+        waitUntil("Snapshot da") { client.state.snapshot != null }
+
+        fun ownX(): Double = client.state.snapshot!!.players
+            .first { it.id == client.state.ownId }.x
+
+        val startX = ownX()
+        repeat(16) {
+            client.sendInput(Vec2(1.0, 0.0)) // stur nach Osten
+            Thread.sleep(50)
+        }
+        waitUntil("Eigene Figur ist nach Osten gelaufen") { ownX() > startX + 3.0 }
+    }
+
+    @Test
+    fun `Fang ueber TCP wechselt Rollen und gibt 15 Punkte`() {
+        val (host, port) = startHost()
+        host.setBotCount(0)
+        host.setRoundSeconds(60)
+        val client = connectClient(port, "Dora")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+        host.startRound()
+        waitUntil("Snapshot da") { client.state.snapshot != null }
+
+        val initial = client.state.snapshot!!.players
+        val initialCatcher = initial.first { it.role == Role.CATCHER }.id
+        val initialRunner = initial.first { it.role == Role.RUNNER }.id
+
+        // Beide steuern aufeinander zu, bis der Host einen Fang meldet.
+        val deadline = System.currentTimeMillis() + 10_000
+        while (client.state.catchCounter == 0 &&
+            System.currentTimeMillis() < deadline
+        ) {
+            val snap = client.state.snapshot
+            if (snap != null) {
+                val own = snap.players.firstOrNull { it.id == client.state.ownId }
+                val other = snap.players.firstOrNull { it.id != client.state.ownId }
+                if (own != null && other != null) {
+                    val dir = Vec2(other.x - own.x, other.y - own.y).normalized()
+                    client.sendInput(dir)
+                    host.setLocalInput(Vec2(-dir.x, -dir.y))
+                }
+            }
+            Thread.sleep(50)
+        }
+        assertTrue("Fang-Ereignis kam beim Client an", client.state.catchCounter > 0)
+        assertTrue("Fang-Ereignis kam beim Host an", host.state.catchCounter > 0)
+
+        waitUntil("Rollen sind getauscht") {
+            val players = client.state.snapshot?.players ?: return@waitUntil false
+            players.firstOrNull { it.id == initialCatcher }?.role == Role.RUNNER &&
+                players.firstOrNull { it.id == initialRunner }?.role == Role.CATCHER
+        }
+        val oldCatcherScore = client.state.snapshot!!.players
+            .first { it.id == initialCatcher }.score
+        assertTrue(
+            "Alter Fänger hat die 15 Fang-Punkte (war $oldCatcherScore)",
+            oldCatcherScore >= 15.0
+        )
+    }
+
+    @Test
+    fun `Rundenende sendet sortiertes Ranking an Client und Host`() {
+        val (host, port) = startHost(minRoundSeconds = 2)
+        host.setRoundSeconds(3)
+        host.setBotCount(3)
+        val client = connectClient(port, "Emil")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+
+        host.startRound()
+        waitUntil("Client sieht Rundenende", timeoutMs = 12_000) {
+            client.state.phase == NetPhase.ENDED
+        }
+        waitUntil("Host sieht Rundenende") { host.state.phase == NetPhase.ENDED }
+
+        val ranking = client.state.ranking
+        assertEquals(5, ranking.size) // Host + Client + 3 Bots
+        assertEquals(
+            ranking.map { it.score }.sortedDescending(),
+            ranking.map { it.score }
+        )
+        assertEquals(
+            client.state.players.map { it.id }.toSet(),
+            ranking.map { it.id }.toSet()
+        )
+        assertEquals(ranking.map { it.id }, host.state.ranking.map { it.id })
+        ranking.zip(host.state.ranking).forEach { (fromClient, fromHost) ->
+            assertEquals(fromHost.score, fromClient.score, 0.01)
+        }
+        assertTrue(
+            "Restzeit am Ende 0",
+            (client.state.snapshot?.timeLeft ?: 1.0) <= 0.1
+        )
+    }
+
+    @Test
+    fun `Spaeteinsteiger kommt in laufende Runde mit Snapshot und Median-Punkten`() {
+        val (host, port) = startHost()
+        host.setRoundSeconds(60)
+        host.setBotCount(2)
+        val client = connectClient(port, "Fritz")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+        host.startRound()
+        waitUntil("Runde läuft") { client.state.phase == NetPhase.RUNNING }
+        Thread.sleep(1_500) // Läufer sammeln Überlebenspunkte
+
+        val late = connectClient(port, "Greta", color = 0xFFFFAFCC)
+        waitUntil("Späteinsteiger ist in der Runde") {
+            late.state.phase == NetPhase.RUNNING && late.state.snapshot != null
+        }
+        assertEquals(60, late.state.roundSeconds)
+        waitUntil("Snapshot enthält Späteinsteiger") {
+            late.state.snapshot!!.players.any { it.id == late.state.ownId }
+        }
+        val lateSnap = late.state.snapshot!!.players
+            .first { it.id == late.state.ownId }
+        assertTrue("Späteinsteiger startet immun", lateSnap.immune)
+        assertTrue(
+            "Späteinsteiger startet mit Median-Punkten statt 0 (war ${lateSnap.score})",
+            lateSnap.score > 0.5
+        )
+
+        waitUntil("Host und erster Client sehen den Späteinsteiger") {
+            host.state.players.any { it.name == "Greta" } &&
+                client.state.players.any { it.name == "Greta" }
+        }
+    }
+
+    @Test
+    fun `Client-Disconnect entfernt Figur und Runde laeuft weiter`() {
+        val (host, port) = startHost()
+        host.setRoundSeconds(60)
+        host.setBotCount(1)
+        val staying = connectClient(port, "Hanna")
+        val leaving = connectClient(port, "Igor", color = 0xFFB8E4C0)
+        waitUntil("Lobby komplett") { host.state.players.size == 3 }
+        val leavingId = leaving.state.ownId
+
+        host.startRound()
+        waitUntil("Runde läuft") { staying.state.phase == NetPhase.RUNNING }
+        waitUntil("Snapshot komplett") {
+            (staying.state.snapshot?.players?.size ?: 0) == 4
+        }
+
+        leaving.leave()
+        waitUntil("Host hat die Figur entfernt") {
+            host.state.players.none { it.id == leavingId }
+        }
+        assertEquals(NetPhase.RUNNING, host.state.phase)
+        waitUntil("Verbleibender Client sieht die Entfernung") {
+            staying.state.players.none { it.id == leavingId } &&
+                staying.state.snapshot!!.players.none { it.id == leavingId }
+        }
+
+        val timeBefore = staying.state.snapshot!!.time
+        waitUntil("Snapshots laufen weiter") {
+            staying.state.snapshot!!.time > timeBefore + 0.3
+        }
+        // Genau ein Fänger bleibt übrig (Rolle ggf. neu vergeben).
+        assertEquals(
+            1,
+            staying.state.snapshot!!.players.count { it.role == Role.CATCHER }
+        )
+    }
+
+    @Test
+    fun `Host-Ende wird dem Client gemeldet`() {
+        val (host, port) = startHost()
+        val client = connectClient(port, "Jona")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+
+        host.close()
+        waitUntil("Client erfährt vom Host-Ende") {
+            client.state.phase == NetPhase.DISCONNECTED
+        }
+        assertTrue(client.state.message?.contains("Host") == true)
+    }
+}

@@ -175,6 +175,22 @@ object Balance {
 
     const val DEFAULT_ROUND_SECONDS = 90.0
 
+    /** Rundendauer: Presets plus freie Einstellung in diesem Bereich. */
+    const val MIN_ROUND_SECONDS = 30
+    const val MAX_ROUND_SECONDS = 300
+    const val ROUND_SECONDS_STEP = 5
+
+    /** Feste Dauer-Presets (bleiben neben der freien Einstellung). */
+    val ROUND_SECONDS_PRESETS = listOf(60, 90, 120)
+
+    /** Dauer auf den erlaubten Bereich und 5-Sekunden-Schritte bringen. */
+    fun clampRoundSeconds(seconds: Int): Int {
+        val clamped = seconds.coerceIn(MIN_ROUND_SECONDS, MAX_ROUND_SECONDS)
+        val steps = (clamped - MIN_ROUND_SECONDS + ROUND_SECONDS_STEP / 2) /
+            ROUND_SECONDS_STEP
+        return MIN_ROUND_SECONDS + steps * ROUND_SECONDS_STEP
+    }
+
     /** Feldradius für [playerCount] Spieler: Fläche pro Spieler konstant. */
     fun fieldRadiusFor(playerCount: Int): Double {
         val n = playerCount.coerceAtLeast(1)

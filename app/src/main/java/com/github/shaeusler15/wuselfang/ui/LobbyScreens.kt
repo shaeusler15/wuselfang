@@ -21,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -57,7 +56,6 @@ import com.github.shaeusler15.wuselfang.net.HostSession
 import com.github.shaeusler15.wuselfang.net.NetPhase
 import com.github.shaeusler15.wuselfang.net.NetUtil
 import com.github.shaeusler15.wuselfang.net.Protocol
-import kotlin.math.ceil
 import kotlin.math.exp
 
 private val INK = Color(0xFF3B2F2F)
@@ -101,6 +99,7 @@ fun HostScreen(
             snapshot = state.snapshot,
             snapshotAtNanos = 0L,
             ownId = session.ownId,
+            roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
             message = state.message,
             joystickSide = joystickSide,
@@ -198,15 +197,10 @@ private fun HostLobby(
         PlayerList(players = state.players, ownId = HostSession.HOST_ID)
 
         Text("Rundendauer", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(60, 90, 120).forEach { seconds ->
-                FilterChip(
-                    selected = state.roundSeconds == seconds,
-                    onClick = { onRoundSeconds(seconds) },
-                    label = { Text("$seconds s", fontSize = 17.sp) }
-                )
-            }
-        }
+        RoundDurationPicker(
+            roundSeconds = state.roundSeconds,
+            onRoundSeconds = onRoundSeconds
+        )
 
         Text("Bots zum Auffüllen 🤖", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
         Row(
@@ -328,6 +322,7 @@ fun JoinScreen(
             snapshot = state.snapshot,
             snapshotAtNanos = state.snapshotAtNanos,
             ownId = state.ownId,
+            roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
             message = null,
             joystickSide = joystickSide,
@@ -484,7 +479,7 @@ private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
     ) {
         Text("Du bist drin! 🎉", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
         Text(
-            "Raumcode ${state.roomCode} · Runde ${state.roundSeconds} s" +
+            "Raumcode ${state.roomCode} · Runde ${formatRoundDuration(state.roundSeconds)}" +
                 if (state.botCount > 0) " · ${state.botCount} Bots 🤖" else "",
             fontSize = 16.sp,
             color = Color(0xFF5D5348)
@@ -612,6 +607,7 @@ private fun NetGameView(
     snapshot: Protocol.Snapshot?,
     snapshotAtNanos: Long,
     ownId: Int,
+    roundSeconds: Int,
     catchCounter: Int,
     message: String?,
     joystickSide: JoystickSide,
@@ -688,9 +684,10 @@ private fun NetGameView(
     } else {
         ((System.nanoTime() - snapshotAtNanos) / 1_000_000_000.0).coerceIn(0.0, 1.0)
     }
-    val timeLeft = ((snap?.timeLeft ?: 0.0) - ageSeconds).coerceAtLeast(0.0)
-    val secondsLeft = ceil(timeLeft).toInt()
-    val timeText = "%d:%02d".format(secondsLeft / 60, secondsLeft % 60)
+    // Restzeit kommt host-autoritativ aus dem Snapshot; nur die
+    // kurze Übertragungszeit wird lokal abgezogen.
+    val timeLeft = ((snap?.timeLeft ?: roundSeconds.toDouble()) - ageSeconds)
+        .coerceAtLeast(0.0)
 
     Column(
         modifier = Modifier
@@ -701,7 +698,11 @@ private fun NetGameView(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("⏰ $timeText", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK)
+            RemainingTimeBadge(
+                timeLeftSeconds = timeLeft,
+                roundSeconds = roundSeconds.toDouble(),
+                modifier = Modifier.width(150.dp)
+            )
             Spacer(modifier = Modifier.width(16.dp))
             Text("⭐ ${ownSnap?.score?.toInt() ?: 0}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK)
             Spacer(modifier = Modifier.weight(1f))

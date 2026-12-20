@@ -99,6 +99,7 @@ data class RenderPlayer(
 fun GameScreen(
     profile: PlayerProfile,
     joystickSide: JoystickSide,
+    roundSeconds: Int = Balance.DEFAULT_ROUND_SECONDS.toInt(),
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -112,7 +113,7 @@ fun GameScreen(
         Game(
             players = listOf(human) + botPlayers(),
             mode = ClassicMode(),
-            roundSeconds = Balance.DEFAULT_ROUND_SECONDS
+            roundSeconds = roundSeconds.toDouble()
         )
     }
     val botController = remember { BotController() }
@@ -184,8 +185,6 @@ fun GameScreen(
     if (tick < 0) return
 
     val human = game.playerById(HUMAN_ID)!!
-    val secondsLeft = ceil(game.timeLeft).toInt()
-    val timeText = "%d:%02d".format(secondsLeft / 60, secondsLeft % 60)
 
     Column(
         modifier = Modifier
@@ -196,7 +195,11 @@ fun GameScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("⏰ $timeText", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            RemainingTimeBadge(
+                timeLeftSeconds = game.timeLeft,
+                roundSeconds = game.roundSeconds,
+                modifier = Modifier.width(150.dp)
+            )
             Spacer(modifier = Modifier.width(16.dp))
             Text("⭐ ${human.score.toInt()}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.weight(1f))

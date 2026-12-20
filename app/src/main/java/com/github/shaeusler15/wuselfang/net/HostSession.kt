@@ -24,7 +24,15 @@ import kotlin.random.Random
  * Läuft komplett in eigenen Threads; der UI-Zustand wird über
  * Compose-Snapshot-State veröffentlicht (thread-sicher).
  */
-class HostSession(private val profile: PlayerProfile) {
+class HostSession(
+    private val profile: PlayerProfile,
+    // Nur für Tests abweichend: freier Port statt Protocol.PORT und
+    // kürzere Mindestrundendauer, damit Rundenende/Ranking im
+    // Integrationstest nicht 30 s dauern muss.
+    private val port: Int = Protocol.PORT,
+    private val minRoundSeconds: Int =
+        com.github.shaeusler15.wuselfang.core.Balance.MIN_ROUND_SECONDS
+) {
 
     data class State(
         val phase: NetPhase = NetPhase.LOBBY,
@@ -87,7 +95,12 @@ class HostSession(private val profile: PlayerProfile) {
 
     fun setRoundSeconds(seconds: Int) {
         synchronized(lock) {
-            state = state.copy(roundSeconds = seconds.coerceIn(30, 300))
+            state = state.copy(
+                roundSeconds = seconds.coerceIn(
+                    minRoundSeconds,
+                    com.github.shaeusler15.wuselfang.core.Balance.MAX_ROUND_SECONDS
+                )
+            )
         }
         broadcastLobby()
     }
@@ -185,12 +198,12 @@ class HostSession(private val profile: PlayerProfile) {
 
     private fun acceptLoop() {
         val server = try {
-            ServerSocket(Protocol.PORT).apply { reuseAddress = true }
+            ServerSocket(port).apply { reuseAddress = true }
         } catch (e: Exception) {
             synchronized(lock) {
                 state = state.copy(
                     phase = NetPhase.ERROR,
-                    message = "Port ${Protocol.PORT} ist belegt. Läuft Wuselfang schon als Host?"
+                    message = "Port $port ist belegt. Läuft Wuselfang schon als Host?"
                 )
             }
             return
