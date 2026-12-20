@@ -7,17 +7,23 @@ eine runde Wiese, die mit der Spielerzahl wächst.
 
 ## Was die App aktuell kann (Sprint 2)
 
-- **Figur-Editor:** Name eingeben und die eigene Figur gestalten –
-  Körperfarbe, Körperform (Kugelrund, Ei, Würfelchen, Birne),
-  Ohren/Hörnchen/Fühler, Augen, Mund und Accessoire wie Schleife,
-  Käppi oder Partyhut. Mit Live-Vorschau, alles wird lokal auf dem
-  Handy gespeichert.
+- **Zufalls-Charakter + Figur-Editor:** Bei jedem App-Start würfelt
+  Wuselfang einen neuen niedlichen Namen und eine zufällige Figur.
+  Mit „🎲 Zufall“ geht das auch zwischendurch, und im Editor lässt
+  sich alles anpassen – Körperfarbe, Körperform (Kugelrund, Ei,
+  Würfelchen, Birne), Ohren/Hörnchen/Fühler, Augen, Mund und
+  Accessoire wie Schleife, Käppi oder Partyhut, mit Live-Vorschau.
+  Einstellungen wie Joystick-Seite, Rundendauer und Bot-Stärke
+  bleiben auf dem Handy gespeichert.
 - **Mit Freunden im WLAN (Klassisch):** Einer erstellt das Spiel,
   alle anderen treten bei – ganz ohne Internet, Konto oder Server.
   Siehe Anleitung unten.
 - **Mit Bots üben:** Du spielst gegen Mimi, Poldi, Lotti, Fips und
   Nono auf der runden Wiese. Einer ist der Fänger – zu erkennen am
-  roten Schal und am hüpfenden „!“ über dem Kopf.
+  roten Schal und am hüpfenden „!“ über dem Kopf. Wie gut die Bots
+  sind, ist einstellbar: **Gemütlich 🐢** (für kleine Wusel),
+  **Flott 🐾** oder **Turbo 🚀** – auf dem Startbildschirm und in
+  der Host-Lobby.
 - **Steuerung:** Analoger Joystick (Seite einstellbar), Finger aufs
   Feld halten geht auch, plus „Flitz!“-Dash mit 4 Sekunden
   Abklingzeit.
@@ -43,7 +49,7 @@ eine runde Wiese, die mit der Spielerzahl wächst.
    finden sich die Handys nicht – Hotspot nehmen.
 2. **Host:** Auf einem Handy „Spiel erstellen“ drücken. Rundendauer
    wählen und Bots einstellen (4 sind voreingestellt, damit es auch
-   zu zweit wuselig wird).
+   zu zweit wuselig wird), dazu die Bot-Stärke (Gemütlich/Flott/Turbo).
 3. **Mitspieler:** Auf den anderen Handys „Spiel beitreten“ drücken.
    Das offene Spiel erscheint automatisch in der Liste – antippen,
    fertig. Falls nicht: den **Raumcode** (3 Ziffern) oder die **IP**

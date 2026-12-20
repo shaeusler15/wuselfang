@@ -2,6 +2,7 @@ package com.github.shaeusler15.wuselfang.net
 
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BodyShape
+import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.ClassicMode
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
@@ -49,6 +50,7 @@ class ProtocolTest {
         val original = Protocol.Message.Lobby(
             roundSeconds = 120,
             botCount = 4,
+            botSkill = BotSkill.TURBO,
             players = listOf(
                 Protocol.NetPlayer(0, "Simon", figure, isBot = false, isHost = true),
                 Protocol.NetPlayer(1, "Änna|;,,", FigureConfig(), isBot = false, isHost = false),
@@ -196,5 +198,31 @@ class ProtocolTest {
         val game = Game(players, ClassicMode(), 90.0, Random(7))
         game.removePlayer(1, Random(3))
         assertEquals(GamePhase.FINISHED, game.phase)
+    }
+
+    @Test
+    fun `Lobby von altem Host ohne Bot-Staerke faellt auf Flott zurueck`() {
+        // Altes Format: LOBBY|Dauer|Bots|Spieler (kein Stärken-Feld).
+        val oldLine = "LOBBY|90|4|0," +
+            java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("Simon".toByteArray(Charsets.UTF_8)) +
+            ",${figure.bodyColorArgb}.${figure.bodyShape.ordinal}." +
+            "${figure.ears.ordinal}.${figure.eyes.ordinal}." +
+            "${figure.mouth.ordinal}.${figure.accessory.ordinal},0,1"
+        val decoded = Protocol.decode(oldLine) as Protocol.Message.Lobby
+        assertEquals(90, decoded.roundSeconds)
+        assertEquals(4, decoded.botCount)
+        assertEquals(BotSkill.FLOTT, decoded.botSkill)
+        assertEquals(1, decoded.players.size)
+        assertEquals("Simon", decoded.players[0].name)
+    }
+
+    @Test
+    fun `Lobby mit kaputter Bot-Staerke crasht nicht`() {
+        val line = Protocol.encode(
+            Protocol.Message.Lobby(90, 2, emptyList(), BotSkill.GEMUETLICH)
+        ).dropLast(1) + "99"
+        val decoded = Protocol.decode(line) as Protocol.Message.Lobby
+        assertEquals(BotSkill.FLOTT, decoded.botSkill)
     }
 }

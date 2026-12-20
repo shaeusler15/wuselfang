@@ -3,6 +3,7 @@ package com.github.shaeusler15.wuselfang.net
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Vec2
 import java.net.InetSocketAddress
@@ -22,6 +23,7 @@ class ClientSession(private val profile: PlayerProfile) {
         val players: List<Protocol.NetPlayer> = emptyList(),
         val roundSeconds: Int = 90,
         val botCount: Int = 0,
+        val botSkill: BotSkill = BotSkill.FLOTT,
         val snapshot: Protocol.Snapshot? = null,
         /** Ankunftszeit des letzten Snapshots (System.nanoTime). */
         val snapshotAtNanos: Long = 0L,
@@ -115,7 +117,8 @@ class ClientSession(private val profile: PlayerProfile) {
                     state = state.copy(
                         players = message.players,
                         roundSeconds = message.roundSeconds,
-                        botCount = message.botCount
+                        botCount = message.botCount,
+                        botSkill = message.botSkill
                     )
                 }
 

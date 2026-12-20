@@ -57,6 +57,7 @@ import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.BotController
+import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.botRoster
 import com.github.shaeusler15.wuselfang.core.ClassicMode
 import com.github.shaeusler15.wuselfang.core.Ears
@@ -100,6 +101,7 @@ fun GameScreen(
     profile: PlayerProfile,
     joystickSide: JoystickSide,
     roundSeconds: Int = Balance.DEFAULT_ROUND_SECONDS.toInt(),
+    botSkill: BotSkill = BotSkill.FLOTT,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -116,7 +118,7 @@ fun GameScreen(
             roundSeconds = roundSeconds.toDouble()
         )
     }
-    val botController = remember { BotController() }
+    val botController = remember { BotController(skill = botSkill) }
     val joystickValue = remember { mutableStateOf(Vec2.ZERO) }
     val arenaTouchValue = remember { mutableStateOf(Vec2.ZERO) }
     val dashRequested = remember { mutableStateOf(false) }

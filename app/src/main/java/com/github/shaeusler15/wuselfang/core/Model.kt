@@ -79,6 +79,20 @@ data class FigureConfig(
     val accessory: Accessory = Accessory.NONE
 )
 
+/** Körperfarben für den Figur-Editor und den Zufalls-Charakter (ARGB). */
+val FIGURE_BODY_COLORS: List<Long> = listOf(
+    0xFFFFB84D, // Orange
+    0xFFFF8FA3, // Rosa
+    0xFF7ED6A5, // Mint
+    0xFF6EC6E8, // Himmelblau
+    0xFFB39DDB, // Flieder
+    0xFFFFF176, // Zitrone
+    0xFFFF7043, // Koralle
+    0xFFA1887F, // Kakao
+    0xFF90A4AE, // Mausgrau
+    0xFF4DB6AC  // Türkis
+)
+
 data class PlayerProfile(
     val name: String = "Wusel",
     val figure: FigureConfig = FigureConfig()

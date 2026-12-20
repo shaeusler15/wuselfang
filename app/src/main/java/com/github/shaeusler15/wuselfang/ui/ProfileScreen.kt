@@ -40,6 +40,7 @@ import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Mouth
+import com.github.shaeusler15.wuselfang.core.RandomCharacter
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import com.github.shaeusler15.wuselfang.data.StoredProfile
 
@@ -72,7 +73,7 @@ fun ProfileScreen(
             color = Color(0xFF2E7D4F)
         )
         Text(
-            text = "Fangen spielen mit niedlichen Wuseln! Bau dir deine Figur und flitz los.",
+            text = "Fangen spielen mit niedlichen Wuseln! Bei jedem Start würfeln wir dir einen neuen Charakter – anpassen geht immer.",
             fontSize = 16.sp,
             color = Color(0xFF5D5348)
         )
@@ -97,15 +98,27 @@ fun ProfileScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-        OutlinedTextField(
-            value = profile.name,
-            onValueChange = { newName ->
-                onChange(stored.copy(profile = profile.copy(name = newName.take(16))))
-            },
-            label = { Text("Dein Name") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = profile.name,
+                onValueChange = { newName ->
+                    onChange(stored.copy(profile = profile.copy(name = newName.take(16))))
+                },
+                label = { Text("Dein Name") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(
+                onClick = { onChange(stored.copy(profile = RandomCharacter.create())) },
+                modifier = Modifier.height(56.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Text("🎲 Zufall", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
 
         SectionLabel("Körperfarbe")
         BODY_COLORS.chunked(5).forEach { rowColors ->
@@ -187,6 +200,12 @@ fun ProfileScreen(
         RoundDurationPicker(
             roundSeconds = stored.roundSeconds,
             onRoundSeconds = { onChange(stored.copy(roundSeconds = it)) }
+        )
+
+        SectionLabel("Wie gut sind die Bots? 🤖")
+        BotSkillPicker(
+            selected = stored.botSkill,
+            onSelect = { onChange(stored.copy(botSkill = it)) }
         )
 
         Card(

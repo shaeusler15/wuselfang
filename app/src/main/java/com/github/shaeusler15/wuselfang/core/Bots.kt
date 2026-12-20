@@ -5,11 +5,98 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
+ * Wie gut die Bots sind (Simons Wunsch, 2026-12-20). [FLOTT] ist das
+ * bisherige Verhalten. [GEMUETLICH] ist für Kinder deutlich schaffbar
+ * (langsamere Reaktion, größere Zielfehler, selten Dash, Eingabe-
+ * Stärke unter 1 = Bots laufen langsamer als Menschen). [TURBO] ist
+ * spürbar fordernder, läuft aber nie schneller als ein Mensch –
+ * nur präziser, mit schnellerer Reaktion und klügerem Dash.
+ */
+enum class BotSkill(
+    val label: String,
+    val description: String,
+    /** Reaktionszeit: Basis + Zufallsanteil in Sekunden. */
+    val reactionBaseSeconds: Double,
+    val reactionSpanSeconds: Double,
+    /** Maximaler Zielfehler beim Jagen / Fliehen in Grad. */
+    val chaseNoiseDegrees: Double,
+    val fleeNoiseDegrees: Double,
+    /** Wie weit Bots die Zielbewegung vorhersagen (Sekunden). */
+    val predictionSeconds: Double,
+    /** Dash-Wahrscheinlichkeit pro Entscheidung (Jagen / Fliehen). */
+    val chaseDashChance: Double,
+    val fleeDashChance: Double,
+    /** Länge des Bewegungsvektors (1 = volle Menschengeschwindigkeit). */
+    val moveStrength: Double,
+    /** Wie stark die Wander-Richtung beim Fliehen schwankt. */
+    val wanderSwing: Double,
+    /** Distanzfenster, in dem Fänger-Bots dashen. */
+    val chaseDashMinDistance: Double,
+    val chaseDashMaxDistance: Double,
+    /** Unter dieser Distanz dashen Läufer-Bots weg. */
+    val fleeDashDistance: Double
+) {
+    GEMUETLICH(
+        label = "Gemütlich 🐢",
+        description = "Für kleine Wusel: Bots trödeln ein bisschen.",
+        reactionBaseSeconds = 0.45,
+        reactionSpanSeconds = 0.45,
+        chaseNoiseDegrees = 38.0,
+        fleeNoiseDegrees = 40.0,
+        predictionSeconds = 0.0,
+        chaseDashChance = 0.12,
+        fleeDashChance = 0.25,
+        moveStrength = 0.72,
+        wanderSwing = 2.2,
+        chaseDashMinDistance = 16.0,
+        chaseDashMaxDistance = 24.0,
+        fleeDashDistance = 12.0
+    ),
+    FLOTT(
+        label = "Flott 🐾",
+        description = "Genau richtig zum Üben und für die Gruppe.",
+        reactionBaseSeconds = 0.16,
+        reactionSpanSeconds = 0.22,
+        chaseNoiseDegrees = 14.0,
+        fleeNoiseDegrees = 18.0,
+        predictionSeconds = 0.22,
+        chaseDashChance = 0.55,
+        fleeDashChance = 0.70,
+        moveStrength = 1.0,
+        wanderSwing = 1.4,
+        chaseDashMinDistance = 13.0,
+        chaseDashMaxDistance = 30.0,
+        fleeDashDistance = 17.0
+    ),
+    TURBO(
+        label = "Turbo 🚀",
+        description = "Achtung, die sind richtig gut!",
+        reactionBaseSeconds = 0.05,
+        reactionSpanSeconds = 0.09,
+        chaseNoiseDegrees = 5.0,
+        fleeNoiseDegrees = 7.0,
+        predictionSeconds = 0.32,
+        chaseDashChance = 0.90,
+        fleeDashChance = 0.92,
+        moveStrength = 1.0,
+        wanderSwing = 0.8,
+        chaseDashMinDistance = 10.0,
+        chaseDashMaxDistance = 36.0,
+        fleeDashDistance = 22.0
+    )
+}
+
+/**
  * Einfache, niedlich-chaotische Bot-KI: Fänger-Bots jagen den nächsten
  * Läufer, Läufer-Bots fliehen. Mit Reaktionsverzögerung und Zufallsfehlern,
- * damit es fair bleibt und nicht wie ein Roboter wirkt.
+ * damit es fair bleibt und nicht wie ein Roboter wirkt. Die Stärke
+ * ([skill]) kann jederzeit gewechselt werden, z. B. in der Host-Lobby.
  */
-class BotController(private val random: Random = Random.Default) {
+class BotController(
+    private val random: Random = Random.Default,
+    skill: BotSkill = BotSkill.FLOTT
+) {
+    var skill: BotSkill = skill
 
     private class BotBrain {
         var decideIn: Double = 0.0
@@ -29,7 +116,8 @@ class BotController(private val random: Random = Random.Default) {
             brain.decideIn -= dt
             if (brain.decideIn <= 0.0) {
                 // Reaktionszeit: Bots entscheiden nicht jeden Frame neu.
-                brain.decideIn = 0.16 + random.nextDouble() * 0.22
+                brain.decideIn = skill.reactionBaseSeconds +
+                    random.nextDouble() * skill.reactionSpanSeconds
                 brain.currentInput = decide(game, bot, brain)
             } else if (brain.currentInput.dash) {
                 // Dash nur einmal auslösen, nicht in jedem Schritt.
@@ -51,12 +139,12 @@ class BotController(private val random: Random = Random.Default) {
             ?: return PlayerInput()
 
         // Ziel leicht vorhersagen, aber mit Fehler – sonst unschlagbar.
-        val predicted = target.pos + target.vel * 0.22
-        val direction = rotate(predicted - bot.pos, noiseAngle(maxDegrees = 14.0))
+        val predicted = target.pos + target.vel * skill.predictionSeconds
+        val direction = rotate(predicted - bot.pos, noiseAngle(skill.chaseNoiseDegrees))
         val distance = target.pos.distanceTo(bot.pos)
-        val dash = distance in 13.0..30.0 && bot.dashReady(game.time) &&
-            random.nextDouble() < 0.55
-        return PlayerInput(move = direction.normalized(), dash = dash)
+        val dash = distance in skill.chaseDashMinDistance..skill.chaseDashMaxDistance &&
+            bot.dashReady(game.time) && random.nextDouble() < skill.chaseDashChance
+        return PlayerInput(move = direction.normalized() * skill.moveStrength, dash = dash)
     }
 
     private fun flee(game: Game, bot: PlayerState, brain: BotBrain): PlayerInput {
@@ -64,7 +152,7 @@ class BotController(private val random: Random = Random.Default) {
             .filter { it.role == Role.CATCHER }
             .minByOrNull { it.pos.distanceTo(bot.pos) }
 
-        brain.wanderAngle += (random.nextDouble() - 0.5) * 1.4
+        brain.wanderAngle += (random.nextDouble() - 0.5) * skill.wanderSwing
         var direction = Vec2(cos(brain.wanderAngle), sin(brain.wanderAngle)) * 0.35
 
         var dash = false
@@ -78,8 +166,8 @@ class BotController(private val random: Random = Random.Default) {
                 else -> 0.45
             }
             direction += away.normalized() * panic
-            dash = distance < 17.0 && !bot.isImmune(game.time) &&
-                bot.dashReady(game.time) && random.nextDouble() < 0.7
+            dash = distance < skill.fleeDashDistance && !bot.isImmune(game.time) &&
+                bot.dashReady(game.time) && random.nextDouble() < skill.fleeDashChance
         }
 
         // Nicht in die Ecke drängen lassen: nahe am Rand zur Mitte ziehen.
@@ -88,7 +176,9 @@ class BotController(private val random: Random = Random.Default) {
             direction += (Vec2.ZERO - bot.pos).normalized() * 0.9
         }
 
-        return PlayerInput(move = rotate(direction, noiseAngle(maxDegrees = 18.0)).normalized(), dash = dash)
+        val move = rotate(direction, noiseAngle(skill.fleeNoiseDegrees)).normalized() *
+            skill.moveStrength
+        return PlayerInput(move = move, dash = dash)
     }
 
     private fun noiseAngle(maxDegrees: Double): Double =

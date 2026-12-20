@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.Vec2
@@ -69,10 +70,12 @@ private val SAND_BORDER = Color(0xFFE8DFCF)
 fun HostScreen(
     profile: PlayerProfile,
     joystickSide: JoystickSide,
+    initialBotSkill: BotSkill = BotSkill.FLOTT,
+    onBotSkillChange: (BotSkill) -> Unit = {},
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
-    val session = remember { HostSession(profile) }
+    val session = remember { HostSession(profile, initialBotSkill = initialBotSkill) }
     val advertiser = remember { GameAdvertiser(context.applicationContext) }
 
     DisposableEffect(Unit) {
@@ -90,6 +93,10 @@ fun HostScreen(
             state = state,
             onRoundSeconds = session::setRoundSeconds,
             onBotCount = session::setBotCount,
+            onBotSkill = { skill ->
+                session.setBotSkill(skill)
+                onBotSkillChange(skill)
+            },
             onStart = session::startRound,
             onExit = onExit
         )
@@ -139,6 +146,7 @@ private fun HostLobby(
     state: HostSession.State,
     onRoundSeconds: (Int) -> Unit,
     onBotCount: (Int) -> Unit,
+    onBotSkill: (BotSkill) -> Unit,
     onStart: () -> Unit,
     onExit: () -> Unit
 ) {
@@ -230,6 +238,11 @@ private fun HostLobby(
                 fontSize = 15.sp,
                 color = Color(0xFF5D5348)
             )
+        }
+
+        if (state.botCount > 0) {
+            Text("Wie gut sind die Bots? 🤖", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+            BotSkillPicker(selected = state.botSkill, onSelect = onBotSkill)
         }
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -480,7 +493,11 @@ private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
         Text("Du bist drin! 🎉", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
         Text(
             "Raumcode ${state.roomCode} · Runde ${formatRoundDuration(state.roundSeconds)}" +
-                if (state.botCount > 0) " · ${state.botCount} Bots 🤖" else "",
+                if (state.botCount > 0) {
+                    " · ${state.botCount} Bots 🤖 (${state.botSkill.label})"
+                } else {
+                    ""
+                },
             fontSize = 16.sp,
             color = Color(0xFF5D5348)
         )

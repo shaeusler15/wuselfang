@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.shaeusler15.wuselfang.core.BotController
+import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.ClassicMode
 import com.github.shaeusler15.wuselfang.core.Game
 import com.github.shaeusler15.wuselfang.core.GameEvent
@@ -31,7 +32,8 @@ class HostSession(
     // Integrationstest nicht 30 s dauern muss.
     private val port: Int = Protocol.PORT,
     private val minRoundSeconds: Int =
-        com.github.shaeusler15.wuselfang.core.Balance.MIN_ROUND_SECONDS
+        com.github.shaeusler15.wuselfang.core.Balance.MIN_ROUND_SECONDS,
+    initialBotSkill: BotSkill = BotSkill.FLOTT
 ) {
 
     data class State(
@@ -39,6 +41,7 @@ class HostSession(
         val players: List<Protocol.NetPlayer> = emptyList(),
         val roundSeconds: Int = 90,
         val botCount: Int = 4,
+        val botSkill: BotSkill = BotSkill.FLOTT,
         val ip: String? = null,
         val roomCode: String = "???",
         val snapshot: Protocol.Snapshot? = null,
@@ -48,7 +51,7 @@ class HostSession(
         val catchCounter: Int = 0
     )
 
-    var state: State by mutableStateOf(State())
+    var state: State by mutableStateOf(State(botSkill = initialBotSkill))
         private set
 
     val ownId: Int = HOST_ID
@@ -64,7 +67,7 @@ class HostSession(
     @Volatile
     private var game: Game? = null
 
-    private val botController = BotController()
+    private val botController = BotController(skill = initialBotSkill)
     private val random = Random.Default
 
     // Eingabe des Hosts selbst (aus der UI geschrieben).
@@ -108,6 +111,14 @@ class HostSession(
     fun setBotCount(count: Int) {
         synchronized(lock) {
             state = state.copy(botCount = count.coerceIn(0, 8))
+        }
+        broadcastLobby()
+    }
+
+    fun setBotSkill(skill: BotSkill) {
+        synchronized(lock) {
+            state = state.copy(botSkill = skill)
+            botController.skill = skill
         }
         broadcastLobby()
     }
@@ -156,7 +167,7 @@ class HostSession(
                 ranking = emptyList(),
                 message = null
             )
-            broadcastLocked(Protocol.Message.Lobby(state.roundSeconds, state.botCount, state.players))
+            broadcastLocked(lobbyMessage())
             broadcastLocked(Protocol.Message.Start(state.roundSeconds, newGame.fieldRadius))
             broadcastLocked(Protocol.Message.Snap(snapshotOf(newGame)))
         }
@@ -173,7 +184,7 @@ class HostSession(
                 ranking = emptyList()
             )
             broadcastLocked(Protocol.Message.ToLobby)
-            broadcastLocked(Protocol.Message.Lobby(state.roundSeconds, state.botCount, state.players))
+            broadcastLocked(lobbyMessage())
         }
     }
 
@@ -284,7 +295,7 @@ class HostSession(
                     message = "${player.name} ist dazugekommen! 👋"
                 )
                 broadcastLocked(
-                    Protocol.Message.Lobby(state.roundSeconds, state.botCount, state.players)
+                    lobbyMessage()
                 )
                 client.connection.send(
                     Protocol.Message.Start(state.roundSeconds, currentGame.fieldRadius)
@@ -304,13 +315,13 @@ class HostSession(
                     message = "${displayName(client.profile!!)} ist dazugekommen! 👋"
                 )
                 broadcastLocked(
-                    Protocol.Message.Lobby(state.roundSeconds, state.botCount, state.players)
+                    lobbyMessage()
                 )
                 client.connection.send(Protocol.Message.End(state.ranking))
             } else {
                 state = state.copy(players = lobbyPlayersLocked(), message = null)
                 broadcastLocked(
-                    Protocol.Message.Lobby(state.roundSeconds, state.botCount, state.players)
+                    lobbyMessage()
                 )
             }
             return true
@@ -332,19 +343,19 @@ class HostSession(
                     message = if (name != null) "$name ist gegangen. 👋" else state.message
                 )
                 broadcastLocked(
-                    Protocol.Message.Lobby(state.roundSeconds, state.botCount, state.players)
+                    lobbyMessage()
                 )
             } else if (state.phase == NetPhase.ENDED) {
                 // Ergebnisliste (inkl. Bots) stehen lassen, nur den
                 // gegangenen Spieler herausnehmen.
                 state = state.copy(players = state.players.filter { it.id != client.id })
                 broadcastLocked(
-                    Protocol.Message.Lobby(state.roundSeconds, state.botCount, state.players)
+                    lobbyMessage()
                 )
             } else if (state.phase == NetPhase.LOBBY) {
                 state = state.copy(players = lobbyPlayersLocked())
                 broadcastLocked(
-                    Protocol.Message.Lobby(state.roundSeconds, state.botCount, state.players)
+                    lobbyMessage()
                 )
             }
         }
@@ -482,11 +493,16 @@ class HostSession(
         }
     )
 
+    private fun lobbyMessage(): Protocol.Message.Lobby =
+        Protocol.Message.Lobby(
+            state.roundSeconds, state.botCount, state.players, state.botSkill
+        )
+
     private fun broadcastLobby() {
         synchronized(lock) {
             if (state.phase == NetPhase.LOBBY || state.phase == NetPhase.ENDED) {
                 broadcastLocked(
-                    Protocol.Message.Lobby(state.roundSeconds, state.botCount, state.players)
+                    lobbyMessage()
                 )
             }
         }

@@ -1,13 +1,10 @@
 package com.github.shaeusler15.wuselfang.data
 
 import android.content.Context
-import com.github.shaeusler15.wuselfang.core.Accessory
-import com.github.shaeusler15.wuselfang.core.BodyShape
-import com.github.shaeusler15.wuselfang.core.Ears
-import com.github.shaeusler15.wuselfang.core.Eyes
-import com.github.shaeusler15.wuselfang.core.FigureConfig
-import com.github.shaeusler15.wuselfang.core.Mouth
+import com.github.shaeusler15.wuselfang.core.Balance
+import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
+import com.github.shaeusler15.wuselfang.core.RandomCharacter
 
 enum class JoystickSide { LEFT, RIGHT }
 
@@ -15,46 +12,43 @@ data class StoredProfile(
     val profile: PlayerProfile = PlayerProfile(),
     val joystickSide: JoystickSide = JoystickSide.LEFT,
     /** Rundendauer fürs Bot-Training in Sekunden (Presets oder frei). */
-    val roundSeconds: Int = 90
+    val roundSeconds: Int = 90,
+    /** Wie gut die Bots sind (Training und Host-Lobby). */
+    val botSkill: BotSkill = BotSkill.FLOTT
 )
 
-/** Speichert Name, Figur und Einstellungen lokal (kein Konto, keine Cloud). */
+/**
+ * Speichert Einstellungen lokal (kein Konto, keine Cloud).
+ *
+ * Name und Figur werden bewusst NICHT gespeichert: Bei jedem App-Start
+ * wird ein zufälliger Charakter gewürfelt (Simons Wunsch, 2026-12-20).
+ * Joystick-Seite, Rundendauer und Bot-Stärke bleiben dagegen erhalten.
+ */
 class ProfileStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("wuselfang_profile", Context.MODE_PRIVATE)
 
-    fun load(): StoredProfile {
-        val figure = FigureConfig(
-            bodyColorArgb = prefs.getLong(KEY_COLOR, FigureConfig().bodyColorArgb),
-            bodyShape = enumValue(KEY_SHAPE, BodyShape.ROUND),
-            ears = enumValue(KEY_EARS, Ears.POINTY),
-            eyes = enumValue(KEY_EYES, Eyes.DOTS),
-            mouth = enumValue(KEY_MOUTH, Mouth.SMILE),
-            accessory = enumValue(KEY_ACCESSORY, Accessory.NONE)
-        )
-        return StoredProfile(
-            profile = PlayerProfile(
-                name = prefs.getString(KEY_NAME, "Wusel") ?: "Wusel",
-                figure = figure
-            ),
-            joystickSide = enumValue(KEY_JOYSTICK_SIDE, JoystickSide.LEFT),
-            roundSeconds = com.github.shaeusler15.wuselfang.core.Balance
-                .clampRoundSeconds(prefs.getInt(KEY_ROUND_SECONDS, 90))
-        )
-    }
+    fun load(): StoredProfile = StoredProfile(
+        profile = RandomCharacter.create(),
+        joystickSide = enumValue(KEY_JOYSTICK_SIDE, JoystickSide.LEFT),
+        roundSeconds = Balance.clampRoundSeconds(prefs.getInt(KEY_ROUND_SECONDS, 90)),
+        botSkill = enumValue(KEY_BOT_SKILL, BotSkill.FLOTT)
+    )
 
     fun save(stored: StoredProfile) {
-        val figure = stored.profile.figure
         prefs.edit()
-            .putString(KEY_NAME, stored.profile.name)
-            .putLong(KEY_COLOR, figure.bodyColorArgb)
-            .putString(KEY_SHAPE, figure.bodyShape.name)
-            .putString(KEY_EARS, figure.ears.name)
-            .putString(KEY_EYES, figure.eyes.name)
-            .putString(KEY_MOUTH, figure.mouth.name)
-            .putString(KEY_ACCESSORY, figure.accessory.name)
+            // Alte Name-/Figur-Werte aus früheren Versionen entfernen,
+            // damit der Zufalls-Charakter beim Start immer gewinnt.
+            .remove(KEY_NAME)
+            .remove(KEY_COLOR)
+            .remove(KEY_SHAPE)
+            .remove(KEY_EARS)
+            .remove(KEY_EYES)
+            .remove(KEY_MOUTH)
+            .remove(KEY_ACCESSORY)
             .putString(KEY_JOYSTICK_SIDE, stored.joystickSide.name)
             .putInt(KEY_ROUND_SECONDS, stored.roundSeconds)
+            .putString(KEY_BOT_SKILL, stored.botSkill.name)
             .apply()
     }
 
@@ -73,5 +67,6 @@ class ProfileStore(context: Context) {
         const val KEY_ACCESSORY = "accessory"
         const val KEY_JOYSTICK_SIDE = "joystick_side"
         const val KEY_ROUND_SECONDS = "round_seconds"
+        const val KEY_BOT_SKILL = "bot_skill"
     }
 }

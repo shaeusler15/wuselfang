@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang.net
 
 import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
@@ -69,7 +70,9 @@ object Protocol {
         data class Lobby(
             val roundSeconds: Int,
             val botCount: Int,
-            val players: List<NetPlayer>
+            val players: List<NetPlayer>,
+            /** Bot-Stärke des Hosts (nur Anzeige für Clients). */
+            val botSkill: BotSkill = BotSkill.FLOTT
         ) : Message
 
         data class Start(val roundSeconds: Int, val fieldRadius: Double) : Message
@@ -97,6 +100,7 @@ object Protocol {
         is Message.Lobby -> buildString {
             append("LOBBY|").append(message.roundSeconds).append('|').append(message.botCount)
             append('|').append(message.players.joinToString(";") { encodeNetPlayer(it) })
+            append('|').append(message.botSkill.ordinal)
         }
 
         is Message.Start ->
@@ -167,7 +171,12 @@ object Protocol {
                     } else {
                         parts[3].split(";").map { decodeNetPlayer(it) ?: return null }
                     }
-                    Message.Lobby(parts[1].toInt(), parts[2].toInt(), players)
+                    // Feld 4 (Bot-Stärke) ist optional: alte Hosts
+                    // senden es nicht, kaputte Werte fallen auf FLOTT zurück.
+                    val botSkill = parts.getOrNull(4)?.toIntOrNull()
+                        ?.let { ordinal -> BotSkill.entries.getOrNull(ordinal) }
+                        ?: BotSkill.FLOTT
+                    Message.Lobby(parts[1].toInt(), parts[2].toInt(), players, botSkill)
                 }
 
                 "START" -> {

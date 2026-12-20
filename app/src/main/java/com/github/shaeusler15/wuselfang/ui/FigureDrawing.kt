@@ -21,19 +21,9 @@ import com.github.shaeusler15.wuselfang.core.Role
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Farben für den Figur-Editor (ARGB). */
-val BODY_COLORS: List<Long> = listOf(
-    0xFFFFB84D, // Orange
-    0xFFFF8FA3, // Rosa
-    0xFF7ED6A5, // Mint
-    0xFF6EC6E8, // Himmelblau
-    0xFFB39DDB, // Flieder
-    0xFFFFF176, // Zitrone
-    0xFFFF7043, // Koralle
-    0xFFA1887F, // Kakao
-    0xFF90A4AE, // Mausgrau
-    0xFF4DB6AC  // Türkis
-)
+/** Farben für den Figur-Editor (ARGB), zentral in der Kernlogik. */
+val BODY_COLORS: List<Long> =
+    com.github.shaeusler15.wuselfang.core.FIGURE_BODY_COLORS
 
 private val INK = Color(0xFF3B2F2F)
 private val CHEEK = Color(0xFFFF9E9E)
