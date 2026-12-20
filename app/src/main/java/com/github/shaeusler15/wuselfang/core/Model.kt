@@ -69,6 +69,10 @@ enum class Accessory(val label: String) {
 /**
  * Aussehen einer Figur. [bodyColorArgb] ist ein ARGB-Wert als Long,
  * damit die Kernlogik keine Android-Farbklassen braucht.
+ *
+ * [accessories] darf mehrere Accessoires gleichzeitig enthalten
+ * (Simons Wunsch, 2026-12-20); leer bedeutet „keins“.
+ * [Accessory.NONE] gehört nie in die Menge.
  */
 data class FigureConfig(
     val bodyColorArgb: Long = 0xFFFFB84D,
@@ -76,7 +80,7 @@ data class FigureConfig(
     val ears: Ears = Ears.POINTY,
     val eyes: Eyes = Eyes.DOTS,
     val mouth: Mouth = Mouth.SMILE,
-    val accessory: Accessory = Accessory.NONE
+    val accessories: Set<Accessory> = emptySet()
 )
 
 /** Körperfarben für den Figur-Editor und den Zufalls-Charakter (ARGB). */

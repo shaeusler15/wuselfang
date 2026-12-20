@@ -270,31 +270,48 @@ object Protocol {
         )
     }
 
-    /** Figur als "farbe.shape.ears.eyes.mouth.accessory" (Ordinals). */
-    fun encodeFigure(figure: FigureConfig): String = listOf(
-        figure.bodyColorArgb.toString(),
-        figure.bodyShape.ordinal.toString(),
-        figure.ears.ordinal.toString(),
-        figure.eyes.ordinal.toString(),
-        figure.mouth.ordinal.toString(),
-        figure.accessory.ordinal.toString()
-    ).joinToString(".")
+    /**
+     * Figur als "farbe.shape.ears.eyes.mouth.acc1.acc2…" (Ordinals).
+     * Mehrere Accessoires stehen als weitere Felder hinten dran
+     * (leer = ein NONE-Feld). Alte Clients lesen nur das erste
+     * Accessoire und ignorieren den Rest – kein Crash, nur weniger Deko.
+     */
+    fun encodeFigure(figure: FigureConfig): String {
+        val accessories = figure.accessories
+            .filter { it != Accessory.NONE }
+            .sortedBy { it.ordinal }
+            .ifEmpty { listOf(Accessory.NONE) }
+        return (listOf(
+            figure.bodyColorArgb.toString(),
+            figure.bodyShape.ordinal.toString(),
+            figure.ears.ordinal.toString(),
+            figure.eyes.ordinal.toString(),
+            figure.mouth.ordinal.toString()
+        ) + accessories.map { it.ordinal.toString() }).joinToString(".")
+    }
 
     fun decodeFigure(text: String): FigureConfig? {
         val f = text.split(".")
-        if (f.size < 6) return null
-        val color = f[0].toLongOrNull() ?: return null
+        val color = f.firstOrNull()?.toLongOrNull() ?: return null
         fun <T> pick(values: List<T>, index: Int, fallback: T): T {
-            val ordinal = f[index].toIntOrNull() ?: return fallback
+            val ordinal = f.getOrNull(index)?.toIntOrNull() ?: return fallback
             return values.getOrElse(ordinal) { fallback }
         }
+        // Ab Feld 5: ein oder mehrere Accessoire-Ordinals (altes Format
+        // hatte genau eins). Kaputte/unbekannte Werte werden ignoriert,
+        // fehlendes Feld bedeutet „keine Accessoires“.
+        val accessories = f.drop(5)
+            .mapNotNull { it.toIntOrNull() }
+            .mapNotNull { Accessory.entries.getOrNull(it) }
+            .filter { it != Accessory.NONE }
+            .toSet()
         return FigureConfig(
             bodyColorArgb = color,
             bodyShape = pick(BodyShape.entries, 1, BodyShape.ROUND),
             ears = pick(Ears.entries, 2, Ears.POINTY),
             eyes = pick(Eyes.entries, 3, Eyes.DOTS),
             mouth = pick(Mouth.entries, 4, Mouth.SMILE),
-            accessory = pick(Accessory.entries, 5, Accessory.NONE)
+            accessories = accessories
         )
     }
 

@@ -89,7 +89,7 @@ fun DrawScope.drawFigure(
 
     drawEyes(figure.eyes, center, rx, ry)
     drawMouth(figure.mouth, center, rx, ry)
-    drawAccessory(figure.accessory, center, rx, ry)
+    drawAccessories(figure.accessories, center, rx, ry)
 
     if (role == Role.CATCHER) {
         drawScarf(center, rx, ry)
@@ -302,11 +302,46 @@ private fun DrawScope.drawMouth(mouth: Mouth, center: Offset, rx: Float, ry: Flo
     }
 }
 
-private fun DrawScope.drawAccessory(accessory: Accessory, center: Offset, rx: Float, ry: Float) {
+/**
+ * Alle gewählten Accessoires übereinander, in fester Reihenfolge:
+ * Brille zuerst (Gesicht), dann Käppi/Partyhut, Blume und Schleife
+ * zuletzt an den Seiten – so bleibt jede Kombination erkennbar.
+ */
+private fun DrawScope.drawAccessories(
+    accessories: Set<Accessory>,
+    center: Offset,
+    rx: Float,
+    ry: Float
+) {
+    val order = listOf(
+        Accessory.GLASSES,
+        Accessory.CAP,
+        Accessory.PARTY_HAT,
+        Accessory.FLOWER,
+        Accessory.BOW
+    )
+    val hasHat = Accessory.CAP in accessories || Accessory.PARTY_HAT in accessories
+    order.filter { it in accessories }.forEach { accessory ->
+        drawAccessory(accessory, center, rx, ry, hasHat)
+    }
+}
+
+private fun DrawScope.drawAccessory(
+    accessory: Accessory,
+    center: Offset,
+    rx: Float,
+    ry: Float,
+    hasHat: Boolean = false
+) {
     when (accessory) {
         Accessory.NONE -> Unit
         Accessory.BOW -> {
-            val bowCenter = Offset(center.x + rx * 0.55f, center.y - ry * 0.88f)
+            // Mit Hut etwas weiter außen/oben, damit sie nicht darunter verschwindet.
+            val bowCenter = if (hasHat) {
+                Offset(center.x + rx * 0.72f, center.y - ry * 0.95f)
+            } else {
+                Offset(center.x + rx * 0.55f, center.y - ry * 0.88f)
+            }
             listOf(-1f, 1f).forEach { side ->
                 val path = Path().apply {
                     moveTo(bowCenter.x, bowCenter.y)
@@ -334,7 +369,11 @@ private fun DrawScope.drawAccessory(accessory: Accessory, center: Offset, rx: Fl
             )
         }
         Accessory.FLOWER -> {
-            val flowerCenter = Offset(center.x - rx * 0.62f, center.y - ry * 0.82f)
+            val flowerCenter = if (hasHat) {
+                Offset(center.x - rx * 0.78f, center.y - ry * 0.72f)
+            } else {
+                Offset(center.x - rx * 0.62f, center.y - ry * 0.82f)
+            }
             for (i in 0 until 5) {
                 val angle = i * 2.0 * Math.PI / 5 - Math.PI / 2
                 val petal = Offset(

@@ -20,7 +20,11 @@ class RandomCharacterTest {
             assertTrue(profile.figure.ears in Ears.entries)
             assertTrue(profile.figure.eyes in Eyes.entries)
             assertTrue(profile.figure.mouth in Mouth.entries)
-            assertTrue(profile.figure.accessory in Accessory.entries)
+            assertTrue(profile.figure.accessories.size in 0..3)
+            assertTrue(Accessory.NONE !in profile.figure.accessories)
+            assertTrue(
+                profile.figure.accessories.all { it in Accessory.entries }
+            )
         }
     }
 
@@ -53,5 +57,21 @@ class RandomCharacterTest {
     fun `Wuerfeln erzeugt Abwechslung`() {
         val names = (1..100).map { RandomCharacter.create(Random(it)).name }.toSet()
         assertTrue("Viele verschiedene Namen erwartet, waren ${names.size}", names.size >= 20)
+    }
+
+    @Test
+    fun `Accessoires gewichtet null bis drei ohne Duplikate`() {
+        val counts = (1..400).map {
+            RandomCharacter.create(Random(it)).figure.accessories.size
+        }
+        assertTrue("Auch mal keins", counts.any { it == 0 })
+        assertTrue("Auch mal mehrere", counts.any { it >= 2 })
+        assertTrue("Nie mehr als drei", counts.all { it <= 3 })
+        // Meist 1-2: Anteil groesser als Haelfte (gewichtet 70 %).
+        val oneOrTwo = counts.count { it in 1..2 }
+        assertTrue(
+            "Meist 1-2 Accessoires, waren $oneOrTwo von ${counts.size}",
+            oneOrTwo > counts.size / 2
+        )
     }
 }

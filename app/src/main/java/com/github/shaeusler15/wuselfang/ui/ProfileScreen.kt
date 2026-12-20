@@ -174,12 +174,9 @@ fun ProfileScreen(
             labelOf = { it.label },
             onSelect = { updateFigure(figure.copy(mouth = it)) }
         )
-        OptionChips(
-            label = "Accessoire",
-            options = Accessory.entries,
-            selected = figure.accessory,
-            labelOf = { it.label },
-            onSelect = { updateFigure(figure.copy(accessory = it)) }
+        AccessoryChips(
+            selected = figure.accessories,
+            onChange = { updateFigure(figure.copy(accessories = it)) }
         )
 
         SectionLabel("Joystick-Seite")
@@ -289,6 +286,54 @@ private fun <T> OptionChips(
                         selected = option == selected,
                         onClick = { onSelect(option) },
                         label = { Text(labelOf(option)) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+/**
+ * Accessoires als Mehrfachauswahl: Chips togglen, mehrere gleichzeitig
+ * sind erlaubt. „Keins“ leert die Auswahl und ist aktiv, wenn leer.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AccessoryChips(
+    selected: Set<Accessory>,
+    onChange: (Set<Accessory>) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionLabel("Accessoires (mehrere möglich) 🎀")
+        Accessory.entries.chunked(3).forEach { rowOptions ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowOptions.forEach { accessory ->
+                    val isSelected = if (accessory == Accessory.NONE) {
+                        selected.isEmpty()
+                    } else {
+                        accessory in selected
+                    }
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            onChange(
+                                when {
+                                    accessory == Accessory.NONE -> emptySet()
+                                    accessory in selected -> selected - accessory
+                                    else -> selected + accessory
+                                }
+                            )
+                        },
+                        label = {
+                            Text(
+                                if (isSelected && accessory != Accessory.NONE) {
+                                    "✓ " + accessory.label
+                                } else {
+                                    accessory.label
+                                }
+                            )
+                        }
                     )
                 }
             }

@@ -195,34 +195,34 @@ class BotController(
 fun botRoster(): List<PlayerProfile> = listOf(
     PlayerProfile(
         "Mimi",
-        FigureConfig(0xFFFF8FA3, BodyShape.ROUND, Ears.ROUND, Eyes.HAPPY, Mouth.CAT, Accessory.BOW)
+        FigureConfig(0xFFFF8FA3, BodyShape.ROUND, Ears.ROUND, Eyes.HAPPY, Mouth.CAT, setOf(Accessory.BOW, Accessory.GLASSES))
     ),
     PlayerProfile(
         "Poldi",
-        FigureConfig(0xFF6EC6E8, BodyShape.SQUARE, Ears.NONE, Eyes.DOTS, Mouth.GRIN, Accessory.CAP)
+        FigureConfig(0xFF6EC6E8, BodyShape.SQUARE, Ears.NONE, Eyes.DOTS, Mouth.GRIN, setOf(Accessory.CAP))
     ),
     PlayerProfile(
         "Lotti",
-        FigureConfig(0xFF7ED6A5, BodyShape.PEAR, Ears.ANTENNA, Eyes.STARS, Mouth.SMILE, Accessory.FLOWER)
+        FigureConfig(0xFF7ED6A5, BodyShape.PEAR, Ears.ANTENNA, Eyes.STARS, Mouth.SMILE, setOf(Accessory.FLOWER, Accessory.BOW))
     ),
     PlayerProfile(
         "Fips",
-        FigureConfig(0xFFFFF176, BodyShape.OVAL, Ears.HORNS, Eyes.DOTS, Mouth.OPEN, Accessory.PARTY_HAT)
+        FigureConfig(0xFFFFF176, BodyShape.OVAL, Ears.HORNS, Eyes.DOTS, Mouth.OPEN, setOf(Accessory.PARTY_HAT, Accessory.GLASSES))
     ),
     PlayerProfile(
         "Nono",
-        FigureConfig(0xFFB39DDB, BodyShape.ROUND, Ears.POINTY, Eyes.SLEEPY, Mouth.SMILE, Accessory.GLASSES)
+        FigureConfig(0xFFB39DDB, BodyShape.ROUND, Ears.POINTY, Eyes.SLEEPY, Mouth.SMILE, setOf(Accessory.GLASSES, Accessory.FLOWER))
     ),
     PlayerProfile(
         "Kiki",
-        FigureConfig(0xFFFF7043, BodyShape.PEAR, Ears.POINTY, Eyes.HAPPY, Mouth.GRIN, Accessory.NONE)
+        FigureConfig(0xFFFF7043, BodyShape.PEAR, Ears.POINTY, Eyes.HAPPY, Mouth.GRIN, setOf(Accessory.BOW))
     ),
     PlayerProfile(
         "Bodo",
-        FigureConfig(0xFF90A4AE, BodyShape.SQUARE, Ears.ROUND, Eyes.SLEEPY, Mouth.SMILE, Accessory.NONE)
+        FigureConfig(0xFF90A4AE, BodyShape.SQUARE, Ears.ROUND, Eyes.SLEEPY, Mouth.SMILE, setOf(Accessory.CAP, Accessory.GLASSES))
     ),
     PlayerProfile(
         "Tilda",
-        FigureConfig(0xFF4DB6AC, BodyShape.OVAL, Ears.HORNS, Eyes.STARS, Mouth.CAT, Accessory.FLOWER)
+        FigureConfig(0xFF4DB6AC, BodyShape.OVAL, Ears.HORNS, Eyes.STARS, Mouth.CAT, setOf(Accessory.FLOWER, Accessory.GLASSES))
     )
 )

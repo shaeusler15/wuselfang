@@ -26,7 +26,7 @@ class ProtocolTest {
         ears = Ears.HORNS,
         eyes = Eyes.STARS,
         mouth = Mouth.GRIN,
-        accessory = Accessory.PARTY_HAT
+        accessories = setOf(Accessory.PARTY_HAT, Accessory.GLASSES, Accessory.BOW)
     )
 
     @Test
@@ -208,13 +208,18 @@ class ProtocolTest {
                 .encodeToString("Simon".toByteArray(Charsets.UTF_8)) +
             ",${figure.bodyColorArgb}.${figure.bodyShape.ordinal}." +
             "${figure.ears.ordinal}.${figure.eyes.ordinal}." +
-            "${figure.mouth.ordinal}.${figure.accessory.ordinal},0,1"
+            "${figure.mouth.ordinal}.${Accessory.PARTY_HAT.ordinal},0,1"
         val decoded = Protocol.decode(oldLine) as Protocol.Message.Lobby
         assertEquals(90, decoded.roundSeconds)
         assertEquals(4, decoded.botCount)
         assertEquals(BotSkill.FLOTT, decoded.botSkill)
         assertEquals(1, decoded.players.size)
         assertEquals("Simon", decoded.players[0].name)
+        // Altes Format mit einem Accessoire wird zur Einermenge.
+        assertEquals(
+            setOf(Accessory.PARTY_HAT),
+            decoded.players[0].figure.accessories
+        )
     }
 
     @Test
@@ -224,5 +229,40 @@ class ProtocolTest {
         ).dropLast(1) + "99"
         val decoded = Protocol.decode(line) as Protocol.Message.Lobby
         assertEquals(BotSkill.FLOTT, decoded.botSkill)
+    }
+
+    @Test
+    fun `Figur mit mehreren Accessoires Roundtrip`() {
+        val decoded = Protocol.decodeFigure(Protocol.encodeFigure(figure))
+        assertEquals(figure, decoded)
+        assertEquals(3, decoded!!.accessories.size)
+    }
+
+    @Test
+    fun `Figur ohne Accessoires Roundtrip`() {
+        val plain = figure.copy(accessories = emptySet())
+        assertEquals(plain, Protocol.decodeFigure(Protocol.encodeFigure(plain)))
+    }
+
+    @Test
+    fun `Kaputte Accessoire-Werte werden ignoriert`() {
+        // Partyhut (5), Muell, unbekannt (99), Schleife (1) doppelt, Keins (0).
+        val text = "${figure.bodyColorArgb}.${figure.bodyShape.ordinal}." +
+            "${figure.ears.ordinal}.${figure.eyes.ordinal}." +
+            "${figure.mouth.ordinal}.5.x.99.1.1.0"
+        val decoded = Protocol.decodeFigure(text)
+        assertEquals(
+            setOf(Accessory.PARTY_HAT, Accessory.BOW),
+            decoded!!.accessories
+        )
+    }
+
+    @Test
+    fun `Fehlendes Accessoire-Feld bedeutet keine Accessoires`() {
+        val text = "${figure.bodyColorArgb}.${figure.bodyShape.ordinal}." +
+            "${figure.ears.ordinal}.${figure.eyes.ordinal}." +
+            "${figure.mouth.ordinal}"
+        val decoded = Protocol.decodeFigure(text)
+        assertEquals(emptySet<Accessory>(), decoded!!.accessories)
     }
 }

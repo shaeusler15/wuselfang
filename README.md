@@ -12,7 +12,8 @@ eine runde Wiese, die mit der Spielerzahl wächst.
   Mit „🎲 Zufall“ geht das auch zwischendurch, und im Editor lässt
   sich alles anpassen – Körperfarbe, Körperform (Kugelrund, Ei,
   Würfelchen, Birne), Ohren/Hörnchen/Fühler, Augen, Mund und
-  Accessoire wie Schleife, Käppi oder Partyhut, mit Live-Vorschau.
+  Accessoires wie Schleife, Käppi, Brille oder Partyhut – mehrere
+  gleichzeitig kombinierbar, mit Live-Vorschau.
   Einstellungen wie Joystick-Seite, Rundendauer und Bot-Stärke
   bleiben auf dem Handy gespeichert.
 - **Mit Freunden im WLAN (Klassisch):** Einer erstellt das Spiel,

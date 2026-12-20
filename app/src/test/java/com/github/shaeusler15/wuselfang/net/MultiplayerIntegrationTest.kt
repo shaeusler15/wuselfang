@@ -52,7 +52,7 @@ class MultiplayerIntegrationTest {
             ears = Ears.HORNS,
             eyes = Eyes.STARS,
             mouth = Mouth.GRIN,
-            accessory = Accessory.PARTY_HAT
+            accessories = setOf(Accessory.PARTY_HAT, Accessory.GLASSES)
         )
     )
 
@@ -148,7 +148,10 @@ class MultiplayerIntegrationTest {
         val clientSeenByHost = host.state.players.first { !it.isHost }
         assertEquals("Änna", clientSeenByHost.name)
         assertEquals(BodyShape.PEAR, clientSeenByHost.figure.bodyShape)
-        assertEquals(Accessory.PARTY_HAT, clientSeenByHost.figure.accessory)
+        assertEquals(
+            setOf(Accessory.PARTY_HAT, Accessory.GLASSES),
+            clientSeenByHost.figure.accessories
+        )
         assertEquals(client.state.ownId, clientSeenByHost.id)
 
         // Host ändert die Dauer -> Client bekommt sie per Lobby-Update.
