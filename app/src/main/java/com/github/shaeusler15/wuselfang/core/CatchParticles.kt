@@ -149,7 +149,13 @@ fun catchEffectFrame(
         11 -> bombFrame(t)
         else -> starFrame(t, big = false)
     }
-    return frame.copy(particles = frame.particles.take(particleBudget.coerceAtLeast(0)))
+    // Alpha immer in 0..1 halten (Fließkomma-Reste wie -2e-16 bei
+    // (1-0,82)/0,18 dürfen nicht nach außen dringen).
+    return frame.copy(
+        particles = frame.particles
+            .take(particleBudget.coerceAtLeast(0))
+            .map { it.copy(alpha = it.alpha.coerceIn(0.0, 1.0)) }
+    )
 }
 
 /** ⭐/🌟 Sterne blitzen, drehen sich, Sternschnuppen mit Schweif. */
@@ -306,7 +312,7 @@ private fun bubbleFrame(t: Double): EffectFrame {
         val y = 0.8 - local * 3.4
         if (local > 0.82) {
             // Platzen: Ring + kleine Tropfen.
-            val popT = (local - 0.82) / 0.18
+            val popT = ((local - 0.82) / 0.18).coerceIn(0.0, 1.0)
             particles += EffectParticle(
                 shape = ParticleShape.RING,
                 offset = Vec2(x, y), alpha = alpha * (1.0 - popT),
@@ -403,17 +409,15 @@ private fun iceFrame(t: Double): EffectFrame {
     val particles = mutableListOf<EffectParticle>()
     // Eiskristall: Strahlen wachsen aus der Mitte.
     val crystal = easeOut((t / 0.4).coerceAtMost(1.0))
-    // Schneeflocken fallen wackelnd herunter.
-    for (i in 0 until 9) {
-        val local = (t * 1.05 + i * 0.08).coerceAtMost(1.0)
-        particles += text(
-            "❄️",
-            (i % 5 - 2) * 0.85 + sin(local * 7.0 + i * 2.0) * 0.3,
-            -2.6 + local * 3.6,
-            alpha, 0.55 + (i % 3) * 0.15, local * 140.0
-        )
-    }
-
+    // Wichtigste Partikel zuerst (Ring + Kristall-Strahlen), damit
+    // sie auch ins Partikel-Budget passen (14 bzw. 7 bei Befreiung);
+    // Schnee und Kristall-Zweige kommen danach.
+    particles += EffectParticle(
+        shape = ParticleShape.RING,
+        offset = Vec2.ZERO, alpha = alpha * 0.55,
+        scale = 0.7 + crystal * 1.15, colorArgb = 0xFF6EC6E8,
+        strokeFactor = 0.08
+    )
     for (i in 0 until 6) {
         val angle = i * PI / 3.0 + 0.3
         val len = 1.75 * crystal
@@ -424,7 +428,20 @@ private fun iceFrame(t: Double): EffectFrame {
             alpha = alpha * 0.9, colorArgb = 0xFFB3E5FC,
             strokeFactor = 0.1
         )
-        // Kleine Zweige am Kristall.
+    }
+    // Schneeflocken fallen wackelnd herunter.
+    for (i in 0 until 9) {
+        val local = (t * 1.05 + i * 0.08).coerceAtMost(1.0)
+        particles += text(
+            "❄️",
+            (i % 5 - 2) * 0.85 + sin(local * 7.0 + i * 2.0) * 0.3,
+            -2.6 + local * 3.6,
+            alpha, 0.55 + (i % 3) * 0.15, local * 140.0
+        )
+    }
+    // Kleine Zweige am Kristall (nur bei größerem Budget sichtbar).
+    for (i in 0 until 6) {
+        val angle = i * PI / 3.0 + 0.3
         val branchBase = 1.25 * crystal
         for (side in listOf(-0.6, 0.6)) {
             particles += EffectParticle(
@@ -439,12 +456,6 @@ private fun iceFrame(t: Double): EffectFrame {
             )
         }
     }
-    particles += EffectParticle(
-        shape = ParticleShape.RING,
-        offset = Vec2.ZERO, alpha = alpha * 0.55,
-        scale = 0.7 + crystal * 1.15, colorArgb = 0xFF6EC6E8,
-        strokeFactor = 0.08
-    )
     // Figur wirkt kurz eingefroren: hellblauer Schleier, leicht kleiner.
     val freeze = sin((t.coerceAtMost(0.85) / 0.85) * PI)
     return EffectFrame(
@@ -522,8 +533,10 @@ private fun powFrame(t: Double): EffectFrame {
 private fun bombFrame(t: Double): EffectFrame {
     val particles = mutableListOf<EffectParticle>()
     if (t < 0.42) {
-        // Bombe fällt von oben auf die Figur.
-        val fall = easeOut((t / 0.32).coerceAtMost(1.0))
+        // Bombe fällt von oben auf die Figur – Schwerkraft:
+        // erst langsam, dann immer schneller (easeIn, nicht easeOut).
+        val fallT = (t / 0.32).coerceAtMost(1.0)
+        val fall = fallT * fallT
         val bombY = -3.4 + fall * 2.85
         val wobble = sin(t * 30.0) * 0.06 * (1.0 - fall)
         particles += text("💣", wobble, bombY, 1.0, 1.25, sin(t * 9.0) * 10.0)

@@ -26,9 +26,15 @@ class ModeTest {
         b.pos = Vec2(1.0, 0.0)
         a.vel = Vec2.ZERO
         b.vel = Vec2.ZERO
-        // Alle anderen weit weg, damit keine Zufalls-Berührungen zählen.
+        // Alle anderen weit weg und weit auseinander (Ring, Abstand
+        // deutlich über der Fangdistanz), damit keine Zufalls-
+        // Berührungen untereinander zählen.
         game.players.filter { it !== a && it !== b }.forEachIndexed { i, p ->
-            p.pos = Vec2(30.0 + i * 3.0, 30.0)
+            val angle = i * 2.39996322972865332 // goldener Winkel
+            p.pos = Vec2(
+                kotlin.math.cos(angle) * 38.0,
+                kotlin.math.sin(angle) * 38.0
+            )
             p.vel = Vec2.ZERO
         }
         game.step(1.0 / 30.0, emptyMap())

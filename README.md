@@ -5,7 +5,7 @@ Internet, Konto oder Server. Alle spielen im gleichen WLAN
 miteinander (wie auf dem Schulhof, nur digital), das Spielfeld ist
 eine runde Wiese, die mit der Spielerzahl wächst.
 
-## Was die App aktuell kann (Sprint 3, Version 0.3.1)
+## Was die App aktuell kann (Sprint 3, Version 0.3.2)
 
 - **Zufalls-Charakter + Figur-Editor:** Bei jedem App-Start würfelt
   Wuselfang einen neuen niedlichen Namen und eine zufällige Figur.

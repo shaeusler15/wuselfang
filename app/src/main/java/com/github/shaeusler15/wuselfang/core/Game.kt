@@ -174,9 +174,13 @@ class Game(
                 val a = players[i]
                 val b = players[j]
                 if (a.pos.distanceTo(b.pos) < Balance.CATCH_DISTANCE) {
-                    if (!mode.onTouch(this, a, b)) {
+                    val touched = mode.onTouch(this, a, b) ||
                         mode.onTouch(this, b, a)
-                    }
+                    // Runde durch diese Berührung entschieden (z. B.
+                    // nur noch ein Läufer bei Infektion): keine
+                    // weiteren Berührungen in diesem Schritt zählen,
+                    // sonst ginge der letzte Läufer noch verloren.
+                    if (touched && mode.isRoundOver(this)) return
                 }
             }
         }
