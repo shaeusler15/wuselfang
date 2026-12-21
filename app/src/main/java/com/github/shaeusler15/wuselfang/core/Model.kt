@@ -97,40 +97,45 @@ val FIGURE_BODY_COLORS: List<Long> = listOf(
     0xFF4DB6AC  // Türkis
 )
 
-/** Stil des Fang-Effekts: wie die Emojis sich bewegen. */
-enum class CatchEffectStyle(val label: String) {
-    RISE("Aufsteigen 🎈"),
-    BURST("Platzen 💥"),
-    SPIRAL("Kreiseln 🌀")
-}
-
 /**
- * Emojis für den Fang-Effekt (Index wird übertragen/gespeichert,
- * deshalb neue Emojis immer hinten anhängen). 😍 und 💣 auf Simons
- * Wunsch ergänzt (2026-12-21).
+ * Emojis für den Fang-Effekt (Index = Effekt-ID, wird übertragen/
+ * gespeichert, deshalb neue Emojis immer hinten anhängen).
+ * 😍 und 💣 auf Simons Wunsch ergänzt (2026-12-21). Jedes Emoji hat
+ * seine eigene Signatur-Animation (siehe CatchParticles.kt) –
+ * eine generische Stil-Auswahl gibt es nicht mehr.
  */
 val CATCH_EFFECT_EMOJIS: List<String> = listOf(
     "⭐", "🎉", "💖", "🫧", "🍀", "🔥", "❄️", "🎈", "🌟", "💥", "😍", "💣"
 )
 
+/** Namen der Fang-Effekte, gleiche Reihenfolge wie die Emojis. */
+val CATCH_EFFECT_NAMES: List<String> = listOf(
+    "Sternenblitz", "Konfetti-Kanone", "Herz-Umarmung",
+    "Blasenparty", "Glücks-Regenbogen", "Feuerwerk der Flammen",
+    "Eiskristall", "Ballon-Aufstieg", "Großer Stern",
+    "Comic-Knall", "Verliebte Umarmung", "Bombe!"
+)
+
 /**
  * Persönlicher Fang-Effekt (Simons Wunsch, 2026-12-21): Wenn dieser
- * Spieler jemanden fängt, steigt/platzt/kreiselt sein Emoji an der
- * Position des Gefangenen. Jeder stellt seinen Effekt selbst ein;
- * er bleibt über App-Starts gespeichert (anders als der
- * Zufalls-Charakter) und wird im Multiplayer übertragen.
+ * Spieler jemanden fängt, spielt seine Emoji-Signatur-Animation an
+ * der Position des Gefangenen (💣 explodiert wirklich, 😍/💖 umarmt
+ * mit Herzen). Jeder stellt seinen Effekt selbst ein; er bleibt
+ * über App-Starts gespeichert (anders als der Zufalls-Charakter)
+ * und wird im Multiplayer übertragen.
  */
 data class CatchEffect(
-    val emojiIndex: Int = 0,
-    val style: CatchEffectStyle = CatchEffectStyle.RISE
+    val emojiIndex: Int = 0
 ) {
     val emoji: String
         get() = CATCH_EFFECT_EMOJIS.getOrElse(emojiIndex) { CATCH_EFFECT_EMOJIS[0] }
 
+    val name: String
+        get() = CATCH_EFFECT_NAMES.getOrElse(emojiIndex) { CATCH_EFFECT_NAMES[0] }
+
     /** Auf gültige Werte bringen (kaputte/alte Daten). */
     fun sanitized(): CatchEffect = CatchEffect(
-        emojiIndex = emojiIndex.coerceIn(0, CATCH_EFFECT_EMOJIS.lastIndex),
-        style = style
+        emojiIndex = emojiIndex.coerceIn(0, CATCH_EFFECT_EMOJIS.lastIndex)
     )
 }
 

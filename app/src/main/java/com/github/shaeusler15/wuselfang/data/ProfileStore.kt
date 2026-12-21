@@ -4,7 +4,6 @@ import android.content.Context
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.CatchEffect
-import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
@@ -55,8 +54,7 @@ class ProfileStore(context: Context) {
             prefs.getInt(KEY_BOT_COUNT, Balance.DEFAULT_TRAINING_BOTS)
         ),
         catchEffect = CatchEffect(
-            emojiIndex = prefs.getInt(KEY_EFFECT_EMOJI, 0),
-            style = enumValue(KEY_EFFECT_STYLE, CatchEffectStyle.RISE)
+            emojiIndex = prefs.getInt(KEY_EFFECT_EMOJI, 0)
         ).sanitized(),
         gameMode = enumValue(KEY_GAME_MODE, GameModeType.CLASSIC)
     )
@@ -77,7 +75,6 @@ class ProfileStore(context: Context) {
             .putString(KEY_BOT_SKILL, stored.botSkill.name)
             .putInt(KEY_BOT_COUNT, Balance.clampTrainingBots(stored.botCount))
             .putInt(KEY_EFFECT_EMOJI, stored.catchEffect.sanitized().emojiIndex)
-            .putString(KEY_EFFECT_STYLE, stored.catchEffect.style.name)
             .putString(KEY_GAME_MODE, stored.gameMode.name)
             .apply()
     }
@@ -100,7 +97,6 @@ class ProfileStore(context: Context) {
         const val KEY_BOT_SKILL = "bot_skill"
         const val KEY_BOT_COUNT = "bot_count"
         const val KEY_EFFECT_EMOJI = "catch_effect_emoji"
-        const val KEY_EFFECT_STYLE = "catch_effect_style"
         const val KEY_GAME_MODE = "game_mode"
     }
 }

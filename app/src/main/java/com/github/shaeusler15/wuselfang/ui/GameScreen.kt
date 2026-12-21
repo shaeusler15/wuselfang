@@ -183,7 +183,8 @@ fun GameScreen(
                                     effects = effects + ActiveCatchEffect(
                                         pos = caught.pos,
                                         effect = catcher.catchEffect,
-                                        startSeconds = game.time
+                                        startSeconds = game.time,
+                                        targetId = caught.id
                                     )
                                 }
                                 if (event.catcherId == HUMAN_ID ||
@@ -204,7 +205,8 @@ fun GameScreen(
                                         pos = freed.pos,
                                         effect = rescuer.catchEffect,
                                         startSeconds = game.time,
-                                        particleCount = FREED_EFFECT_PARTICLES
+                                        particleCount = FREED_EFFECT_PARTICLES,
+                                        targetId = freed.id
                                     )
                                 }
                                 if (event.rescuerId == HUMAN_ID ||
@@ -528,7 +530,16 @@ fun ArenaCanvas(
 
         // Von hinten nach vorne zeichnen (y-Reihenfolge).
         players.sortedBy { it.pos.y }.forEach { player ->
-            val px = toPx(player.pos)
+            // Effekt-Wirkung auf die gefangene Figur (Wackeln bei
+            // 💣, Umarmungs-Druck bei 💖, Eis-Schleier bei ❄️).
+            val effectFrame = effects
+                .firstOrNull { it.targetId == player.id }
+                ?.frame(effectTime)
+            val squash = effectFrame?.squash?.toFloat() ?: 1f
+            val shakePx = (effectFrame?.shakeX?.toFloat() ?: 0f) * playerPx
+            val basePx = toPx(player.pos)
+            val px = Offset(basePx.x + shakePx, basePx.y)
+            val figurePx = playerPx * squash
 
             // Schatten
             drawOval(
@@ -584,7 +595,18 @@ fun ArenaCanvas(
 
             val speedRatio = (player.vel.length / Balance.BASE_SPEED).coerceIn(0.0, 1.5)
             val wobble = (sin(time * 15.0 + player.id * 1.7) * speedRatio).toFloat()
-            drawFigure(player.figure, px, playerPx, player.role, wobble)
+            drawFigure(player.figure, px, figurePx, player.role, wobble)
+
+            // Farbschleier des Effekts (z. B. Eisblau bei ❄️).
+            if (effectFrame != null && effectFrame.overlayAlpha > 0.01) {
+                drawCircle(
+                    color = Color(effectFrame.overlayArgb).copy(
+                        alpha = effectFrame.overlayAlpha.toFloat()
+                    ),
+                    radius = figurePx * 1.18f,
+                    center = px
+                )
+            }
 
             // Name über der Figur
             val nameLayout = textMeasurer.measure(AnnotatedString(player.name), nameStyle)

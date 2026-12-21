@@ -1,6 +1,6 @@
 # Wuselfang – Spezifikation
 
-Stand: 2026-12-21 (Sprint 3 erledigt, v0.3.0) · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
+Stand: 2026-12-21 (Sprint 3 erledigt, v0.3.1) · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
 Ton: niedlich-kindlich (Simon, 2026-12-18) · SDLC Phase 1–3
 
 ## Phase 1: Discovery (Zusammenfassung)
@@ -179,7 +179,9 @@ globale Ranglisten.
 3. **Sprint 3:** Infektion + Versteinern, Punkte/Podium.
    ✅ Erledigt in v0.3.0 (2026-12-21), inkl. Modusauswahl
    (Training + Host-Lobby), Endgrund auf dem Podium und
-   persönlichem Fang-Effekt (Emoji + Stil, Simons Wunsch):
+   persönlichem Fang-Effekt (Simons Wunsch; v0.3.1: jedes der
+   12 Emojis mit eigener Signatur-Animation statt generischer
+   Stile – 💣 Explosion, 😍/💖 Herz-Umarmung, 🎉 Konfetti usw.):
    Infektion 15/Infektion, letzter Läufer +30; Versteinern
    15/Versteinern, 10/Befreiung, alle versteinert Fänger +30,
    freie Läufer bei Zeitablauf +10. Befreiung zeigt den Effekt

@@ -4,7 +4,6 @@ import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.CatchEffect
-import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
 import com.github.shaeusler15.wuselfang.core.ClassicMode
 import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.GameModeType
@@ -262,7 +261,7 @@ class ProtocolTest {
 
     @Test
     fun `Hello und Lobby uebertragen Fang-Effekt und Modus`() {
-        val effect = CatchEffect(10, CatchEffectStyle.SPIRAL) // 😍 kreiseln
+        val effect = CatchEffect(10) // 😍 Verliebte Umarmung
         val hello = Protocol.Message.Hello("Simon", figure, effect)
         assertEquals(hello, Protocol.decode(Protocol.encode(hello)))
 
@@ -274,7 +273,7 @@ class ProtocolTest {
             players = listOf(
                 Protocol.NetPlayer(
                     0, "Simon", figure, isBot = false, isHost = true,
-                    catchEffect = CatchEffect(11, CatchEffectStyle.BURST) // 💣
+                    catchEffect = CatchEffect(11) // 💣
                 )
             )
         )
@@ -321,7 +320,7 @@ class ProtocolTest {
         assertEquals(CatchEffect(), Protocol.decodeEffect("x.y"))
         assertEquals(CatchEffect(), Protocol.decodeEffect(null))
         assertEquals(
-            CatchEffect(11, CatchEffectStyle.BURST),
+            CatchEffect(11),
             Protocol.decodeEffect("11.1")
         )
     }

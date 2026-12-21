@@ -4,7 +4,6 @@ import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.CatchEffect
-import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
 import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Ears
@@ -25,7 +24,7 @@ import java.util.Locale
  *
  * Abwärtskompatibilität (v0.3.0): Fang-Effekt, Spielmodus und
  * Endgrund stehen als Zusatzfelder hinten dran. Alte Clients/Hosts
- * ignorieren sie (Standard: ⭐ aufsteigen, Klassisch, Zeit um),
+ * ignorieren sie (Standard: ⭐, Klassisch, Zeit um),
  * neue tolerieren fehlende/kaputte Werte.
  *
  * Client -> Host: HELLO, INPUT, BYE
@@ -383,20 +382,19 @@ object Protocol {
         )
     }
 
-    /** Fang-Effekt als "emojiIndex.styleOrdinal". */
-    fun encodeEffect(effect: CatchEffect): String {
-        val safe = effect.sanitized()
-        return "${safe.emojiIndex}.${safe.style.ordinal}"
-    }
+    /** Fang-Effekt als Effekt-ID (Emoji-Index). */
+    fun encodeEffect(effect: CatchEffect): String =
+        effect.sanitized().emojiIndex.toString()
 
-    /** Fehlend/kaputt = Standard-Effekt (⭐ aufsteigen), nie Absturz. */
+    /**
+     * Fehlend/kaputt = Standard-Effekt (⭐), nie Absturz. Altes
+     * Format "emojiIndex.styleOrdinal" wird toleriert (Stil wird
+     * ignoriert, die Animation kommt jetzt vom Emoji selbst).
+     */
     fun decodeEffect(text: String?): CatchEffect {
-        val f = text?.split(".") ?: return CatchEffect()
-        val emojiIndex = f.getOrNull(0)?.toIntOrNull() ?: return CatchEffect()
-        val style = f.getOrNull(1)?.toIntOrNull()
-            ?.let { ordinal -> CatchEffectStyle.entries.getOrNull(ordinal) }
-            ?: CatchEffectStyle.RISE
-        return CatchEffect(emojiIndex, style).sanitized()
+        val emojiIndex = text?.split(".")?.getOrNull(0)?.toIntOrNull()
+            ?: return CatchEffect()
+        return CatchEffect(emojiIndex).sanitized()
     }
 
     private fun b64(text: String): String =

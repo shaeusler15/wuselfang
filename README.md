@@ -5,7 +5,7 @@ Internet, Konto oder Server. Alle spielen im gleichen WLAN
 miteinander (wie auf dem Schulhof, nur digital), das Spielfeld ist
 eine runde Wiese, die mit der Spielerzahl wächst.
 
-## Was die App aktuell kann (Sprint 3, Version 0.3.0)
+## Was die App aktuell kann (Sprint 3, Version 0.3.1)
 
 - **Zufalls-Charakter + Figur-Editor:** Bei jedem App-Start würfelt
   Wuselfang einen neuen niedlichen Namen und eine zufällige Figur.
@@ -19,11 +19,15 @@ eine runde Wiese, die mit der Spielerzahl wächst.
   Bot-Stärke, Spielmodus und Fang-Effekt bleiben auf dem Handy
   gespeichert.
 - **Persönlicher Fang-Effekt ✨:** Jeder stellt sein eigenes Emoji
-  ein (⭐ 🎉 💖 🫧 🍀 🔥 ❄️ 🎈 🌟 💥 😍 💣) und wie es sich bewegt:
-  Aufsteigen 🎈, Platzen 💥 oder Kreiseln 🌀. Beim Fangen sehen
-  alle den Effekt des Fängers am Gefangenen – auch die Bots haben
-  jeder ihren eigenen. Mit Vorschau-Button im Editor; der
-  🎲-Zufalls-Charakter ändert den Effekt nicht.
+  ein (⭐ 🎉 💖 🫧 🍀 🔥 ❄️ 🎈 🌟 💥 😍 💣) – jedes mit eigener
+  Animation: Die 💣 fällt und explodiert wirklich (Lichtblitz,
+  Druckwelle, Figur wackelt), 😍/💖 umarmt mit Herzen, 🎉 schießt
+  Konfetti, 🫧 Blasen platzen, 🍀 wirbelt mit Regenbogen, 🔥
+  flackert, ❄️ friert hellblau ein, 🎈 Ballons steigen mit
+  Schnüren, 💥 macht „POW!“. Beim Fangen sehen alle den Effekt des
+  Fängers am Gefangenen – auch die Bots haben jeder ihren eigenen.
+  Mit Vorschau-Button im Editor; der 🎲-Zufalls-Charakter ändert
+  den Effekt nicht.
 - **Drei Spielmodi:** **Klassisch 🏃** (Rollenwechsel bei Fang),
   **Infektion 🦠** (Gefangene werden selbst Infizierte, letzter
   Läufer bekommt +30) und **Versteinern 🗿** (Gefangene erstarren

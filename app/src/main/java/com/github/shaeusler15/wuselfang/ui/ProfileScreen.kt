@@ -42,7 +42,6 @@ import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.CATCH_EFFECT_EMOJIS
 import com.github.shaeusler15.wuselfang.core.CatchEffect
-import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
@@ -196,8 +195,9 @@ fun ProfileScreen(
 
         SectionLabel("Mein Fang-Effekt ✨")
         Text(
-            text = "Wenn du jemanden fängst, sehen alle dein Emoji! " +
-                "Der Effekt bleibt gespeichert – 🎲 ändert ihn nicht.",
+            text = "Wenn du jemanden fängst, spielt deine Animation! " +
+                "💣 explodiert, 😍 umarmt mit Herzen … Der Effekt " +
+                "bleibt gespeichert – 🎲 ändert ihn nicht.",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )
@@ -433,9 +433,9 @@ private fun AccessoryChips(
 }
 
 /**
- * Fang-Effekt einstellen: Emoji (12 Stück) + Stil (Aufsteigen,
- * Platzen, Kreiseln) + Vorschau-Button, der den Effekt einmal
- * über der Figur oben abspielt.
+ * Fang-Effekt einstellen: 12 Emojis, jedes mit eigener
+ * Signatur-Animation (💣 Explosion, 😍 Herz-Umarmung, 🎉 Konfetti
+ * …). Vorschau-Button spielt die echte Animation über der Figur.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -457,18 +457,12 @@ private fun CatchEffectPicker(
                 }
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CatchEffectStyle.entries.forEach { style ->
-                FilterChip(
-                    selected = effect.style == style,
-                    onClick = { onChange(effect.copy(style = style)) },
-                    label = { Text(style.label) }
-                )
-            }
-        }
+        Text(
+            text = "${effect.emoji} ${effect.name}",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF2E7D4F)
+        )
         OutlinedButton(
             onClick = onPreview,
             shape = RoundedCornerShape(18.dp)

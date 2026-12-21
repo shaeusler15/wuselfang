@@ -708,7 +708,8 @@ private fun NetGameView(
                     FREED_EFFECT_PARTICLES
                 } else {
                     com.github.shaeusler15.wuselfang.core.CATCH_EFFECT_PARTICLES
-                }
+                },
+                targetId = event.targetId
             )
         }
     }

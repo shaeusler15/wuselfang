@@ -3,7 +3,6 @@ package com.github.shaeusler15.wuselfang.net
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.CatchEffect
-import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
 import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Ears
@@ -58,8 +57,8 @@ class MultiplayerIntegrationTest {
             mouth = Mouth.GRIN,
             accessories = setOf(Accessory.PARTY_HAT, Accessory.GLASSES)
         ),
-        // 💣 platzen als Fang-Effekt für alle Testprofile.
-        catchEffect = CatchEffect(11, CatchEffectStyle.BURST)
+        // 💣 Bombe als Fang-Effekt für alle Testprofile.
+        catchEffect = CatchEffect(11)
     )
 
     private fun startHost(
@@ -391,7 +390,7 @@ class MultiplayerIntegrationTest {
         assertEquals(GameModeType.INFECTION, client.state.mode)
         client.state.players.forEach { player ->
             assertEquals(
-                CatchEffect(11, CatchEffectStyle.BURST),
+                CatchEffect(11),
                 player.catchEffect
             )
         }
