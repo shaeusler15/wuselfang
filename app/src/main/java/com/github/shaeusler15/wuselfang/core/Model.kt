@@ -198,6 +198,15 @@ object Balance {
     const val MAX_ROUND_SECONDS = 300
     const val ROUND_SECONDS_STEP = 5
 
+    /** Bot-Anzahl im Training: einstellbar, 1 = Duell, 8 = 9 Spieler. */
+    const val MIN_TRAINING_BOTS = 1
+    const val MAX_TRAINING_BOTS = 8
+    const val DEFAULT_TRAINING_BOTS = 5
+
+    /** Bot-Anzahl auf den erlaubten Bereich bringen. */
+    fun clampTrainingBots(count: Int): Int =
+        count.coerceIn(MIN_TRAINING_BOTS, MAX_TRAINING_BOTS)
+
     /** Feste Dauer-Presets (bleiben neben der freien Einstellung). */
     val ROUND_SECONDS_PRESETS = listOf(60, 90, 120)
 

@@ -104,6 +104,7 @@ private fun WuselfangApp() {
                         joystickSide = stored.joystickSide,
                         roundSeconds = stored.roundSeconds,
                         botSkill = stored.botSkill,
+                        botCount = stored.botCount,
                         onRoundEnd = { finishedGame ->
                             lastGame = finishedGame
                             screen = Screen.RESULT

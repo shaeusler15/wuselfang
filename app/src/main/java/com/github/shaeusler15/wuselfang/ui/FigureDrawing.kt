@@ -16,6 +16,8 @@ import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
+import com.github.shaeusler15.wuselfang.core.figureBounds
+import com.github.shaeusler15.wuselfang.core.fitFigure
 import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.Role
 import kotlin.math.cos
@@ -43,7 +45,13 @@ private fun darken(color: Color, factor: Float = 0.18f): Color = Color(
     alpha = color.alpha
 )
 
-/** Vorschau einer Figur, z. B. im Editor und auf dem Podium. */
+/**
+ * Vorschau einer Figur, z. B. im Editor und auf dem Podium.
+ * Die Figur wird je nach Konfiguration (Fühler, Partyhut, Accessoires)
+ * so skaliert und zentriert, dass sie immer komplett mit etwas Luft
+ * in die Canvas passt – nichts wird abgeschnitten (Simons Wunsch,
+ * 2026-12-21). In der Arena wird dagegen direkt gezeichnet.
+ */
 @Composable
 fun FigurePreview(
     figure: FigureConfig,
@@ -51,8 +59,14 @@ fun FigurePreview(
     role: Role = Role.RUNNER
 ) {
     Canvas(modifier = modifier) {
-        val radius = size.minDimension / 2f * 0.82f
-        drawFigure(figure, center, radius, role, wobble = 0f)
+        val fit = fitFigure(figureBounds(figure, role), size.width, size.height)
+        drawFigure(
+            figure,
+            Offset(fit.centerX, fit.centerY),
+            fit.radius,
+            role,
+            wobble = 0f
+        )
     }
 }
 

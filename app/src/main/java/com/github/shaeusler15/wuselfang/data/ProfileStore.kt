@@ -14,7 +14,9 @@ data class StoredProfile(
     /** Rundendauer fürs Bot-Training in Sekunden (Presets oder frei). */
     val roundSeconds: Int = 90,
     /** Wie gut die Bots sind (Training und Host-Lobby). */
-    val botSkill: BotSkill = BotSkill.FLOTT
+    val botSkill: BotSkill = BotSkill.FLOTT,
+    /** Wie viele Bots im Training mitspielen (1-8, Standard 5). */
+    val botCount: Int = Balance.DEFAULT_TRAINING_BOTS
 )
 
 /**
@@ -22,7 +24,8 @@ data class StoredProfile(
  *
  * Name und Figur werden bewusst NICHT gespeichert: Bei jedem App-Start
  * wird ein zufälliger Charakter gewürfelt (Simons Wunsch, 2026-12-20).
- * Joystick-Seite, Rundendauer und Bot-Stärke bleiben dagegen erhalten.
+ * Joystick-Seite, Rundendauer, Bot-Stärke und Bot-Anzahl bleiben
+ * dagegen erhalten.
  */
 class ProfileStore(context: Context) {
 
@@ -32,7 +35,10 @@ class ProfileStore(context: Context) {
         profile = RandomCharacter.create(),
         joystickSide = enumValue(KEY_JOYSTICK_SIDE, JoystickSide.LEFT),
         roundSeconds = Balance.clampRoundSeconds(prefs.getInt(KEY_ROUND_SECONDS, 90)),
-        botSkill = enumValue(KEY_BOT_SKILL, BotSkill.FLOTT)
+        botSkill = enumValue(KEY_BOT_SKILL, BotSkill.FLOTT),
+        botCount = Balance.clampTrainingBots(
+            prefs.getInt(KEY_BOT_COUNT, Balance.DEFAULT_TRAINING_BOTS)
+        )
     )
 
     fun save(stored: StoredProfile) {
@@ -49,6 +55,7 @@ class ProfileStore(context: Context) {
             .putString(KEY_JOYSTICK_SIDE, stored.joystickSide.name)
             .putInt(KEY_ROUND_SECONDS, stored.roundSeconds)
             .putString(KEY_BOT_SKILL, stored.botSkill.name)
+            .putInt(KEY_BOT_COUNT, Balance.clampTrainingBots(stored.botCount))
             .apply()
     }
 
@@ -68,5 +75,6 @@ class ProfileStore(context: Context) {
         const val KEY_JOYSTICK_SIDE = "joystick_side"
         const val KEY_ROUND_SECONDS = "round_seconds"
         const val KEY_BOT_SKILL = "bot_skill"
+        const val KEY_BOT_COUNT = "bot_count"
     }
 }

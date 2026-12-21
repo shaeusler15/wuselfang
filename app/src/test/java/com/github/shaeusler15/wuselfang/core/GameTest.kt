@@ -176,6 +176,67 @@ class GameTest {
     }
 
     @Test
+    fun `Bot-Anzahl im Training wird auf 1 bis 8 begrenzt`() {
+        assertEquals(1, Balance.clampTrainingBots(0))
+        assertEquals(1, Balance.clampTrainingBots(1))
+        assertEquals(5, Balance.clampTrainingBots(5))
+        assertEquals(8, Balance.clampTrainingBots(8))
+        assertEquals(8, Balance.clampTrainingBots(99))
+        assertEquals(5, Balance.DEFAULT_TRAINING_BOTS)
+        // Das Bot-Roster muss für die maximale Anzahl reichen.
+        assertTrue(botRoster().size >= Balance.MAX_TRAINING_BOTS)
+        assertEquals(
+            botRoster().size,
+            botRoster().map { it.name }.distinct().size
+        )
+    }
+
+    @Test
+    fun `Duell mit einem Bot startet mit einem Fänger`() {
+        // 1 Mensch + 1 Bot = 2 Spieler.
+        val game = classicGame(2)
+        assertEquals(2, game.players.size)
+        assertEquals(1, game.players.count { it.role == Role.CATCHER })
+        assertEquals(1, game.players.count { it.role == Role.RUNNER })
+        assertEquals(Balance.fieldRadiusFor(2), game.fieldRadius, 0.001)
+        // Ein paar Sekunden mit Bot-Eingaben laufen lassen.
+        val bots = BotController(Random(11))
+        repeat(300) {
+            val inputs = HashMap(bots.inputsFor(game, 1.0 / 60.0))
+            inputs[0] = PlayerInput(move = Vec2(0.5, -0.5))
+            game.step(1.0 / 60.0, inputs)
+        }
+        assertEquals(GamePhase.RUNNING, game.phase)
+        assertEquals(1, game.players.count { it.role == Role.CATCHER })
+    }
+
+    @Test
+    fun `Acht Bots starten mit zwei Fängern`() {
+        // 1 Mensch + 8 Bots = 9 Spieler, ab 7 Spielern zwei Fänger.
+        val game = classicGame(9)
+        assertEquals(9, game.players.size)
+        assertEquals(2, game.players.count { it.role == Role.CATCHER })
+        assertEquals(7, game.players.count { it.role == Role.RUNNER })
+        assertEquals(Balance.fieldRadiusFor(9), game.fieldRadius, 0.001)
+        assertTrue(game.fieldRadius > Balance.fieldRadiusFor(6))
+        // Ein paar Sekunden mit Bot-Eingaben laufen lassen.
+        val bots = BotController(Random(13))
+        repeat(300) {
+            val inputs = HashMap(bots.inputsFor(game, 1.0 / 60.0))
+            inputs[0] = PlayerInput(move = Vec2(-0.5, 0.5), dash = it == 60)
+            game.step(1.0 / 60.0, inputs)
+        }
+        assertEquals(GamePhase.RUNNING, game.phase)
+        assertEquals(2, game.players.count { it.role == Role.CATCHER })
+        game.players.forEach { player ->
+            assertTrue(
+                player.pos.length <=
+                    game.fieldRadius - Balance.PLAYER_RADIUS + 0.001
+            )
+        }
+    }
+
+    @Test
     fun `Rangliste sortiert nach Punkten`() {
         val game = classicGame()
         game.players[0].score = 10.0

@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
@@ -199,6 +200,12 @@ fun ProfileScreen(
             onRoundSeconds = { onChange(stored.copy(roundSeconds = it)) }
         )
 
+        SectionLabel("Wie viele Bots? 🤖")
+        BotCountStepper(
+            count = stored.botCount,
+            onCount = { onChange(stored.copy(botCount = it)) }
+        )
+
         SectionLabel("Wie gut sind die Bots? 🤖")
         BotSkillPicker(
             selected = stored.botSkill,
@@ -213,8 +220,9 @@ fun ProfileScreen(
             Text(
                 text = "Mit Freunden: Einer erstellt das Spiel, alle anderen " +
                     "treten im gleichen WLAN bei (oder per Handy-Hotspot). " +
-                    "Zum Üben gibt es Mimi, Poldi, Lotti, Fips und Nono – " +
-                    "einer von euch ist der Fänger mit dem roten Schal!",
+                    "Zum Üben gibt es Bot-Wusel wie Mimi, Poldi und Lotti – " +
+                    "Anzahl und Stärke stellst du oben ein. Einer von euch " +
+                    "ist der Fänger mit dem roten Schal!",
                 modifier = Modifier.padding(16.dp),
                 fontSize = 15.sp,
                 color = Color(0xFF5D5348)
@@ -253,8 +261,56 @@ fun ProfileScreen(
                 .height(52.dp),
             shape = RoundedCornerShape(26.dp)
         ) {
-            Text("Mit Bots üben 🤖", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (stored.botCount == 1) {
+                    "Mit 1 Bot üben 🤖"
+                } else {
+                    "Mit ${stored.botCount} Bots üben 🤖"
+                },
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
+    }
+}
+
+/**
+ * Bot-Anzahl fürs Training (1-8, Standard 5) als Stepper wie in der
+ * Host-Lobby. 1 Bot = Duell, ab 7 Spielern gibt es zwei Fänger.
+ */
+@Composable
+private fun BotCountStepper(count: Int, onCount: (Int) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedButton(
+            onClick = { onCount(Balance.clampTrainingBots(count - 1)) },
+            enabled = count > Balance.MIN_TRAINING_BOTS,
+            modifier = Modifier.size(52.dp),
+            shape = RoundedCornerShape(18.dp)
+        ) { Text("−", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        Text(
+            count.toString(),
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color(0xFF3B2F2F)
+        )
+        OutlinedButton(
+            onClick = { onCount(Balance.clampTrainingBots(count + 1)) },
+            enabled = count < Balance.MAX_TRAINING_BOTS,
+            modifier = Modifier.size(52.dp),
+            shape = RoundedCornerShape(18.dp)
+        ) { Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        Text(
+            when (count) {
+                1 -> "Duell – nur du und ein Bot!"
+                Balance.MAX_TRAINING_BOTS -> "Ganz schön wuselig!"
+                else -> "im Bot-Training"
+            },
+            fontSize = 15.sp,
+            color = Color(0xFF5D5348)
+        )
     }
 }
 

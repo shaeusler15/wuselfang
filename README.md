@@ -13,18 +13,21 @@ eine runde Wiese, die mit der Spielerzahl wächst.
   sich alles anpassen – Körperfarbe, Körperform (Kugelrund, Ei,
   Würfelchen, Birne), Ohren/Hörnchen/Fühler, Augen, Mund und
   Accessoires wie Schleife, Käppi, Brille oder Partyhut – mehrere
-  gleichzeitig kombinierbar, mit Live-Vorschau.
-  Einstellungen wie Joystick-Seite, Rundendauer und Bot-Stärke
-  bleiben auf dem Handy gespeichert.
+  gleichzeitig kombinierbar, mit Live-Vorschau, in der die Figur
+  immer komplett hineinpasst (auch mit Fühlern oder Partyhut).
+  Einstellungen wie Joystick-Seite, Rundendauer, Bot-Anzahl und
+  Bot-Stärke bleiben auf dem Handy gespeichert.
 - **Mit Freunden im WLAN (Klassisch):** Einer erstellt das Spiel,
   alle anderen treten bei – ganz ohne Internet, Konto oder Server.
   Siehe Anleitung unten.
-- **Mit Bots üben:** Du spielst gegen Mimi, Poldi, Lotti, Fips und
-  Nono auf der runden Wiese. Einer ist der Fänger – zu erkennen am
-  roten Schal und am hüpfenden „!“ über dem Kopf. Wie gut die Bots
-  sind, ist einstellbar: **Gemütlich 🐢** (für kleine Wusel),
-  **Flott 🐾** oder **Turbo 🚀** – auf dem Startbildschirm und in
-  der Host-Lobby.
+- **Mit Bots üben:** Du spielst gegen Bot-Wusel wie Mimi, Poldi und
+  Lotti auf der runden Wiese. Wie viele Bots dabei sind, stellst du
+  auf dem Startbildschirm ein (1 bis 8, Standard 5; 1 Bot = Duell,
+  bei 8 Bots spielen 9 Wusel mit zwei Fängern). Einer ist der
+  Fänger – zu erkennen am roten Schal und am hüpfenden „!“ über dem
+  Kopf. Wie gut die Bots sind, ist einstellbar: **Gemütlich 🐢**
+  (für kleine Wusel), **Flott 🐾** oder **Turbo 🚀** – auf dem
+  Startbildschirm und in der Host-Lobby.
 - **Steuerung:** Analoger Joystick (Seite einstellbar), Finger aufs
   Feld halten geht auch, plus „Flitz!“-Dash mit 4 Sekunden
   Abklingzeit.

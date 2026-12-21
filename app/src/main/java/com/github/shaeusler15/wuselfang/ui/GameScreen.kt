@@ -79,10 +79,11 @@ import kotlin.random.Random
 
 private const val HUMAN_ID = 0
 
-private fun botPlayers(): List<PlayerState> =
-    botRoster().take(5).mapIndexed { index, botProfile ->
-        PlayerState(index + 1, botProfile.name, botProfile.figure, isBot = true)
-    }
+private fun botPlayers(count: Int): List<PlayerState> =
+    botRoster().take(Balance.clampTrainingBots(count))
+        .mapIndexed { index, botProfile ->
+            PlayerState(index + 1, botProfile.name, botProfile.figure, isBot = true)
+        }
 
 /** Was die Arena zum Zeichnen braucht – egal ob Bot-Spiel oder LAN. */
 data class RenderPlayer(
@@ -101,6 +102,7 @@ fun GameScreen(
     joystickSide: JoystickSide,
     roundSeconds: Int = Balance.DEFAULT_ROUND_SECONDS.toInt(),
     botSkill: BotSkill = BotSkill.FLOTT,
+    botCount: Int = Balance.DEFAULT_TRAINING_BOTS,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -112,7 +114,7 @@ fun GameScreen(
             isBot = false
         )
         Game(
-            players = listOf(human) + botPlayers(),
+            players = listOf(human) + botPlayers(botCount),
             mode = ClassicMode(),
             roundSeconds = roundSeconds.toDouble()
         )
