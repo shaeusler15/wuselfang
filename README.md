@@ -5,7 +5,7 @@ Internet, Konto oder Server. Alle spielen im gleichen WLAN
 miteinander (wie auf dem Schulhof, nur digital), das Spielfeld ist
 eine runde Wiese, die mit der Spielerzahl wächst.
 
-## Was die App aktuell kann (Sprint 2)
+## Was die App aktuell kann (Sprint 3, Version 0.3.0)
 
 - **Zufalls-Charakter + Figur-Editor:** Bei jedem App-Start würfelt
   Wuselfang einen neuen niedlichen Namen und eine zufällige Figur.
@@ -15,9 +15,23 @@ eine runde Wiese, die mit der Spielerzahl wächst.
   Accessoires wie Schleife, Käppi, Brille oder Partyhut – mehrere
   gleichzeitig kombinierbar, mit Live-Vorschau, in der die Figur
   immer komplett hineinpasst (auch mit Fühlern oder Partyhut).
-  Einstellungen wie Joystick-Seite, Rundendauer, Bot-Anzahl und
-  Bot-Stärke bleiben auf dem Handy gespeichert.
-- **Mit Freunden im WLAN (Klassisch):** Einer erstellt das Spiel,
+  Einstellungen wie Joystick-Seite, Rundendauer, Bot-Anzahl,
+  Bot-Stärke, Spielmodus und Fang-Effekt bleiben auf dem Handy
+  gespeichert.
+- **Persönlicher Fang-Effekt ✨:** Jeder stellt sein eigenes Emoji
+  ein (⭐ 🎉 💖 🫧 🍀 🔥 ❄️ 🎈 🌟 💥 😍 💣) und wie es sich bewegt:
+  Aufsteigen 🎈, Platzen 💥 oder Kreiseln 🌀. Beim Fangen sehen
+  alle den Effekt des Fängers am Gefangenen – auch die Bots haben
+  jeder ihren eigenen. Mit Vorschau-Button im Editor; der
+  🎲-Zufalls-Charakter ändert den Effekt nicht.
+- **Drei Spielmodi:** **Klassisch 🏃** (Rollenwechsel bei Fang),
+  **Infektion 🦠** (Gefangene werden selbst Infizierte, letzter
+  Läufer bekommt +30) und **Versteinern 🗿** (Gefangene erstarren
+  grau, Freunde befreien sie durch Berührung für 10 Punkte; alle
+  versteinert = Fänger-Bonus +30). Modus wählst du auf dem
+  Startbildschirm (Bot-Training) bzw. als Host in der Lobby,
+  Mitspieler sehen ihn in Lobby, Spiel und auf dem Podium.
+- **Mit Freunden im WLAN:** Einer erstellt das Spiel,
   alle anderen treten bei – ganz ohne Internet, Konto oder Server.
   Siehe Anleitung unten.
 - **Mit Bots üben:** Du spielst gegen Bot-Wusel wie Mimi, Poldi und
@@ -36,13 +50,15 @@ eine runde Wiese, die mit der Spielerzahl wächst.
   Bot-Training auf dem Startbildschirm), Restzeit immer groß im
   Spiel sichtbar (letzte 10 s rot). Fänger ist ein bisschen
   schneller, nach einem Fang gibt es eine Schrecksekunde und kurze
-  Schutzzeit. Punkte: 1 pro Sekunde als Läufer, 15 pro Fang – wer
-  als Fänger lange niemanden erwischt, sammelt in der Zeit keine
-  Punkte. Am Ende gibt es ein Podium mit Rangliste, der Host kann
-  direkt nochmal starten.
-- **Noch nicht dabei:** Die weiteren Modi Infektion, Versteinern,
-  Kronenklau und Bombenfangen. Die komplette Planung steht in
-  [`docs/SPEC.md`](docs/SPEC.md).
+  Schutzzeit. Punkte: 1 pro Sekunde als Läufer, 15 pro Fang bzw.
+  Infektion/Versteinern, 10 pro Befreiung – wer als Fänger lange
+  niemanden erwischt, sammelt in der Zeit keine Punkte. Am Ende
+  gibt es ein Podium mit Rangliste und Endgrund („Alle
+  infiziert! 🦠“, „Alle versteinert! 🗿“, „Zeit um! ⏰“), der
+  Host kann direkt nochmal starten.
+- **Noch nicht dabei:** Kronenklau, Bombenfangen und Party-Mix
+  (Sprint 4) sowie Sounds/Release-Setup (Sprint 5). Die komplette
+  Planung steht in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Zu zweit (oder mehr) spielen – so geht's
 
@@ -51,9 +67,10 @@ eine runde Wiese, die mit der Spielerzahl wächst.
    verbinden sich damit – geht auch im Park oder Zug.
    Achtung: Viele **Gäste-WLANs** trennen Geräte voneinander, dann
    finden sich die Handys nicht – Hotspot nehmen.
-2. **Host:** Auf einem Handy „Spiel erstellen“ drücken. Rundendauer
-   wählen und Bots einstellen (4 sind voreingestellt, damit es auch
-   zu zweit wuselig wird), dazu die Bot-Stärke (Gemütlich/Flott/Turbo).
+2. **Host:** Auf einem Handy „Spiel erstellen“ drücken. Spielmodus
+   und Rundendauer wählen und Bots einstellen (4 sind voreingestellt,
+   damit es auch zu zweit wuselig wird), dazu die Bot-Stärke
+   (Gemütlich/Flott/Turbo).
 3. **Mitspieler:** Auf den anderen Handys „Spiel beitreten“ drücken.
    Das offene Spiel erscheint automatisch in der Liste – antippen,
    fertig. Falls nicht: den **Raumcode** (3 Ziffern) oder die **IP**

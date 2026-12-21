@@ -20,6 +20,18 @@ class Game(
     var phase: GamePhase = GamePhase.RUNNING
         private set
 
+    /** Warum die Runde geendet ist (null, solange sie läuft). */
+    var endReason: EndReason? = null
+        private set
+
+    /** Welcher Modus gespielt wird (für UI/Protokoll). */
+    val modeType: GameModeType
+        get() = when (mode) {
+            is InfectionMode -> GameModeType.INFECTION
+            is FreezeMode -> GameModeType.FREEZE
+            else -> GameModeType.CLASSIC
+        }
+
     // Veränderbar, damit im LAN Spieler mitten in der Runde dazukommen
     // oder gehen können. Nach außen nur als Liste sichtbar.
     private val mutablePlayers: MutableList<PlayerState> = players.toMutableList()
@@ -70,34 +82,29 @@ class Game(
     }
 
     /**
-     * Spieler verlässt die Runde (LAN-Abbruch). War er der Fänger, wird
-     * die Rolle an einen Läufer weitergegeben, die Runde läuft weiter.
+     * Spieler verlässt die Runde (LAN-Abbruch). Der Modus entscheidet,
+     * ob Rollen neu vergeben werden oder die Runde endet
+     * (z. B. Infektion: letzter Läufer übrig).
      */
     fun removePlayer(id: Int, random: Random = Random.Default) {
         val leaving = mutablePlayers.firstOrNull { it.id == id } ?: return
         mutablePlayers.remove(leaving)
         if (phase == GamePhase.FINISHED) return
         if (mutablePlayers.size < 2) {
-            finishNow()
+            finishNow(EndReason.TOO_FEW)
             return
         }
-        if (leaving.role == Role.CATCHER &&
-            mutablePlayers.none { it.role == Role.CATCHER }
-        ) {
-            val runners = mutablePlayers.filter { it.role == Role.RUNNER }
-            val next = runners.randomOrNull(random)
-            if (next == null) {
-                finishNow()
-            } else {
-                next.role = Role.CATCHER
-                next.slowUntil = time + Balance.SLOW_SECONDS
-            }
-        }
+        mode.onPlayerRemoved(this, leaving, random)
     }
 
-    /** Runde sofort beenden (z. B. zu wenige Spieler übrig). */
-    fun finishNow() {
+    /**
+     * Runde sofort beenden. Boni des Modus werden genau einmal
+     * vergeben, egal auf welchem Weg die Runde endet.
+     */
+    fun finishNow(reason: EndReason = EndReason.TOO_FEW) {
         if (phase == GamePhase.FINISHED) return
+        endReason = reason
+        mode.onRoundEnd(this, reason)
         phase = GamePhase.FINISHED
         emit(GameEvent.RoundOver)
     }
@@ -121,13 +128,21 @@ class Game(
         checkTouches()
         mode.onTick(this, stepDt)
 
-        if (time >= roundSeconds || mode.isRoundOver(this)) {
-            phase = GamePhase.FINISHED
-            emit(GameEvent.RoundOver)
+        // Modus-Ende (alle infiziert/versteinert) zählt vor Zeitablauf.
+        val modeReason = mode.endReason(this)
+        when {
+            modeReason != null -> finishNow(modeReason)
+            time >= roundSeconds -> finishNow(EndReason.TIME_UP)
         }
     }
 
     private fun movePlayer(player: PlayerState, input: PlayerInput, dt: Double) {
+        // Versteinerte stehen still und können nicht dashen,
+        // bis ein Mitspieler sie befreit.
+        if (player.role == Role.FROZEN) {
+            player.vel = Vec2.ZERO
+            return
+        }
         val move = input.move.clamped(1.0)
 
         if (input.dash && player.dashReady(time) && move.length > 0.1) {

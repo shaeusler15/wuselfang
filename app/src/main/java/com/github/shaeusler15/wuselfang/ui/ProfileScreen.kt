@@ -27,6 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.Balance
+import com.github.shaeusler15.wuselfang.core.CATCH_EFFECT_EMOJIS
+import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
@@ -56,6 +63,8 @@ fun ProfileScreen(
 ) {
     val profile = stored.profile
     val figure = profile.figure
+    // Zähler für die Effekt-Vorschau über der Figur.
+    var effectPreviewTrigger by remember { mutableIntStateOf(0) }
 
     fun updateFigure(newFigure: FigureConfig) {
         onChange(stored.copy(profile = profile.copy(figure = newFigure)))
@@ -90,6 +99,11 @@ fun ProfileScreen(
             contentAlignment = Alignment.Center
         ) {
             FigurePreview(figure = figure, modifier = Modifier.size(132.dp))
+            CatchEffectPreview(
+                effect = stored.catchEffect,
+                trigger = effectPreviewTrigger,
+                modifier = Modifier.matchParentSize()
+            )
         }
 
         // Nur die Optionen scrollen – die Figur oben bleibt immer sichtbar.
@@ -180,6 +194,25 @@ fun ProfileScreen(
             onChange = { updateFigure(figure.copy(accessories = it)) }
         )
 
+        SectionLabel("Mein Fang-Effekt ✨")
+        Text(
+            text = "Wenn du jemanden fängst, sehen alle dein Emoji! " +
+                "Der Effekt bleibt gespeichert – 🎲 ändert ihn nicht.",
+            fontSize = 14.sp,
+            color = Color(0xFF5D5348)
+        )
+        CatchEffectPicker(
+            effect = stored.catchEffect,
+            onChange = { onChange(stored.copy(catchEffect = it)) },
+            onPreview = { effectPreviewTrigger++ }
+        )
+
+        SectionLabel("Spielmodus 🎮")
+        ModePicker(
+            selected = stored.gameMode,
+            onSelect = { onChange(stored.copy(gameMode = it)) }
+        )
+
         SectionLabel("Joystick-Seite")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
@@ -220,9 +253,11 @@ fun ProfileScreen(
             Text(
                 text = "Mit Freunden: Einer erstellt das Spiel, alle anderen " +
                     "treten im gleichen WLAN bei (oder per Handy-Hotspot). " +
-                    "Zum Üben gibt es Bot-Wusel wie Mimi, Poldi und Lotti – " +
-                    "Anzahl und Stärke stellst du oben ein. Einer von euch " +
-                    "ist der Fänger mit dem roten Schal!",
+                    "Der Host wählt den Modus – Klassisch 🏃, Infektion 🦠 " +
+                    "oder Versteinern 🗿. Zum Üben gibt es Bot-Wusel wie " +
+                    "Mimi, Poldi und Lotti – Anzahl, Stärke und Modus " +
+                    "stellst du oben ein. Und beim Fangen steigt dein " +
+                    "persönliches Emoji auf! ✨",
                 modifier = Modifier.padding(16.dp),
                 fontSize = 15.sp,
                 color = Color(0xFF5D5348)
@@ -393,6 +428,56 @@ private fun AccessoryChips(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Fang-Effekt einstellen: Emoji (12 Stück) + Stil (Aufsteigen,
+ * Platzen, Kreiseln) + Vorschau-Button, der den Effekt einmal
+ * über der Figur oben abspielt.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CatchEffectPicker(
+    effect: CatchEffect,
+    onChange: (CatchEffect) -> Unit,
+    onPreview: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CATCH_EFFECT_EMOJIS.chunked(6).forEach { rowEmojis ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowEmojis.forEach { emoji ->
+                    val index = CATCH_EFFECT_EMOJIS.indexOf(emoji)
+                    FilterChip(
+                        selected = effect.emojiIndex == index,
+                        onClick = { onChange(effect.copy(emojiIndex = index)) },
+                        label = { Text(emoji, fontSize = 20.sp) }
+                    )
+                }
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CatchEffectStyle.entries.forEach { style ->
+                FilterChip(
+                    selected = effect.style == style,
+                    onClick = { onChange(effect.copy(style = style)) },
+                    label = { Text(style.label) }
+                )
+            }
+        }
+        OutlinedButton(
+            onClick = onPreview,
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Text(
+                "▶ Effekt zeigen ${effect.emoji}",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

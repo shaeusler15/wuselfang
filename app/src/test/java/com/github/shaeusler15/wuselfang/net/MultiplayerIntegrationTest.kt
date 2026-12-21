@@ -2,6 +2,10 @@ package com.github.shaeusler15.wuselfang.net
 
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BodyShape
+import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
+import com.github.shaeusler15.wuselfang.core.EndReason
+import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
@@ -53,17 +57,21 @@ class MultiplayerIntegrationTest {
             eyes = Eyes.STARS,
             mouth = Mouth.GRIN,
             accessories = setOf(Accessory.PARTY_HAT, Accessory.GLASSES)
-        )
+        ),
+        // 💣 platzen als Fang-Effekt für alle Testprofile.
+        catchEffect = CatchEffect(11, CatchEffectStyle.BURST)
     )
 
     private fun startHost(
-        minRoundSeconds: Int = 30
+        minRoundSeconds: Int = 30,
+        initialMode: GameModeType = GameModeType.CLASSIC
     ): Pair<HostSession, Int> {
         val port = freePort()
         val host = HostSession(
             profile("Hosti", 0xFFFFB84D),
             port = port,
-            minRoundSeconds = minRoundSeconds
+            minRoundSeconds = minRoundSeconds,
+            initialMode = initialMode
         )
         hosts += host
         host.start()
@@ -369,5 +377,58 @@ class MultiplayerIntegrationTest {
             client.state.phase == NetPhase.DISCONNECTED
         }
         assertTrue(client.state.message?.contains("Host") == true)
+    }
+
+    @Test
+    fun `Infektion ueber TCP Modus Effekt und Fang-Ereignis kommen an`() {
+        val (host, port) = startHost(initialMode = GameModeType.INFECTION)
+        host.setBotCount(0)
+        host.setRoundSeconds(60)
+        val client = connectClient(port, "Ina")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+
+        // Modus und Fang-Effekte sind in der Lobby angekommen.
+        assertEquals(GameModeType.INFECTION, client.state.mode)
+        client.state.players.forEach { player ->
+            assertEquals(
+                CatchEffect(11, CatchEffectStyle.BURST),
+                player.catchEffect
+            )
+        }
+
+        host.startRound()
+        waitUntil("Snapshot da") { client.state.snapshot != null }
+        assertEquals(GameModeType.INFECTION, client.state.mode)
+
+        // Aufeinander zu steuern, bis die Infektion passiert;
+        // im Duell endet die Runde danach (0 Läufer übrig).
+        val deadline = System.currentTimeMillis() + 12_000
+        while (client.state.phase != NetPhase.ENDED &&
+            System.currentTimeMillis() < deadline
+        ) {
+            val snap = client.state.snapshot
+            if (snap != null) {
+                val own = snap.players.firstOrNull { it.id == client.state.ownId }
+                val other = snap.players.firstOrNull { it.id != client.state.ownId }
+                if (own != null && other != null) {
+                    val dir = Vec2(other.x - own.x, other.y - own.y).normalized()
+                    client.sendInput(dir)
+                    host.setLocalInput(Vec2(-dir.x, -dir.y))
+                }
+            }
+            Thread.sleep(50)
+        }
+        assertEquals(NetPhase.ENDED, client.state.phase)
+        assertEquals(EndReason.ALL_INFECTED, client.state.endReason)
+        assertEquals(GameModeType.INFECTION, client.state.mode)
+        // Fang-Ereignis mit Akteur/Ziel für die Emoji-Animation.
+        val effect = client.state.lastEffect
+        assertTrue("Fang-Ereignis kam an", effect != null)
+        assertEquals(false, effect!!.freed)
+        assertTrue(effect.actorId != effect.targetId)
+        assertTrue(host.state.lastEffect != null)
+        // Beide sind am Ende infiziert.
+        val finalPlayers = client.state.snapshot!!.players
+        assertTrue(finalPlayers.all { it.role == Role.CATCHER })
     }
 }

@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.shaeusler15.wuselfang.core.BotSkill
+import com.github.shaeusler15.wuselfang.core.EndReason
+import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Vec2
 import java.net.InetSocketAddress
@@ -24,12 +26,16 @@ class ClientSession(private val profile: PlayerProfile) {
         val roundSeconds: Int = 90,
         val botCount: Int = 0,
         val botSkill: BotSkill = BotSkill.FLOTT,
+        val mode: GameModeType = GameModeType.CLASSIC,
+        val endReason: EndReason = EndReason.TIME_UP,
         val snapshot: Protocol.Snapshot? = null,
         /** Ankunftszeit des letzten Snapshots (System.nanoTime). */
         val snapshotAtNanos: Long = 0L,
         val ranking: List<Protocol.RankEntry> = emptyList(),
         val message: String? = null,
-        val catchCounter: Int = 0
+        val catchCounter: Int = 0,
+        /** Letztes Fang-/Befreiungs-Ereignis (für Emoji-Effekt). */
+        val lastEffect: NetEffectEvent? = null
     )
 
     var state: State by mutableStateOf(State())
@@ -65,7 +71,8 @@ class ClientSession(private val profile: PlayerProfile) {
             conn.send(
                 Protocol.Message.Hello(
                     name = profile.name.ifBlank { "Wusel" },
-                    figure = profile.figure
+                    figure = profile.figure,
+                    catchEffect = profile.catchEffect
                 )
             )
             readLoop(conn)
@@ -118,7 +125,8 @@ class ClientSession(private val profile: PlayerProfile) {
                         players = message.players,
                         roundSeconds = message.roundSeconds,
                         botCount = message.botCount,
-                        botSkill = message.botSkill
+                        botSkill = message.botSkill,
+                        mode = message.mode
                     )
                 }
 
@@ -126,6 +134,7 @@ class ClientSession(private val profile: PlayerProfile) {
                     state = state.copy(
                         phase = NetPhase.RUNNING,
                         roundSeconds = message.roundSeconds,
+                        mode = message.mode,
                         ranking = emptyList(),
                         message = null
                     )
@@ -139,17 +148,49 @@ class ClientSession(private val profile: PlayerProfile) {
                 }
 
                 is Protocol.Message.Caught -> {
-                    if (message.catcherId == state.ownId ||
-                        message.caughtId == state.ownId
-                    ) {
-                        state = state.copy(catchCounter = state.catchCounter + 1)
-                    }
+                    state = state.copy(
+                        catchCounter = if (
+                            message.catcherId == state.ownId ||
+                            message.caughtId == state.ownId
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.catcherId,
+                            targetId = message.caughtId,
+                            freed = false
+                        )
+                    )
+                }
+
+                is Protocol.Message.Freed -> {
+                    state = state.copy(
+                        catchCounter = if (
+                            message.rescuerId == state.ownId ||
+                            message.freedId == state.ownId
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.rescuerId,
+                            targetId = message.freedId,
+                            freed = true
+                        )
+                    )
                 }
 
                 is Protocol.Message.End -> {
                     state = state.copy(
                         phase = NetPhase.ENDED,
-                        ranking = message.ranking
+                        ranking = message.ranking,
+                        endReason = message.endReason,
+                        mode = message.mode
                     )
                 }
 

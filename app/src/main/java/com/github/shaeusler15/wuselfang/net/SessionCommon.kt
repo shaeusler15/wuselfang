@@ -18,6 +18,19 @@ enum class NetPhase {
 }
 
 /**
+ * Fang-/Befreiungs-Ereignis für die UI (Emoji-Animation + Haptik).
+ * [counter] zählt hoch, damit die UI jedes Ereignis genau einmal
+ * abspielt; der Effekt selbst kommt aus den Spielerdaten des
+ * [actorId] (Fänger bzw. Befreier), Position vom [targetId].
+ */
+data class NetEffectEvent(
+    val counter: Int,
+    val actorId: Int,
+    val targetId: Int,
+    val freed: Boolean
+)
+
+/**
  * Eine TCP-Verbindung mit zeilenbasiertem Protokoll.
  * Senden ist thread-sicher; Lesen macht der jeweilige Besitzer-Thread.
  */

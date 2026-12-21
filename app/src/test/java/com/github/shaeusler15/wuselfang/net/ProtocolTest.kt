@@ -3,7 +3,11 @@ package com.github.shaeusler15.wuselfang.net
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.BotSkill
+import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
 import com.github.shaeusler15.wuselfang.core.ClassicMode
+import com.github.shaeusler15.wuselfang.core.EndReason
+import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
@@ -224,11 +228,10 @@ class ProtocolTest {
 
     @Test
     fun `Lobby mit kaputter Bot-Staerke crasht nicht`() {
-        val line = Protocol.encode(
-            Protocol.Message.Lobby(90, 2, emptyList(), BotSkill.GEMUETLICH)
-        ).dropLast(1) + "99"
-        val decoded = Protocol.decode(line) as Protocol.Message.Lobby
+        val decoded = Protocol.decode("LOBBY|90|2||99|99")
+            as Protocol.Message.Lobby
         assertEquals(BotSkill.FLOTT, decoded.botSkill)
+        assertEquals(GameModeType.CLASSIC, decoded.mode)
     }
 
     @Test
@@ -255,6 +258,90 @@ class ProtocolTest {
             setOf(Accessory.PARTY_HAT, Accessory.BOW),
             decoded!!.accessories
         )
+    }
+
+    @Test
+    fun `Hello und Lobby uebertragen Fang-Effekt und Modus`() {
+        val effect = CatchEffect(10, CatchEffectStyle.SPIRAL) // 😍 kreiseln
+        val hello = Protocol.Message.Hello("Simon", figure, effect)
+        assertEquals(hello, Protocol.decode(Protocol.encode(hello)))
+
+        val lobby = Protocol.Message.Lobby(
+            roundSeconds = 60,
+            botCount = 2,
+            botSkill = BotSkill.TURBO,
+            mode = GameModeType.FREEZE,
+            players = listOf(
+                Protocol.NetPlayer(
+                    0, "Simon", figure, isBot = false, isHost = true,
+                    catchEffect = CatchEffect(11, CatchEffectStyle.BURST) // 💣
+                )
+            )
+        )
+        assertEquals(lobby, Protocol.decode(Protocol.encode(lobby)))
+    }
+
+    @Test
+    fun `Start End und Freed mit Modus und Endgrund Roundtrip`() {
+        val start = Protocol.Message.Start(60, 55.0, GameModeType.INFECTION)
+        assertEquals(start, Protocol.decode(Protocol.encode(start)))
+
+        val end = Protocol.Message.End(
+            listOf(Protocol.RankEntry(1, 99.0)),
+            EndReason.ALL_FROZEN,
+            GameModeType.FREEZE
+        )
+        assertEquals(end, Protocol.decode(Protocol.encode(end)))
+
+        assertEquals(
+            Protocol.Message.Freed(2, 5),
+            Protocol.decode(Protocol.encode(Protocol.Message.Freed(2, 5)))
+        )
+    }
+
+    @Test
+    fun `Alte Formate ohne Effekt Modus und Endgrund bleiben lesbar`() {
+        // HELLO ohne Effekt-Feld (alter Client).
+        val name64 = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("Simon".toByteArray(Charsets.UTF_8))
+        val hello = Protocol.decode(
+            "HELLO|1|$name64|${Protocol.encodeFigure(figure)}"
+        ) as Protocol.Message.Hello
+        assertEquals(CatchEffect(), hello.catchEffect)
+
+        // START/END ohne Zusatzfelder (alter Host).
+        val start = Protocol.decode("START|90|55.000")
+            as Protocol.Message.Start
+        assertEquals(GameModeType.CLASSIC, start.mode)
+        val end = Protocol.decode("END|0,42.000") as Protocol.Message.End
+        assertEquals(EndReason.TIME_UP, end.endReason)
+        assertEquals(GameModeType.CLASSIC, end.mode)
+
+        // Kaputter Effekt fällt auf Standard zurück.
+        assertEquals(CatchEffect(), Protocol.decodeEffect("x.y"))
+        assertEquals(CatchEffect(), Protocol.decodeEffect(null))
+        assertEquals(
+            CatchEffect(11, CatchEffectStyle.BURST),
+            Protocol.decodeEffect("11.1")
+        )
+    }
+
+    @Test
+    fun `Snapshot uebertraegt Versteinert-Zustand`() {
+        val snapshot = Protocol.Snapshot(
+            time = 10.0, timeLeft = 80.0, fieldRadius = 55.0,
+            players = listOf(
+                Protocol.SnapPlayer(
+                    id = 1, x = 1.0, y = 2.0, vx = 0.0, vy = 0.0,
+                    role = Role.FROZEN, score = 12.0,
+                    immune = false, slowed = false, dashReadyIn = 0.0
+                )
+            )
+        )
+        val decoded = Protocol.decode(
+            Protocol.encode(Protocol.Message.Snap(snapshot))
+        ) as Protocol.Message.Snap
+        assertEquals(Role.FROZEN, decoded.snapshot.players[0].role)
     }
 
     @Test

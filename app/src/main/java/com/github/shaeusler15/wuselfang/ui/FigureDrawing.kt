@@ -81,7 +81,12 @@ fun DrawScope.drawFigure(
     role: Role = Role.RUNNER,
     wobble: Float = 0f
 ) {
-    val body = Color(figure.bodyColorArgb)
+    // Versteinert = grau wie eine Statue (dazu 🗿 + Sockel in der Arena).
+    val body = if (role == Role.FROZEN) {
+        Color(0xFF9E9E9E)
+    } else {
+        Color(figure.bodyColorArgb)
+    }
     val belly = lighten(body, 0.5f)
     val squash = 1f + wobble * 0.06f
     val rx = radius * squash

@@ -5,8 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.shaeusler15.wuselfang.core.BotController
 import com.github.shaeusler15.wuselfang.core.BotSkill
-import com.github.shaeusler15.wuselfang.core.ClassicMode
+import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.Game
+import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.GameEvent
 import com.github.shaeusler15.wuselfang.core.GamePhase
 import com.github.shaeusler15.wuselfang.core.PlayerInput
@@ -33,7 +34,8 @@ class HostSession(
     private val port: Int = Protocol.PORT,
     private val minRoundSeconds: Int =
         com.github.shaeusler15.wuselfang.core.Balance.MIN_ROUND_SECONDS,
-    initialBotSkill: BotSkill = BotSkill.FLOTT
+    initialBotSkill: BotSkill = BotSkill.FLOTT,
+    initialMode: GameModeType = GameModeType.CLASSIC
 ) {
 
     data class State(
@@ -42,16 +44,22 @@ class HostSession(
         val roundSeconds: Int = 90,
         val botCount: Int = 4,
         val botSkill: BotSkill = BotSkill.FLOTT,
+        val mode: GameModeType = GameModeType.CLASSIC,
+        val endReason: EndReason = EndReason.TIME_UP,
         val ip: String? = null,
         val roomCode: String = "???",
         val snapshot: Protocol.Snapshot? = null,
         val ranking: List<Protocol.RankEntry> = emptyList(),
         val message: String? = null,
         /** Zählt hoch, wenn der Host selbst gefangen wurde / gefangen hat. */
-        val catchCounter: Int = 0
+        val catchCounter: Int = 0,
+        /** Letztes Fang-/Befreiungs-Ereignis (für Emoji-Effekt). */
+        val lastEffect: NetEffectEvent? = null
     )
 
-    var state: State by mutableStateOf(State(botSkill = initialBotSkill))
+    var state: State by mutableStateOf(
+        State(botSkill = initialBotSkill, mode = initialMode)
+    )
         private set
 
     val ownId: Int = HOST_ID
@@ -115,6 +123,13 @@ class HostSession(
         broadcastLobby()
     }
 
+    fun setMode(mode: GameModeType) {
+        synchronized(lock) {
+            state = state.copy(mode = mode)
+        }
+        broadcastLobby()
+    }
+
     fun setBotSkill(skill: BotSkill) {
         synchronized(lock) {
             state = state.copy(botSkill = skill)
@@ -136,19 +151,24 @@ class HostSession(
         synchronized(lock) {
             if (state.phase == NetPhase.RUNNING) return
             val humans = mutableListOf(
-                PlayerState(HOST_ID, displayName(profile), profile.figure, isBot = false)
+                PlayerState(
+                    HOST_ID, displayName(profile), profile.figure,
+                    isBot = false, catchEffect = profile.catchEffect
+                )
             )
             clients.values.forEach { client ->
                 val clientProfile = client.profile ?: return@forEach
                 humans += PlayerState(
-                    client.id, displayName(clientProfile), clientProfile.figure, isBot = false
+                    client.id, displayName(clientProfile), clientProfile.figure,
+                    isBot = false, catchEffect = clientProfile.catchEffect
                 )
             }
             val maxBots = (MAX_PLAYERS - humans.size).coerceAtLeast(0)
             val bots = botRoster().take(state.botCount.coerceAtMost(maxBots))
                 .mapIndexed { index, botProfile ->
                     PlayerState(
-                        BOT_ID_BASE + index, botProfile.name, botProfile.figure, isBot = true
+                        BOT_ID_BASE + index, botProfile.name, botProfile.figure,
+                        isBot = true, catchEffect = botProfile.catchEffect
                     )
                 }
             val all = humans + bots
@@ -158,7 +178,9 @@ class HostSession(
                 )
                 return
             }
-            val newGame = Game(all, ClassicMode(), state.roundSeconds.toDouble(), random)
+            val newGame = Game(
+                all, state.mode.create(), state.roundSeconds.toDouble(), random
+            )
             game = newGame
             state = state.copy(
                 phase = NetPhase.RUNNING,
@@ -168,7 +190,11 @@ class HostSession(
                 message = null
             )
             broadcastLocked(lobbyMessage())
-            broadcastLocked(Protocol.Message.Start(state.roundSeconds, newGame.fieldRadius))
+            broadcastLocked(
+                Protocol.Message.Start(
+                    state.roundSeconds, newGame.fieldRadius, state.mode
+                )
+            )
             broadcastLocked(Protocol.Message.Snap(snapshotOf(newGame)))
         }
     }
@@ -277,7 +303,8 @@ class HostSession(
             }
             client.profile = PlayerProfile(
                 name = hello.name.ifBlank { "Wusel" }.take(16),
-                figure = hello.figure
+                figure = hello.figure,
+                catchEffect = hello.catchEffect
             )
             client.connection.send(
                 Protocol.Message.Welcome(client.id, state.roomCode)
@@ -287,7 +314,8 @@ class HostSession(
             if (state.phase == NetPhase.RUNNING && currentGame != null) {
                 // Späteinsteiger: Spawn am Rand, Immunität, Median-Punkte.
                 val player = PlayerState(
-                    client.id, displayName(client.profile!!), hello.figure, isBot = false
+                    client.id, displayName(client.profile!!), hello.figure,
+                    isBot = false, catchEffect = hello.catchEffect
                 )
                 currentGame.addPlayerLate(player, random)
                 state = state.copy(
@@ -298,7 +326,9 @@ class HostSession(
                     lobbyMessage()
                 )
                 client.connection.send(
-                    Protocol.Message.Start(state.roundSeconds, currentGame.fieldRadius)
+                    Protocol.Message.Start(
+                        state.roundSeconds, currentGame.fieldRadius, state.mode
+                    )
                 )
                 client.connection.send(Protocol.Message.Snap(snapshotOf(currentGame)))
             } else if (state.phase == NetPhase.ENDED) {
@@ -310,14 +340,17 @@ class HostSession(
                         name = displayName(client.profile!!),
                         figure = hello.figure,
                         isBot = false,
-                        isHost = false
+                        isHost = false,
+                        catchEffect = hello.catchEffect
                     ),
                     message = "${displayName(client.profile!!)} ist dazugekommen! 👋"
                 )
                 broadcastLocked(
                     lobbyMessage()
                 )
-                client.connection.send(Protocol.Message.End(state.ranking))
+                client.connection.send(
+                    Protocol.Message.End(state.ranking, state.endReason, state.mode)
+                )
             } else {
                 state = state.copy(players = lobbyPlayersLocked(), message = null)
                 broadcastLocked(
@@ -416,11 +449,50 @@ class HostSession(
         }
         currentGame.step(dt, inputs)
         currentGame.drainEvents().forEach { event ->
-            if (event is GameEvent.Caught) {
-                broadcastLocked(Protocol.Message.Caught(event.catcherId, event.caughtId))
-                if (event.catcherId == HOST_ID || event.caughtId == HOST_ID) {
-                    state = state.copy(catchCounter = state.catchCounter + 1)
+            when (event) {
+                is GameEvent.Caught -> {
+                    broadcastLocked(
+                        Protocol.Message.Caught(event.catcherId, event.caughtId)
+                    )
+                    state = state.copy(
+                        catchCounter = if (
+                            event.catcherId == HOST_ID || event.caughtId == HOST_ID
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.catcherId,
+                            targetId = event.caughtId,
+                            freed = false
+                        )
+                    )
                 }
+
+                is GameEvent.Freed -> {
+                    broadcastLocked(
+                        Protocol.Message.Freed(event.rescuerId, event.freedId)
+                    )
+                    state = state.copy(
+                        catchCounter = if (
+                            event.rescuerId == HOST_ID || event.freedId == HOST_ID
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.rescuerId,
+                            targetId = event.freedId,
+                            freed = true
+                        )
+                    )
+                }
+
+                GameEvent.RoundOver -> Unit
             }
         }
     }
@@ -430,14 +502,16 @@ class HostSession(
             Protocol.RankEntry(it.id, it.score)
         }
         val snapshot = snapshotOf(currentGame)
+        val reason = currentGame.endReason ?: EndReason.TIME_UP
         state = state.copy(
             phase = NetPhase.ENDED,
             snapshot = snapshot,
             ranking = ranking,
+            endReason = reason,
             players = currentGame.players.map { it.toNetPlayer() }
         )
         broadcastLocked(Protocol.Message.Snap(snapshot))
-        broadcastLocked(Protocol.Message.End(ranking))
+        broadcastLocked(Protocol.Message.End(ranking, reason, state.mode))
     }
 
     // ---------- Helfer ----------
@@ -447,7 +521,8 @@ class HostSession(
         name = displayName(profile),
         figure = profile.figure,
         isBot = false,
-        isHost = true
+        isHost = true,
+        catchEffect = profile.catchEffect
     )
 
     private fun lobbyPlayersLocked(): List<Protocol.NetPlayer> {
@@ -459,7 +534,8 @@ class HostSession(
                 name = displayName(clientProfile),
                 figure = clientProfile.figure,
                 isBot = false,
-                isHost = false
+                isHost = false,
+                catchEffect = clientProfile.catchEffect
             )
         }
         return result
@@ -470,7 +546,8 @@ class HostSession(
         name = name,
         figure = figure,
         isBot = isBot,
-        isHost = id == HOST_ID
+        isHost = id == HOST_ID,
+        catchEffect = catchEffect
     )
 
     private fun snapshotOf(currentGame: Game): Protocol.Snapshot = Protocol.Snapshot(
@@ -495,7 +572,8 @@ class HostSession(
 
     private fun lobbyMessage(): Protocol.Message.Lobby =
         Protocol.Message.Lobby(
-            state.roundSeconds, state.botCount, state.players, state.botSkill
+            state.roundSeconds, state.botCount, state.players,
+            state.botSkill, state.mode
         )
 
     private fun broadcastLobby() {

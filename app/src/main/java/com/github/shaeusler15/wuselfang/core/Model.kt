@@ -97,12 +97,50 @@ val FIGURE_BODY_COLORS: List<Long> = listOf(
     0xFF4DB6AC  // Türkis
 )
 
-data class PlayerProfile(
-    val name: String = "Wusel",
-    val figure: FigureConfig = FigureConfig()
+/** Stil des Fang-Effekts: wie die Emojis sich bewegen. */
+enum class CatchEffectStyle(val label: String) {
+    RISE("Aufsteigen 🎈"),
+    BURST("Platzen 💥"),
+    SPIRAL("Kreiseln 🌀")
+}
+
+/**
+ * Emojis für den Fang-Effekt (Index wird übertragen/gespeichert,
+ * deshalb neue Emojis immer hinten anhängen). 😍 und 💣 auf Simons
+ * Wunsch ergänzt (2026-12-21).
+ */
+val CATCH_EFFECT_EMOJIS: List<String> = listOf(
+    "⭐", "🎉", "💖", "🫧", "🍀", "🔥", "❄️", "🎈", "🌟", "💥", "😍", "💣"
 )
 
-/** Rollen aller Modi (FROZEN/CROWN/BOMB kommen in späteren Sprints dazu). */
+/**
+ * Persönlicher Fang-Effekt (Simons Wunsch, 2026-12-21): Wenn dieser
+ * Spieler jemanden fängt, steigt/platzt/kreiselt sein Emoji an der
+ * Position des Gefangenen. Jeder stellt seinen Effekt selbst ein;
+ * er bleibt über App-Starts gespeichert (anders als der
+ * Zufalls-Charakter) und wird im Multiplayer übertragen.
+ */
+data class CatchEffect(
+    val emojiIndex: Int = 0,
+    val style: CatchEffectStyle = CatchEffectStyle.RISE
+) {
+    val emoji: String
+        get() = CATCH_EFFECT_EMOJIS.getOrElse(emojiIndex) { CATCH_EFFECT_EMOJIS[0] }
+
+    /** Auf gültige Werte bringen (kaputte/alte Daten). */
+    fun sanitized(): CatchEffect = CatchEffect(
+        emojiIndex = emojiIndex.coerceIn(0, CATCH_EFFECT_EMOJIS.lastIndex),
+        style = style
+    )
+}
+
+data class PlayerProfile(
+    val name: String = "Wusel",
+    val figure: FigureConfig = FigureConfig(),
+    val catchEffect: CatchEffect = CatchEffect()
+)
+
+/** Rollen aller Modi (CROWN/BOMB kommen in Sprint 4 dazu). */
 enum class Role {
     RUNNER,
     CATCHER,
@@ -121,7 +159,9 @@ class PlayerState(
     val id: Int,
     val name: String,
     val figure: FigureConfig,
-    val isBot: Boolean = false
+    val isBot: Boolean = false,
+    /** Persönlicher Fang-Effekt dieses Spielers. */
+    val catchEffect: CatchEffect = CatchEffect()
 ) {
     var pos: Vec2 = Vec2.ZERO
     var vel: Vec2 = Vec2.ZERO
@@ -156,8 +196,21 @@ data class PlayerInput(
 
 /** Ereignisse, auf die die UI reagieren kann (Haptik, Sound, Hinweise). */
 sealed interface GameEvent {
+    /** Fang (Klassisch), Infektion oder Versteinern. */
     data class Caught(val catcherId: Int, val caughtId: Int) : GameEvent
+
+    /** Versteinerter wurde durch Berührung befreit. */
+    data class Freed(val rescuerId: Int, val freedId: Int) : GameEvent
+
     data object RoundOver : GameEvent
+}
+
+/** Warum eine Runde geendet ist (fürs Podium). */
+enum class EndReason(val label: String) {
+    TIME_UP("Zeit um! ⏰"),
+    ALL_INFECTED("Alle infiziert! 🦠"),
+    ALL_FROZEN("Alle versteinert! 🗿"),
+    TOO_FEW("Zu wenige Wusel übrig! 👋")
 }
 
 /** Alle Balance-Werte zentral an einer Stelle (Spec: Konstanten pflegen). */
@@ -190,6 +243,21 @@ object Balance {
 
     const val POINTS_PER_SURVIVAL_SECOND = 1.0
     const val POINTS_PER_CATCH = 15.0
+
+    /** Versteinern: Punkte fürs Befreien durch Berührung. */
+    const val POINTS_PER_RESCUE = 10.0
+
+    /** Infektion: Bonus für den letzten Läufer. */
+    const val LAST_RUNNER_BONUS = 30.0
+
+    /** Versteinern: Bonus für Fänger, wenn alle versteinert sind. */
+    const val ALL_FROZEN_BONUS = 30.0
+
+    /** Versteinern: Bonus für Läufer, die bei Zeitablauf frei sind. */
+    const val FREE_AT_TIME_UP_BONUS = 10.0
+
+    /** Schutzzeit nach dem Befreien (Versteinern). */
+    const val FREED_IMMUNE_SECONDS = 2.0
 
     const val DEFAULT_ROUND_SECONDS = 90.0
 

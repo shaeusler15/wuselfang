@@ -3,6 +3,10 @@ package com.github.shaeusler15.wuselfang.net
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.BodyShape
+import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
+import com.github.shaeusler15.wuselfang.core.EndReason
+import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
@@ -18,6 +22,11 @@ import java.util.Locale
  * Format: TYP|Feld|Feld|... – Listen-Einträge durch ';' getrennt,
  * Eintrags-Felder durch ','. Freitext (Namen) wird Base64-URL-kodiert,
  * damit Sonderzeichen (| ; , Umlaute, Emojis) nie das Format sprengen.
+ *
+ * Abwärtskompatibilität (v0.3.0): Fang-Effekt, Spielmodus und
+ * Endgrund stehen als Zusatzfelder hinten dran. Alte Clients/Hosts
+ * ignorieren sie (Standard: ⭐ aufsteigen, Klassisch, Zeit um),
+ * neue tolerieren fehlende/kaputte Werte.
  *
  * Client -> Host: HELLO, INPUT, BYE
  * Host -> Client: WELCOME, LOBBY, START, SNAP, EVENT, END, TOLOBBY,
@@ -35,7 +44,9 @@ object Protocol {
         val name: String,
         val figure: FigureConfig,
         val isBot: Boolean,
-        val isHost: Boolean
+        val isHost: Boolean,
+        /** Persönlicher Fang-Effekt (für die Emoji-Animation). */
+        val catchEffect: CatchEffect = CatchEffect()
     )
 
     data class SnapPlayer(
@@ -62,7 +73,11 @@ object Protocol {
     data class RankEntry(val id: Int, val score: Double)
 
     sealed interface Message {
-        data class Hello(val name: String, val figure: FigureConfig) : Message
+        data class Hello(
+            val name: String,
+            val figure: FigureConfig,
+            val catchEffect: CatchEffect = CatchEffect()
+        ) : Message
         data class Input(val x: Double, val y: Double, val dash: Boolean) : Message
         data object Bye : Message
 
@@ -72,13 +87,30 @@ object Protocol {
             val botCount: Int,
             val players: List<NetPlayer>,
             /** Bot-Stärke des Hosts (nur Anzeige für Clients). */
-            val botSkill: BotSkill = BotSkill.FLOTT
+            val botSkill: BotSkill = BotSkill.FLOTT,
+            /** Spielmodus des Hosts. */
+            val mode: GameModeType = GameModeType.CLASSIC
         ) : Message
 
-        data class Start(val roundSeconds: Int, val fieldRadius: Double) : Message
+        data class Start(
+            val roundSeconds: Int,
+            val fieldRadius: Double,
+            val mode: GameModeType = GameModeType.CLASSIC
+        ) : Message
+
         data class Snap(val snapshot: Snapshot) : Message
+
+        /** Fang/Infektion/Versteinern; Effekt kommt aus den Spielerdaten. */
         data class Caught(val catcherId: Int, val caughtId: Int) : Message
-        data class End(val ranking: List<RankEntry>) : Message
+
+        /** Versteinerter befreit (alter Client ignoriert die Zeile). */
+        data class Freed(val rescuerId: Int, val freedId: Int) : Message
+
+        data class End(
+            val ranking: List<RankEntry>,
+            val endReason: EndReason = EndReason.TIME_UP,
+            val mode: GameModeType = GameModeType.CLASSIC
+        ) : Message
         data object ToLobby : Message
         data class Error(val text: String) : Message
         data object HostBye : Message
@@ -88,7 +120,8 @@ object Protocol {
 
     fun encode(message: Message): String = when (message) {
         is Message.Hello ->
-            "HELLO|$VERSION|${b64(message.name)}|${encodeFigure(message.figure)}"
+            "HELLO|$VERSION|${b64(message.name)}|${encodeFigure(message.figure)}" +
+                "|${encodeEffect(message.catchEffect)}"
 
         is Message.Input ->
             "INPUT|${fmt(message.x)}|${fmt(message.y)}|${if (message.dash) 1 else 0}"
@@ -101,10 +134,12 @@ object Protocol {
             append("LOBBY|").append(message.roundSeconds).append('|').append(message.botCount)
             append('|').append(message.players.joinToString(";") { encodeNetPlayer(it) })
             append('|').append(message.botSkill.ordinal)
+            append('|').append(message.mode.ordinal)
         }
 
         is Message.Start ->
-            "START|${message.roundSeconds}|${fmt(message.fieldRadius)}"
+            "START|${message.roundSeconds}|${fmt(message.fieldRadius)}" +
+                "|${message.mode.ordinal}"
 
         is Message.Snap -> buildString {
             val s = message.snapshot
@@ -123,9 +158,13 @@ object Protocol {
 
         is Message.Caught -> "EVENT|CAUGHT|${message.catcherId}|${message.caughtId}"
 
+        is Message.Freed -> "EVENT|FREED|${message.rescuerId}|${message.freedId}"
+
         is Message.End -> buildString {
             append("END|")
             append(message.ranking.joinToString(";") { "${it.id},${fmt(it.score)}" })
+            append('|').append(message.endReason.ordinal)
+            append('|').append(message.mode.ordinal)
         }
 
         Message.ToLobby -> "TOLOBBY"
@@ -145,7 +184,11 @@ object Protocol {
                     if (parts.size < 4) return null
                     val version = parts[1].toIntOrNull() ?: return null
                     if (version != VERSION) return null
-                    Message.Hello(unb64(parts[2]), decodeFigure(parts[3]) ?: return null)
+                    Message.Hello(
+                        unb64(parts[2]),
+                        decodeFigure(parts[3]) ?: return null,
+                        decodeEffect(parts.getOrNull(4))
+                    )
                 }
 
                 "INPUT" -> {
@@ -176,12 +219,22 @@ object Protocol {
                     val botSkill = parts.getOrNull(4)?.toIntOrNull()
                         ?.let { ordinal -> BotSkill.entries.getOrNull(ordinal) }
                         ?: BotSkill.FLOTT
-                    Message.Lobby(parts[1].toInt(), parts[2].toInt(), players, botSkill)
+                    // Feld 5 (Modus) optional: alter Host = Klassisch.
+                    val mode = GameModeType.fromOrdinal(
+                        parts.getOrNull(5)?.toIntOrNull()
+                    )
+                    Message.Lobby(
+                        parts[1].toInt(), parts[2].toInt(), players, botSkill, mode
+                    )
                 }
 
                 "START" -> {
                     if (parts.size < 3) return null
-                    Message.Start(parts[1].toInt(), parts[2].toDouble())
+                    Message.Start(
+                        parts[1].toInt(),
+                        parts[2].toDouble(),
+                        GameModeType.fromOrdinal(parts.getOrNull(3)?.toIntOrNull())
+                    )
                 }
 
                 "SNAP" -> {
@@ -217,8 +270,12 @@ object Protocol {
                 }
 
                 "EVENT" -> {
-                    if (parts.size < 4 || parts[1] != "CAUGHT") return null
-                    Message.Caught(parts[2].toInt(), parts[3].toInt())
+                    if (parts.size < 4) return null
+                    when (parts[1]) {
+                        "CAUGHT" -> Message.Caught(parts[2].toInt(), parts[3].toInt())
+                        "FREED" -> Message.Freed(parts[2].toInt(), parts[3].toInt())
+                        else -> null
+                    }
                 }
 
                 "END" -> {
@@ -232,7 +289,15 @@ object Protocol {
                             RankEntry(f[0].toInt(), f[1].toDouble())
                         }
                     }
-                    Message.End(ranking)
+                    // Felder 2/3 (Endgrund/Modus) optional: alter
+                    // Host = „Zeit um“, Klassisch.
+                    val endReason = parts.getOrNull(2)?.toIntOrNull()
+                        ?.let { ordinal -> EndReason.entries.getOrNull(ordinal) }
+                        ?: EndReason.TIME_UP
+                    val mode = GameModeType.fromOrdinal(
+                        parts.getOrNull(3)?.toIntOrNull()
+                    )
+                    Message.End(ranking, endReason, mode)
                 }
 
                 "TOLOBBY" -> Message.ToLobby
@@ -252,7 +317,9 @@ object Protocol {
         b64(p.name),
         encodeFigure(p.figure),
         if (p.isBot) "1" else "0",
-        if (p.isHost) "1" else "0"
+        if (p.isHost) "1" else "0",
+        // Fang-Effekt hinten dran: alter Client ignoriert ihn.
+        encodeEffect(p.catchEffect)
     ).joinToString(",")
 
     private fun decodeNetPlayer(entry: String): NetPlayer? {
@@ -266,7 +333,8 @@ object Protocol {
             name = unb64(f[1]),
             figure = figure,
             isBot = f[3] == "1",
-            isHost = f[4] == "1"
+            isHost = f[4] == "1",
+            catchEffect = decodeEffect(f.getOrNull(5))
         )
     }
 
@@ -313,6 +381,22 @@ object Protocol {
             mouth = pick(Mouth.entries, 4, Mouth.SMILE),
             accessories = accessories
         )
+    }
+
+    /** Fang-Effekt als "emojiIndex.styleOrdinal". */
+    fun encodeEffect(effect: CatchEffect): String {
+        val safe = effect.sanitized()
+        return "${safe.emojiIndex}.${safe.style.ordinal}"
+    }
+
+    /** Fehlend/kaputt = Standard-Effekt (⭐ aufsteigen), nie Absturz. */
+    fun decodeEffect(text: String?): CatchEffect {
+        val f = text?.split(".") ?: return CatchEffect()
+        val emojiIndex = f.getOrNull(0)?.toIntOrNull() ?: return CatchEffect()
+        val style = f.getOrNull(1)?.toIntOrNull()
+            ?.let { ordinal -> CatchEffectStyle.entries.getOrNull(ordinal) }
+            ?: CatchEffectStyle.RISE
+        return CatchEffect(emojiIndex, style).sanitized()
     }
 
     private fun b64(text: String): String =

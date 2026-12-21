@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -58,11 +59,13 @@ import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.BotController
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.botRoster
-import com.github.shaeusler15.wuselfang.core.ClassicMode
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
+import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.FigureConfig
+import com.github.shaeusler15.wuselfang.core.FREED_EFFECT_PARTICLES
 import com.github.shaeusler15.wuselfang.core.Game
+import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.GameEvent
 import com.github.shaeusler15.wuselfang.core.GamePhase
 import com.github.shaeusler15.wuselfang.core.Mouth
@@ -82,7 +85,10 @@ private const val HUMAN_ID = 0
 private fun botPlayers(count: Int): List<PlayerState> =
     botRoster().take(Balance.clampTrainingBots(count))
         .mapIndexed { index, botProfile ->
-            PlayerState(index + 1, botProfile.name, botProfile.figure, isBot = true)
+            PlayerState(
+                index + 1, botProfile.name, botProfile.figure,
+                isBot = true, catchEffect = botProfile.catchEffect
+            )
         }
 
 /** Was die Arena zum Zeichnen braucht – egal ob Bot-Spiel oder LAN. */
@@ -103,6 +109,7 @@ fun GameScreen(
     roundSeconds: Int = Balance.DEFAULT_ROUND_SECONDS.toInt(),
     botSkill: BotSkill = BotSkill.FLOTT,
     botCount: Int = Balance.DEFAULT_TRAINING_BOTS,
+    mode: GameModeType = GameModeType.CLASSIC,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -111,11 +118,12 @@ fun GameScreen(
             id = HUMAN_ID,
             name = profile.name.ifBlank { "Wusel" },
             figure = profile.figure,
-            isBot = false
+            isBot = false,
+            catchEffect = profile.catchEffect
         )
         Game(
             players = listOf(human) + botPlayers(botCount),
-            mode = ClassicMode(),
+            mode = mode.create(),
             roundSeconds = roundSeconds.toDouble()
         )
     }
@@ -124,6 +132,8 @@ fun GameScreen(
     val arenaTouchValue = remember { mutableStateOf(Vec2.ZERO) }
     val dashRequested = remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
+    // Laufende Fang-Effekte (Emoji-Animationen in der Arena).
+    var effects by remember { mutableStateOf<List<ActiveCatchEffect>>(emptyList()) }
 
     // Runde pausiert, wenn die App in den Hintergrund geht – sonst
     // stehen die Figuren beim Zurückkommen woanders.
@@ -164,12 +174,52 @@ fun GameScreen(
                     dashRequested.value = false
                     game.step(dt, inputs)
                     game.drainEvents().forEach { event ->
-                        if (event is GameEvent.Caught &&
-                            (event.catcherId == HUMAN_ID || event.caughtId == HUMAN_ID)
-                        ) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        when (event) {
+                            is GameEvent.Caught -> {
+                                // Effekt des Fängers am Gefangenen.
+                                val catcher = game.playerById(event.catcherId)
+                                val caught = game.playerById(event.caughtId)
+                                if (catcher != null && caught != null) {
+                                    effects = effects + ActiveCatchEffect(
+                                        pos = caught.pos,
+                                        effect = catcher.catchEffect,
+                                        startSeconds = game.time
+                                    )
+                                }
+                                if (event.catcherId == HUMAN_ID ||
+                                    event.caughtId == HUMAN_ID
+                                ) {
+                                    haptic.performHapticFeedback(
+                                        HapticFeedbackType.LongPress
+                                    )
+                                }
+                            }
+
+                            is GameEvent.Freed -> {
+                                // Dezenter Effekt des Befreiers.
+                                val rescuer = game.playerById(event.rescuerId)
+                                val freed = game.playerById(event.freedId)
+                                if (rescuer != null && freed != null) {
+                                    effects = effects + ActiveCatchEffect(
+                                        pos = freed.pos,
+                                        effect = rescuer.catchEffect,
+                                        startSeconds = game.time,
+                                        particleCount = FREED_EFFECT_PARTICLES
+                                    )
+                                }
+                                if (event.rescuerId == HUMAN_ID ||
+                                    event.freedId == HUMAN_ID
+                                ) {
+                                    haptic.performHapticFeedback(
+                                        HapticFeedbackType.LongPress
+                                    )
+                                }
+                            }
+
+                            GameEvent.RoundOver -> Unit
                         }
                     }
+                    effects = effects.filter { !it.isDone(game.time) }
                 }
                 lastFrame = frame
                 tick++
@@ -206,15 +256,16 @@ fun GameScreen(
             Spacer(modifier = Modifier.width(16.dp))
             Text("⭐ ${human.score.toInt()}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.weight(1f))
+            ModePill(mode)
             TextButton(onClick = onExit) { Text("Abbrechen") }
         }
 
-        val hint = when {
-            game.phase == GamePhase.FINISHED -> "Runde vorbei!"
-            human.role == Role.CATCHER -> "Du bist der Fänger! Fang die anderen! 🏃"
-            human.isImmune(game.time) -> "Du bist kurz geschützt ✨"
-            else -> "Lauf weg vom roten Schal!"
-        }
+        val hint = modeHint(
+            mode = mode,
+            role = human.role,
+            immune = human.isImmune(game.time),
+            finished = game.phase == GamePhase.FINISHED
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -242,6 +293,9 @@ fun GameScreen(
             },
             fieldRadius = game.fieldRadius,
             time = game.time,
+            mode = mode,
+            effects = effects,
+            effectTime = game.time,
             ownId = HUMAN_ID,
             inputVector = if (joystickValue.value.length > 0.05) {
                 joystickValue.value
@@ -313,6 +367,46 @@ fun DashButton(ready: Boolean, remainingSeconds: Double, onDash: () -> Unit) {
     }
 }
 
+/** Kleine Modus-Pille oben im Spiel. */
+@Composable
+fun ModePill(mode: GameModeType) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFFFF3D6))
+            .border(1.5.dp, Color(0xFFE8DFCF), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(mode.displayName, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Hinweis-Text je Modus und eigener Rolle (niedlich-kindlich). */
+fun modeHint(
+    mode: GameModeType,
+    role: Role?,
+    immune: Boolean,
+    finished: Boolean
+): String = when {
+    finished -> "Runde vorbei!"
+    role == Role.FROZEN -> "Du bist versteinert! 🗿 Warte auf Rettung!"
+    mode == GameModeType.INFECTION && role == Role.CATCHER ->
+        "Du bist infiziert! 🦠 Fang die anderen an!"
+
+    mode == GameModeType.INFECTION && immune -> "Du bist kurz geschützt ✨"
+    mode == GameModeType.INFECTION -> "Lauf weg vor den Infizierten! 🦠"
+    mode == GameModeType.FREEZE && role == Role.CATCHER ->
+        "Du bist der Fänger! Versteinere alle! 🗿"
+
+    mode == GameModeType.FREEZE && immune -> "Du bist kurz geschützt ✨"
+    mode == GameModeType.FREEZE ->
+        "Lauf weg – und befreie Versteinerte durch Berührung! 🗿"
+
+    role == Role.CATCHER -> "Du bist der Fänger! Fang die anderen! 🏃"
+    immune -> "Du bist kurz geschützt ✨"
+    else -> "Lauf weg vom roten Schal!"
+}
+
 @Composable
 fun ArenaCanvas(
     players: List<RenderPlayer>,
@@ -321,7 +415,10 @@ fun ArenaCanvas(
     ownId: Int,
     inputVector: Vec2,
     onTouchInput: (Vec2) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    mode: GameModeType = GameModeType.CLASSIC,
+    effects: List<ActiveCatchEffect> = emptyList(),
+    effectTime: Double = time
 ) {
     // Aktuelle Werte für den Pointer-Input (dessen Block läuft nur einmal).
     val ownPosState = rememberUpdatedState(
@@ -330,6 +427,7 @@ fun ArenaCanvas(
     val fieldRadiusState = rememberUpdatedState(fieldRadius)
     val onTouchInputState = rememberUpdatedState(onTouchInput)
     val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current.density
     // Feste Blümchen-Deko auf der Wiese (deterministisch).
     val flowers = remember {
         val random = Random(42)
@@ -474,6 +572,16 @@ fun ArenaCanvas(
                 drawCircle(Color(0xFF2E7D4F), radius = 8f, center = tip)
             }
 
+            // Sockel für Versteinerte (Statuen-Look).
+            if (player.role == Role.FROZEN) {
+                drawRoundRect(
+                    color = Color(0xFF8D8D8D),
+                    topLeft = Offset(px.x - playerPx * 0.95f, px.y + playerPx * 0.72f),
+                    size = Size(playerPx * 1.9f, playerPx * 0.42f),
+                    cornerRadius = CornerRadius(6f, 6f)
+                )
+            }
+
             val speedRatio = (player.vel.length / Balance.BASE_SPEED).coerceIn(0.0, 1.5)
             val wobble = (sin(time * 15.0 + player.id * 1.7) * speedRatio).toFloat()
             drawFigure(player.figure, px, playerPx, player.role, wobble)
@@ -495,19 +603,43 @@ fun ArenaCanvas(
             )
             drawText(nameLayout, topLeft = nameTopLeft)
 
-            // Fänger-Ausrufezeichen
-            if (player.role == Role.CATCHER) {
-                val bangLayout = textMeasurer.measure(AnnotatedString("!"), bangStyle)
-                val bounce = (sin(time * 6.0) * 4.0).toFloat()
+            // Rollen-Zeichen über dem Kopf (nicht nur Farbe):
+            // „!“ Fänger, 🦠 Infizierte, 🗿 Versteinerte.
+            val marker = when {
+                player.role == Role.FROZEN -> "🗿"
+                player.role == Role.CATCHER &&
+                    mode == GameModeType.INFECTION -> "🦠"
+
+                player.role == Role.CATCHER -> "!"
+                else -> null
+            }
+            if (marker != null) {
+                val markerLayout =
+                    textMeasurer.measure(AnnotatedString(marker), bangStyle)
+                val bounce = if (player.role == Role.FROZEN) {
+                    0f
+                } else {
+                    (sin(time * 6.0) * 4.0).toFloat()
+                }
                 drawText(
-                    bangLayout,
+                    markerLayout,
                     topLeft = Offset(
-                        px.x - bangLayout.size.width / 2f,
-                        nameTopLeft.y - bangLayout.size.height - 4f + bounce
+                        px.x - markerLayout.size.width / 2f,
+                        nameTopLeft.y - markerLayout.size.height - 4f + bounce
                     )
                 )
             }
         }
+
+        // Fang-Effekte (Emojis des Fängers) über allem.
+        drawCatchEffects(
+            effects = effects,
+            nowSeconds = effectTime,
+            playerPx = playerPx,
+            fontSizeSp = playerPx / density * 0.95f,
+            textMeasurer = textMeasurer,
+            toPx = { pos -> toPx(pos) }
+        )
     }
 }
 
@@ -529,6 +661,8 @@ fun ResultScreen(
         entries = game.ranking().map { player ->
             ResultEntry(player.name, player.figure, player.score, player.id == HUMAN_ID)
         },
+        mode = game.modeType,
+        endReason = game.endReason,
         onAgain = onAgain,
         onHome = onHome
     )
@@ -538,6 +672,8 @@ fun ResultScreen(
 fun ResultScreen(
     entries: List<ResultEntry>,
     onAgain: (() -> Unit)?,
+    mode: GameModeType = GameModeType.CLASSIC,
+    endReason: EndReason? = null,
     onHome: () -> Unit,
     againLabel: String = "Nochmal! 🐾",
     homeLabel: String = "Zum Start",
@@ -562,6 +698,13 @@ fun ResultScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(headline, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2E7D4F))
+        Text(
+            text = mode.displayName +
+                if (endReason != null) " · ${endReason.label}" else "",
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF5D5348)
+        )
 
         // Sieger-Figur groß
         ranking.firstOrNull()?.let { winner ->

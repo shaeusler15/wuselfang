@@ -1,6 +1,6 @@
 # Wuselfang – Spezifikation
 
-Stand: 2026-12-18 · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
+Stand: 2026-12-21 (Sprint 3 erledigt, v0.3.0) · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
 Ton: niedlich-kindlich (Simon, 2026-12-18) · SDLC Phase 1–3
 
 ## Phase 1: Discovery (Zusammenfassung)
@@ -70,11 +70,17 @@ Ton: niedlich-kindlich (Simon, 2026-12-18) · SDLC Phase 1–3
 
 1. **Klassisch:** 1 Fänger (ab 7 Spielern 2, ab 13 Spielern 3),
    Rollenwechsel bei Fang. Punkte: 1/s als Nicht-Fänger, 15 pro Fang.
+   ✅ Sprint 1/2.
 2. **Infektion:** Gefangene werden Fänger, bis einer übrig bleibt
    (gewinnt + Bonus). Punkte für Überlebenszeit und Infektionen.
+   ✅ Sprint 3 (v0.3.0): 15/Infektion, letzter Läufer +30,
+   Schrecksekunde für frisch Infizierte, Späteinsteiger als Läufer.
 3. **Versteinern:** Gefangene erstarren; Mitspieler befreien durch
    Berührung. Fänger gewinnt, wenn alle versteinert sind; sonst gewinnen
    die Läufer bei Zeitablauf. Punkte fürs Befreien und Versteinern.
+   ✅ Sprint 3 (v0.3.0): 15/Versteinern, 10/Befreiung, Befreite
+   2 s immun, alle versteinert Fänger +30, freie Läufer bei
+   Zeitablauf +10, Läufer-Bots befreien wenn sicher.
 4. **Kronenklau:** Kronenträger sammelt Punkte pro Sekunde, Berührung
    klaut die Krone (kurze Klauschutz-Immunität 1 s). Träger minimal
    schneller oder Extra-Dash als Ausgleich.
@@ -171,6 +177,13 @@ globale Ranglisten.
    Klassisch lokal gegen Bots. Ziel: Spielgefühl beweisen.
 2. **Sprint 2:** Lobby, Discovery, Host/Client, Klassisch im LAN.
 3. **Sprint 3:** Infektion + Versteinern, Punkte/Podium.
+   ✅ Erledigt in v0.3.0 (2026-12-21), inkl. Modusauswahl
+   (Training + Host-Lobby), Endgrund auf dem Podium und
+   persönlichem Fang-Effekt (Emoji + Stil, Simons Wunsch):
+   Infektion 15/Infektion, letzter Läufer +30; Versteinern
+   15/Versteinern, 10/Befreiung, alle versteinert Fänger +30,
+   freie Läufer bei Zeitablauf +10. Befreiung zeigt den Effekt
+   des Befreiers dezenter (weniger Partikel).
 4. **Sprint 4:** Kronenklau + Bombenfangen, Party-Mix + Gesamtrangliste.
 5. **Sprint 5:** Sounds/Haptik, Feinschliff, Release-Setup (signierte APK,
    README für Nicht-ITler, MIT).

@@ -81,7 +81,7 @@ private fun WuselfangApp() {
                 )
 
                 Screen.HOST -> HostScreen(
-                    profile = stored.profile,
+                    profile = stored.effectiveProfile,
                     joystickSide = stored.joystickSide,
                     initialBotSkill = stored.botSkill,
                     onBotSkillChange = { skill ->
@@ -89,22 +89,29 @@ private fun WuselfangApp() {
                         stored = newStored
                         store.save(newStored)
                     },
+                    initialMode = stored.gameMode,
+                    onModeChange = { mode ->
+                        val newStored = stored.copy(gameMode = mode)
+                        stored = newStored
+                        store.save(newStored)
+                    },
                     onExit = { screen = Screen.PROFILE }
                 )
 
                 Screen.JOIN -> JoinScreen(
-                    profile = stored.profile,
+                    profile = stored.effectiveProfile,
                     joystickSide = stored.joystickSide,
                     onExit = { screen = Screen.PROFILE }
                 )
 
                 Screen.GAME -> key(gameKey) {
                     GameScreen(
-                        profile = stored.profile,
+                        profile = stored.effectiveProfile,
                         joystickSide = stored.joystickSide,
                         roundSeconds = stored.roundSeconds,
                         botSkill = stored.botSkill,
                         botCount = stored.botCount,
+                        mode = stored.gameMode,
                         onRoundEnd = { finishedGame ->
                             lastGame = finishedGame
                             screen = Screen.RESULT

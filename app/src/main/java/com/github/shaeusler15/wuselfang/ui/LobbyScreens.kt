@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.BotSkill
+import com.github.shaeusler15.wuselfang.core.FREED_EFFECT_PARTICLES
+import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.Vec2
@@ -54,6 +56,7 @@ import com.github.shaeusler15.wuselfang.net.ClientSession
 import com.github.shaeusler15.wuselfang.net.GameAdvertiser
 import com.github.shaeusler15.wuselfang.net.GameBrowser
 import com.github.shaeusler15.wuselfang.net.HostSession
+import com.github.shaeusler15.wuselfang.net.NetEffectEvent
 import com.github.shaeusler15.wuselfang.net.NetPhase
 import com.github.shaeusler15.wuselfang.net.NetUtil
 import com.github.shaeusler15.wuselfang.net.Protocol
@@ -72,10 +75,18 @@ fun HostScreen(
     joystickSide: JoystickSide,
     initialBotSkill: BotSkill = BotSkill.FLOTT,
     onBotSkillChange: (BotSkill) -> Unit = {},
+    initialMode: GameModeType = GameModeType.CLASSIC,
+    onModeChange: (GameModeType) -> Unit = {},
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
-    val session = remember { HostSession(profile, initialBotSkill = initialBotSkill) }
+    val session = remember {
+        HostSession(
+            profile,
+            initialBotSkill = initialBotSkill,
+            initialMode = initialMode
+        )
+    }
     val advertiser = remember { GameAdvertiser(context.applicationContext) }
 
     DisposableEffect(Unit) {
@@ -97,6 +108,10 @@ fun HostScreen(
                 session.setBotSkill(skill)
                 onBotSkillChange(skill)
             },
+            onMode = { mode ->
+                session.setMode(mode)
+                onModeChange(mode)
+            },
             onStart = session::startRound,
             onExit = onExit
         )
@@ -108,6 +123,8 @@ fun HostScreen(
             ownId = session.ownId,
             roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
+            mode = state.mode,
+            lastEffect = state.lastEffect,
             message = state.message,
             joystickSide = joystickSide,
             onSendInput = session::setLocalInput,
@@ -117,6 +134,8 @@ fun HostScreen(
 
         NetPhase.ENDED -> ResultScreen(
             entries = resultEntries(state.ranking, state.players, session.ownId),
+            mode = state.mode,
+            endReason = state.endReason,
             onAgain = session::startRound,
             onSecondary = session::backToLobby,
             secondaryLabel = "Zur Lobby",
@@ -147,6 +166,7 @@ private fun HostLobby(
     onRoundSeconds: (Int) -> Unit,
     onBotCount: (Int) -> Unit,
     onBotSkill: (BotSkill) -> Unit,
+    onMode: (GameModeType) -> Unit,
     onStart: () -> Unit,
     onExit: () -> Unit
 ) {
@@ -203,6 +223,9 @@ private fun HostLobby(
 
         Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
         PlayerList(players = state.players, ownId = HostSession.HOST_ID)
+
+        Text("Spielmodus 🎮", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+        ModePicker(selected = state.mode, onSelect = onMode)
 
         Text("Rundendauer", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
         RoundDurationPicker(
@@ -337,6 +360,8 @@ fun JoinScreen(
             ownId = state.ownId,
             roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
+            mode = state.mode,
+            lastEffect = state.lastEffect,
             message = null,
             joystickSide = joystickSide,
             onSendInput = currentSession::sendInput,
@@ -346,6 +371,8 @@ fun JoinScreen(
 
         NetPhase.ENDED -> ResultScreen(
             entries = resultEntries(state.ranking, state.players, state.ownId),
+            mode = state.mode,
+            endReason = state.endReason,
             onAgain = null,
             waitingText = "Warte, ob der Host nochmal startet … ⏳",
             onHome = onExit,
@@ -501,6 +528,25 @@ private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
             fontSize = 16.sp,
             color = Color(0xFF5D5348)
         )
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    "Spielmodus: ${state.mode.displayName}",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = INK
+                )
+                Text(
+                    state.mode.description,
+                    fontSize = 15.sp,
+                    color = Color(0xFF5D5348)
+                )
+            }
+        }
         Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
         PlayerList(players = state.players, ownId = state.ownId)
         Card(
@@ -551,7 +597,8 @@ private fun PlayerList(players: List<Protocol.NetPlayer>, ownId: Int) {
                     text = player.name +
                         (if (player.id == ownId) " (du)" else "") +
                         (if (player.isHost) " 👑" else "") +
-                        (if (player.isBot) " 🤖" else ""),
+                        (if (player.isBot) " 🤖" else "") +
+                        " ${player.catchEffect.emoji}",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = INK
@@ -626,6 +673,8 @@ private fun NetGameView(
     ownId: Int,
     roundSeconds: Int,
     catchCounter: Int,
+    mode: GameModeType = GameModeType.CLASSIC,
+    lastEffect: NetEffectEvent? = null,
     message: String?,
     joystickSide: JoystickSide,
     onSendInput: (Vec2) -> Unit,
@@ -636,6 +685,33 @@ private fun NetGameView(
     val arenaTouchValue = remember { mutableStateOf(Vec2.ZERO) }
     val displayPositions = remember { HashMap<Int, Vec2>() }
     var tick by remember { mutableIntStateOf(0) }
+    // Eigene Uhr für Emoji-Effekte (unabhängig von Snapshot-Zeit).
+    var effectClock by remember { mutableStateOf(0.0) }
+    var effects by remember { mutableStateOf<List<ActiveCatchEffect>>(emptyList()) }
+    val playersState = rememberUpdatedState(players)
+    val snapshotForEffect = rememberUpdatedState(snapshot)
+
+    // Neues Fang-/Befreiungs-Ereignis -> Effekt des Akteurs am Ziel.
+    LaunchedEffect(lastEffect?.counter) {
+        val event = lastEffect ?: return@LaunchedEffect
+        val actor = playersState.value.firstOrNull { it.id == event.actorId }
+        val targetPos = snapshotForEffect.value?.players
+            ?.firstOrNull { it.id == event.targetId }
+            ?.let { Vec2(it.x, it.y) }
+            ?: displayPositions[event.targetId]
+        if (actor != null && targetPos != null) {
+            effects = effects + ActiveCatchEffect(
+                pos = targetPos,
+                effect = actor.catchEffect,
+                startSeconds = effectClock,
+                particleCount = if (event.freed) {
+                    FREED_EFFECT_PARTICLES
+                } else {
+                    com.github.shaeusler15.wuselfang.core.CATCH_EFFECT_PARTICLES
+                }
+            )
+        }
+    }
 
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(catchCounter) {
@@ -678,6 +754,8 @@ private fun NetGameView(
                 }
 
                 // Eingabe ~20×/s an den Host (bzw. in die Host-Simulation).
+                effectClock += dt
+                effects = effects.filter { !it.isDone(effectClock) }
                 sinceSend += dt
                 if (sinceSend >= 0.05) {
                     sinceSend = 0.0
@@ -723,15 +801,19 @@ private fun NetGameView(
             Spacer(modifier = Modifier.width(16.dp))
             Text("⭐ ${ownSnap?.score?.toInt() ?: 0}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK)
             Spacer(modifier = Modifier.weight(1f))
+            ModePill(mode)
             TextButton(onClick = onLeave) { Text("Verlassen") }
         }
 
         val hint = when {
             snap == null -> "Verbinde … 📡"
             ownSnap == null -> "Du schaust zu 👀"
-            ownSnap.role == Role.CATCHER -> "Du bist der Fänger! Fang die anderen! 🏃"
-            ownSnap.immune -> "Du bist kurz geschützt ✨"
-            else -> "Lauf weg vom roten Schal!"
+            else -> modeHint(
+                mode = mode,
+                role = ownSnap.role,
+                immune = ownSnap.immune,
+                finished = false
+            )
         }
         Box(
             modifier = Modifier
@@ -777,6 +859,9 @@ private fun NetGameView(
             players = renderPlayers,
             fieldRadius = snap?.fieldRadius ?: 55.0,
             time = (snap?.time ?: 0.0) + ageSeconds,
+            mode = mode,
+            effects = effects,
+            effectTime = effectClock,
             ownId = ownId,
             inputVector = if (joystickValue.value.length > 0.05) {
                 joystickValue.value

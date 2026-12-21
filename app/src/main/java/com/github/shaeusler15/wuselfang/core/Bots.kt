@@ -129,7 +129,51 @@ class BotController(
     }
 
     private fun decide(game: Game, bot: PlayerState, brain: BotBrain): PlayerInput {
-        return if (bot.role == Role.CATCHER) chase(game, bot) else flee(game, bot, brain)
+        return when (bot.role) {
+            // Versteinerte Bots stehen still und warten auf Rettung.
+            Role.FROZEN -> PlayerInput()
+            // Fänger und Infizierte jagen Läufer.
+            Role.CATCHER -> chase(game, bot)
+            else -> rescueOrFlee(game, bot, brain)
+        }
+    }
+
+    /**
+     * Versteinern: Läufer-Bots befreien Versteinerte, wenn der
+     * Fänger weit genug weg ist – sonst lieber fliehen.
+     */
+    private fun rescueOrFlee(
+        game: Game,
+        bot: PlayerState,
+        brain: BotBrain
+    ): PlayerInput {
+        val frozen = game.players
+            .filter { it.role == Role.FROZEN }
+            .minByOrNull { it.pos.distanceTo(bot.pos) }
+        if (frozen != null) {
+            val catcherDistance = game.players
+                .filter { it.role == Role.CATCHER }
+                .minOfOrNull { it.pos.distanceTo(bot.pos) }
+                ?: Double.MAX_VALUE
+            val frozenDistance = frozen.pos.distanceTo(bot.pos)
+            // Sicher genug: Fänger deutlich weiter weg als der
+            // Versteinerte, oder ohnehin weit entfernt.
+            val safe = catcherDistance > frozenDistance + 14.0 ||
+                catcherDistance > 34.0
+            if (safe) {
+                val direction = rotate(
+                    frozen.pos - bot.pos,
+                    noiseAngle(skill.chaseNoiseDegrees / 2.0)
+                )
+                val dash = frozenDistance > 20.0 && bot.dashReady(game.time) &&
+                    random.nextDouble() < skill.chaseDashChance
+                return PlayerInput(
+                    move = direction.normalized() * skill.moveStrength,
+                    dash = dash
+                )
+            }
+        }
+        return flee(game, bot, brain)
     }
 
     private fun chase(game: Game, bot: PlayerState): PlayerInput {
@@ -191,38 +235,46 @@ class BotController(
     }
 }
 
-/** Die festen Bot-Wusel (Training und LAN-Auffüllung). */
+/** Die festen Bot-Wusel (Training und LAN-Auffüllung), jeder mit eigenem Fang-Effekt. */
 fun botRoster(): List<PlayerProfile> = listOf(
     PlayerProfile(
         "Mimi",
-        FigureConfig(0xFFFF8FA3, BodyShape.ROUND, Ears.ROUND, Eyes.HAPPY, Mouth.CAT, setOf(Accessory.BOW, Accessory.GLASSES))
+        FigureConfig(0xFFFF8FA3, BodyShape.ROUND, Ears.ROUND, Eyes.HAPPY, Mouth.CAT, setOf(Accessory.BOW, Accessory.GLASSES)),
+        CatchEffect(2, CatchEffectStyle.RISE)
     ),
     PlayerProfile(
         "Poldi",
-        FigureConfig(0xFF6EC6E8, BodyShape.SQUARE, Ears.NONE, Eyes.DOTS, Mouth.GRIN, setOf(Accessory.CAP))
+        FigureConfig(0xFF6EC6E8, BodyShape.SQUARE, Ears.NONE, Eyes.DOTS, Mouth.GRIN, setOf(Accessory.CAP)),
+        CatchEffect(5, CatchEffectStyle.BURST)
     ),
     PlayerProfile(
         "Lotti",
-        FigureConfig(0xFF7ED6A5, BodyShape.PEAR, Ears.ANTENNA, Eyes.STARS, Mouth.SMILE, setOf(Accessory.FLOWER, Accessory.BOW))
+        FigureConfig(0xFF7ED6A5, BodyShape.PEAR, Ears.ANTENNA, Eyes.STARS, Mouth.SMILE, setOf(Accessory.FLOWER, Accessory.BOW)),
+        CatchEffect(3, CatchEffectStyle.SPIRAL)
     ),
     PlayerProfile(
         "Fips",
-        FigureConfig(0xFFFFF176, BodyShape.OVAL, Ears.HORNS, Eyes.DOTS, Mouth.OPEN, setOf(Accessory.PARTY_HAT, Accessory.GLASSES))
+        FigureConfig(0xFFFFF176, BodyShape.OVAL, Ears.HORNS, Eyes.DOTS, Mouth.OPEN, setOf(Accessory.PARTY_HAT, Accessory.GLASSES)),
+        CatchEffect(1, CatchEffectStyle.BURST)
     ),
     PlayerProfile(
         "Nono",
-        FigureConfig(0xFFB39DDB, BodyShape.ROUND, Ears.POINTY, Eyes.SLEEPY, Mouth.SMILE, setOf(Accessory.GLASSES, Accessory.FLOWER))
+        FigureConfig(0xFFB39DDB, BodyShape.ROUND, Ears.POINTY, Eyes.SLEEPY, Mouth.SMILE, setOf(Accessory.GLASSES, Accessory.FLOWER)),
+        CatchEffect(7, CatchEffectStyle.RISE)
     ),
     PlayerProfile(
         "Kiki",
-        FigureConfig(0xFFFF7043, BodyShape.PEAR, Ears.POINTY, Eyes.HAPPY, Mouth.GRIN, setOf(Accessory.BOW))
+        FigureConfig(0xFFFF7043, BodyShape.PEAR, Ears.POINTY, Eyes.HAPPY, Mouth.GRIN, setOf(Accessory.BOW)),
+        CatchEffect(0, CatchEffectStyle.SPIRAL)
     ),
     PlayerProfile(
         "Bodo",
-        FigureConfig(0xFF90A4AE, BodyShape.SQUARE, Ears.ROUND, Eyes.SLEEPY, Mouth.SMILE, setOf(Accessory.CAP, Accessory.GLASSES))
+        FigureConfig(0xFF90A4AE, BodyShape.SQUARE, Ears.ROUND, Eyes.SLEEPY, Mouth.SMILE, setOf(Accessory.CAP, Accessory.GLASSES)),
+        CatchEffect(9, CatchEffectStyle.BURST)
     ),
     PlayerProfile(
         "Tilda",
-        FigureConfig(0xFF4DB6AC, BodyShape.OVAL, Ears.HORNS, Eyes.STARS, Mouth.CAT, setOf(Accessory.FLOWER, Accessory.GLASSES))
+        FigureConfig(0xFF4DB6AC, BodyShape.OVAL, Ears.HORNS, Eyes.STARS, Mouth.CAT, setOf(Accessory.FLOWER, Accessory.GLASSES)),
+        CatchEffect(4, CatchEffectStyle.RISE)
     )
 )

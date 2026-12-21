@@ -3,6 +3,9 @@ package com.github.shaeusler15.wuselfang.data
 import android.content.Context
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
+import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.CatchEffectStyle
+import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
 
@@ -16,16 +19,28 @@ data class StoredProfile(
     /** Wie gut die Bots sind (Training und Host-Lobby). */
     val botSkill: BotSkill = BotSkill.FLOTT,
     /** Wie viele Bots im Training mitspielen (1-8, Standard 5). */
-    val botCount: Int = Balance.DEFAULT_TRAINING_BOTS
-)
+    val botCount: Int = Balance.DEFAULT_TRAINING_BOTS,
+    /**
+     * Persönlicher Fang-Effekt. Liegt bewusst getrennt vom
+     * Zufalls-Charakter, damit 🎲 ihn nicht ändert; er bleibt
+     * über App-Starts gespeichert (Simons Wunsch, 2026-12-21).
+     */
+    val catchEffect: CatchEffect = CatchEffect(),
+    /** Gewählter Spielmodus (Training + Startwert Host-Lobby). */
+    val gameMode: GameModeType = GameModeType.CLASSIC
+) {
+    /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
+    val effectiveProfile: PlayerProfile
+        get() = profile.copy(catchEffect = catchEffect)
+}
 
 /**
  * Speichert Einstellungen lokal (kein Konto, keine Cloud).
  *
  * Name und Figur werden bewusst NICHT gespeichert: Bei jedem App-Start
  * wird ein zufälliger Charakter gewürfelt (Simons Wunsch, 2026-12-20).
- * Joystick-Seite, Rundendauer, Bot-Stärke und Bot-Anzahl bleiben
- * dagegen erhalten.
+ * Joystick-Seite, Rundendauer, Bot-Stärke, Bot-Anzahl, Fang-Effekt
+ * und Spielmodus bleiben dagegen erhalten.
  */
 class ProfileStore(context: Context) {
 
@@ -38,7 +53,12 @@ class ProfileStore(context: Context) {
         botSkill = enumValue(KEY_BOT_SKILL, BotSkill.FLOTT),
         botCount = Balance.clampTrainingBots(
             prefs.getInt(KEY_BOT_COUNT, Balance.DEFAULT_TRAINING_BOTS)
-        )
+        ),
+        catchEffect = CatchEffect(
+            emojiIndex = prefs.getInt(KEY_EFFECT_EMOJI, 0),
+            style = enumValue(KEY_EFFECT_STYLE, CatchEffectStyle.RISE)
+        ).sanitized(),
+        gameMode = enumValue(KEY_GAME_MODE, GameModeType.CLASSIC)
     )
 
     fun save(stored: StoredProfile) {
@@ -56,6 +76,9 @@ class ProfileStore(context: Context) {
             .putInt(KEY_ROUND_SECONDS, stored.roundSeconds)
             .putString(KEY_BOT_SKILL, stored.botSkill.name)
             .putInt(KEY_BOT_COUNT, Balance.clampTrainingBots(stored.botCount))
+            .putInt(KEY_EFFECT_EMOJI, stored.catchEffect.sanitized().emojiIndex)
+            .putString(KEY_EFFECT_STYLE, stored.catchEffect.style.name)
+            .putString(KEY_GAME_MODE, stored.gameMode.name)
             .apply()
     }
 
@@ -76,5 +99,8 @@ class ProfileStore(context: Context) {
         const val KEY_ROUND_SECONDS = "round_seconds"
         const val KEY_BOT_SKILL = "bot_skill"
         const val KEY_BOT_COUNT = "bot_count"
+        const val KEY_EFFECT_EMOJI = "catch_effect_emoji"
+        const val KEY_EFFECT_STYLE = "catch_effect_style"
+        const val KEY_GAME_MODE = "game_mode"
     }
 }
