@@ -66,11 +66,24 @@ class PartySession(
      * Rundenpunkte zur Gesamtrangliste addieren und den nächsten
      * Modus wählen (zufällig, nie derselbe wie gerade).
      * Rückgabe: der angekündigte nächste Modus.
+     *
+     * Noch unbekannte Spieler starten mit dem Median der
+     * Gesamtpunkte VOR dieser Runde (erste Runde: 0) – wie
+     * Späteinsteiger über [ensurePlayer]. Der Median wird einmal
+     * vor dem Addieren bestimmt: Würde man jeden neuen Spieler
+     * einzeln per [ensurePlayer] aufnehmen, bekäme schon der
+     * zweite Spieler den Median inklusive der gerade addierten
+     * Rundenpunkte des ersten und die Gesamtpunkte liefen davon.
      */
     fun recordRound(scores: Map<Int, Double>): GameModeType {
+        val knownScores = totals.values.sorted()
+        val startForNew = if (knownScores.isEmpty()) {
+            0.0
+        } else {
+            knownScores[knownScores.size / 2]
+        }
         scores.forEach { (id, score) ->
-            ensurePlayer(id)
-            totals[id] = (totals[id] ?: 0.0) + score
+            totals[id] = (totals[id] ?: startForNew) + score
         }
         val next = GameModeType.playableModes
             .filter { it != currentMode }

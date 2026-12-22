@@ -112,7 +112,9 @@ class Sprint4Test {
     fun `Kronen Bots jagen Traeger und Traeger flieht`() {
         val game = crownGame(count = 5)
         val holder = game.players.first { it.role == Role.CROWN }
-        val bot = game.players.first { it.role == Role.RUNNER }
+        // Echter Bot nötig: Spieler 0 ist der Mensch und bekommt
+        // keinen Bot-Input – als erster Läufer wäre er x=0.0.
+        val bot = game.players.first { it.role == Role.RUNNER && it.isBot }
         // Bot links, Träger rechts, Rest weit weg.
         bot.pos = Vec2(0.0, 0.0)
         holder.pos = Vec2(20.0, 0.0)
