@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -179,3 +181,77 @@ private data class ConfettiPiece(
     val color: Color,
     val widthDp: Double
 )
+
+/**
+ * Live-Platz-Pille oben im Spiel: „🥈 Platz 2/6 · ⭐ 47“, bei
+ * Party-Mix zusätzlich klein „Gesamt: 3.“. Platz 1 mit 👑.
+ * Bei Platzwechsel pulsiert die Pille kurz.
+ */
+@Composable
+fun RankPill(
+    rank: com.github.shaeusler15.wuselfang.core.LiveRank,
+    totalRank: com.github.shaeusler15.wuselfang.core.LiveRank? = null,
+    modifier: Modifier = Modifier
+) {
+    var pulse by remember { mutableStateOf(0f) }
+    var lastRank by remember { mutableIntStateOf(rank.rank) }
+    LaunchedEffect(rank.rank) {
+        if (rank.rank != lastRank) {
+            lastRank = rank.rank
+            // Kurzes Pulsieren über ~0,45 s.
+            val start = System.nanoTime()
+            while (true) {
+                val elapsed = (System.nanoTime() - start) / 1_000_000_000.0
+                if (elapsed > 0.45) break
+                pulse = (1.0 - elapsed / 0.45).toFloat()
+                withFrameNanos { }
+            }
+            pulse = 0f
+        }
+    }
+    val medal = when (rank.rank) {
+        1 -> "👑"
+        2 -> "🥈"
+        3 -> "🥉"
+        else -> "🏆"
+    }
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                val scale = 1f + pulse * 0.14f
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (rank.isFirst) {
+                    Color(0xFFFFF3D6)
+                } else {
+                    Color.White.copy(alpha = 0.92f)
+                }
+            )
+            .border(
+                width = if (pulse > 0.05f) 2.5.dp else 1.5.dp,
+                color = when {
+                    pulse > 0.05f -> Color(0xFFFFB84D)
+                    rank.isFirst -> Color(0xFFFFC300)
+                    else -> Color(0xFFE8DFCF)
+                },
+                shape = RoundedCornerShape(16.dp)
+            )
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text(
+            text = "$medal Platz ${rank.rank}/${rank.totalPlayers} · " +
+                "⭐ ${rank.ownScore.toInt()}" +
+                if (totalRank != null) {
+                    " · Gesamt: ${totalRank.rank}."
+                } else {
+                    ""
+                },
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF3B2F2F)
+        )
+    }
+}

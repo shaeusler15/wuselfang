@@ -153,7 +153,9 @@ class ClientSession(private val profile: PlayerProfile) {
                         roundMode = message.mode,
                         partyRound = message.partyRound,
                         ranking = emptyList(),
-                        totalRanking = emptyList(),
+                        // Bisherige Party-Gesamtpunkte behalten:
+                        // Gesamt-Platz live anzeigen. Zurücksetzen
+                        // passiert bei TOLOBBY.
                         nextMode = null,
                         message = null,
                         countdownSeconds = message.countdownSeconds,

@@ -73,6 +73,8 @@ import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Haptics
+import com.github.shaeusler15.wuselfang.core.liveRank
+import com.github.shaeusler15.wuselfang.core.partyLiveRank
 import com.github.shaeusler15.wuselfang.core.PlayerState
 import com.github.shaeusler15.wuselfang.core.RoundCountdown
 import com.github.shaeusler15.wuselfang.core.SoundId
@@ -122,6 +124,8 @@ fun GameScreen(
     mode: GameModeType = GameModeType.CLASSIC,
     /** Party-Mix: Rundennummer (0 = keine Party). */
     partyRound: Int = 0,
+    /** Party-Mix: bisherige Gesamtpunkte (für Gesamt-Platz live). */
+    partyTotals: List<Pair<Int, Double>> = emptyList(),
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -358,13 +362,26 @@ fun GameScreen(
             RemainingTimeBadge(
                 timeLeftSeconds = game.timeLeft,
                 roundSeconds = game.roundSeconds,
-                modifier = Modifier.width(150.dp)
+                modifier = Modifier.width(118.dp)
             )
-            Spacer(modifier = Modifier.width(16.dp))
-            Text("⭐ ${human.score.toInt()}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(8.dp))
+            // Live-Platzierung (bei Party zusätzlich Gesamt-Platz).
+            val roundScores = game.players.associate { it.id to it.score }
+            RankPill(
+                rank = liveRank(roundScores, HUMAN_ID),
+                totalRank = if (partyRound > 0) {
+                    partyLiveRank(
+                        partyTotals.toMap(), roundScores, HUMAN_ID
+                    )
+                } else {
+                    null
+                }
+            )
             Spacer(modifier = Modifier.weight(1f))
-            ModePill(mode, partyRound)
             TextButton(onClick = onExit) { Text("Abbrechen") }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            ModePill(mode, partyRound)
         }
 
         val hint = modeHint(
@@ -944,6 +961,8 @@ fun ResultScreen(
     totalEntries: List<ResultEntry> = emptyList(),
     /** Party-Mix: Rundennummer (0 = keine Party). */
     partyRound: Int = 0,
+    /** Party-Mix: bisherige Gesamtpunkte (für Gesamt-Platz live). */
+    partyTotals: List<Pair<Int, Double>> = emptyList(),
     /** Party-Mix: angekündigter nächster Modus. */
     nextMode: GameModeType? = null
 ) {

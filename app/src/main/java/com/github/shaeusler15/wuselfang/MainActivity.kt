@@ -161,6 +161,7 @@ private fun WuselfangApp() {
                         botCount = stored.botCount,
                         mode = party?.currentMode ?: stored.gameMode,
                         partyRound = party?.roundNumber ?: 0,
+                        partyTotals = partyTotals,
                         onRoundEnd = { finishedGame ->
                             lastGame = finishedGame
                             party?.let { session ->

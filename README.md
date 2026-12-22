@@ -7,6 +7,22 @@ eine runde Wiese, die mit der Spielerzahl wächst.
 
 ## Was die App aktuell kann (Sprint 5, Version 0.5.0)
 
+- **Ruhiger Startbildschirm:** Figur + Name (mit 🎲), drei
+  Einstiege mit aktueller Auswahl – „Figur gestalten 🎨“
+  (Editor inkl. Fang-Effekt), „Spiel-Einstellungen ⚙️“ (Modus,
+  Rundendauer, Bot-Anzahl/-Stärke) und „Einstellungen“
+  (Joystick-Seite, Sounds, Vibration) – und die drei großen
+  Spiel-Buttons unten in der Daumen-Zone. Auch die Host-Lobby
+  ist kompakt: Einstellungen als aufklappbare Karte mit
+  Zusammenfassung, Start-Button immer unten. Joystick-Standard
+  ist **rechts** (Dash links); beim ersten Start mit v0.5.0
+  wird einmalig auf rechts umgestellt, danach bleibt deine
+  Auswahl gespeichert.
+- **Live-Platzierung 🏆:** Oben im Spiel siehst du immer deinen
+  aktuellen Platz und deine Punkte („🥈 Platz 2/6 · ⭐ 47“,
+  Platz 1 mit 👑), bei Platzwechsel pulsiert die Anzeige kurz.
+  Im Party-Mix steht der Gesamt-Platz daneben („Gesamt: 3.“).
+  Gleichstand = gleicher Platz.
 - **Zufalls-Charakter + Figur-Editor:** Bei jedem App-Start würfelt
   Wuselfang einen neuen niedlichen Namen und eine zufällige Figur.
   Mit „🎲 Zufall“ geht das auch zwischendurch, und im Editor lässt

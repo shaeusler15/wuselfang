@@ -11,9 +11,22 @@ import com.github.shaeusler15.wuselfang.core.RandomCharacter
 
 enum class JoystickSide { LEFT, RIGHT }
 
+/**
+ * Joystick-Standard ist rechts (Simons Wunsch, v0.5.0: „standardmäßig
+ * soll der Joystick rechts ausgewählt sein“). Reine Logik für Tests:
+ * - Migration noch nicht gelaufen → einmalig rechts (auch wenn früher
+ *   links gespeichert war, z. B. der alte Standard).
+ * - Danach gilt die gespeicherte Auswahl; fehlt/kaputt → rechts.
+ */
+fun resolveJoystickSide(storedName: String?, migrationDone: Boolean): JoystickSide {
+    if (!migrationDone) return JoystickSide.RIGHT
+    return JoystickSide.entries.firstOrNull { it.name == storedName }
+        ?: JoystickSide.RIGHT
+}
+
 data class StoredProfile(
     val profile: PlayerProfile = PlayerProfile(),
-    val joystickSide: JoystickSide = JoystickSide.LEFT,
+    val joystickSide: JoystickSide = JoystickSide.RIGHT,
     /** Rundendauer fürs Bot-Training in Sekunden (Presets oder frei). */
     val roundSeconds: Int = 90,
     /** Wie gut die Bots sind (Training und Host-Lobby). */
@@ -48,9 +61,22 @@ class ProfileStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("wuselfang_profile", Context.MODE_PRIVATE)
 
-    fun load(): StoredProfile = StoredProfile(
+    fun load(): StoredProfile {
+        // Einmalige Migration auf Joystick rechts (v0.5.0): danach
+        // bleibt Simons eigene Auswahl gespeichert.
+        val migrationDone = prefs.getBoolean(KEY_JOYSTICK_RIGHT_MIGRATION, false)
+        val joystickSide = resolveJoystickSide(
+            prefs.getString(KEY_JOYSTICK_SIDE, null), migrationDone
+        )
+        if (!migrationDone) {
+            prefs.edit()
+                .putString(KEY_JOYSTICK_SIDE, joystickSide.name)
+                .putBoolean(KEY_JOYSTICK_RIGHT_MIGRATION, true)
+                .apply()
+        }
+        return StoredProfile(
         profile = RandomCharacter.create(),
-        joystickSide = enumValue(KEY_JOYSTICK_SIDE, JoystickSide.LEFT),
+        joystickSide = joystickSide,
         roundSeconds = Balance.clampRoundSeconds(prefs.getInt(KEY_ROUND_SECONDS, 90)),
         botSkill = enumValue(KEY_BOT_SKILL, BotSkill.FLOTT),
         botCount = Balance.clampTrainingBots(
@@ -64,7 +90,8 @@ class ProfileStore(context: Context) {
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
             vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true)
         )
-    )
+        )
+    }
 
     fun save(stored: StoredProfile) {
         prefs.edit()
@@ -102,6 +129,7 @@ class ProfileStore(context: Context) {
         const val KEY_MOUTH = "mouth"
         const val KEY_ACCESSORY = "accessory"
         const val KEY_JOYSTICK_SIDE = "joystick_side"
+        const val KEY_JOYSTICK_RIGHT_MIGRATION = "joystick_right_default_v1"
         const val KEY_ROUND_SECONDS = "round_seconds"
         const val KEY_BOT_SKILL = "bot_skill"
         const val KEY_BOT_COUNT = "bot_count"

@@ -221,7 +221,19 @@ globale Ranglisten.
    Konfetti-Regen + Jingle, Arena-Wiese weicher mit
    Blümchen/Grasbüscheln am Rand, App-Icon mit Krone
    ergänzt (war schon eigenes Wusel-Icon), Versionsanzeige
-   v0.5.0 auf dem Startbildschirm.
+   v0.5.0 auf dem Startbildschirm. Dazu (Simons Ergänzungen
+   zur selben Version): UI-Konzept komplett entrümpelt –
+   Startbildschirm nur Figur/Name, drei Einstiege („Figur
+   gestalten 🎨“, „Spiel-Einstellungen ⚙️“, „Einstellungen“)
+   und große Spiel-Buttons unten; Host-Lobby-Einstellungen
+   als aufklappbare Karte mit Zusammenfassung, Start fest
+   unten. Joystick-Standard rechts (Dash links) mit
+   einmaliger Migration gespeicherter Alt-Auswahl auf
+   rechts, danach bleibt die eigene Auswahl. Live-
+   Platzierung oben im Spiel (Platz/Punkte, Platz 1 👑,
+   Pulsieren bei Wechsel, Gleichstand = gleicher Platz,
+   Party-Mix zusätzlich Gesamt-Platz aus bisherigen
+   Gesamt- + Rundenpunkten, Späteinsteiger Median).
    ⏳ Release-Setup bleibt offen (nicht freigegeben):
    signierte APK, README für Nicht-ITler, MIT.
 

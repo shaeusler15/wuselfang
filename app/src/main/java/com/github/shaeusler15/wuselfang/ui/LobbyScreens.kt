@@ -48,6 +48,8 @@ import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.FREED_EFFECT_PARTICLES
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Haptics
+import com.github.shaeusler15.wuselfang.core.liveRank
+import com.github.shaeusler15.wuselfang.core.partyLiveRank
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.RoundCountdown
 import com.github.shaeusler15.wuselfang.core.SoundId
@@ -129,6 +131,7 @@ fun HostScreen(
             feedback = feedback,
             countdownSeconds = state.countdownSeconds,
             roundStartCounter = state.roundStartCounter,
+            partyTotals = state.totalRanking,
             mode = state.roundMode,
             partyRound = state.partyRound,
             lastEffect = state.lastEffect,
@@ -191,13 +194,21 @@ private fun HostLobby(
     onExit: () -> Unit
 ) {
     val participants = state.players.size + state.botCount
+    // Einstellungen kompakt in einer aufklappbaren Karte (v0.5.0):
+    // Zusammenfassung immer sichtbar, Details einen Tipp entfernt.
+    var settingsOpen by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         Text("Spiel erstellt! 🎉", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
         Text(
             "Alle im gleichen WLAN sehen dein Spiel automatisch unter " +
@@ -244,51 +255,99 @@ private fun HostLobby(
         Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
         PlayerList(players = state.players, ownId = HostSession.HOST_ID)
 
-        Text("Spielmodus 🎮", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
-        ModePicker(selected = state.mode, onSelect = onMode)
-
-        Text("Rundendauer", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
-        RoundDurationPicker(
-            roundSeconds = state.roundSeconds,
-            onRoundSeconds = onRoundSeconds
-        )
-
-        Text("Bots zum Auffüllen 🤖", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        // Aufklappbare Spiel-Einstellungen mit Zusammenfassung.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White)
+                .border(1.5.dp, SAND_BORDER, RoundedCornerShape(20.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedButton(
-                onClick = { onBotCount(state.botCount - 1) },
-                enabled = state.botCount > 0,
-                modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(18.dp)
-            ) { Text("−", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-            Text(
-                state.botCount.toString(),
-                fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = INK
-            )
-            OutlinedButton(
-                onClick = { onBotCount(state.botCount + 1) },
-                enabled = state.botCount < 8,
-                modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(18.dp)
-            ) { Text("+", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-            Text(
-                "macht auch zu zweit Spaß!",
-                fontSize = 15.sp,
-                color = Color(0xFF5D5348)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { settingsOpen = !settingsOpen },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Spiel-Einstellungen ⚙️",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = INK
+                    )
+                    Text(
+                        "${state.mode.displayName} · " +
+                            "${formatRoundDuration(state.roundSeconds)} · " +
+                            "${state.botCount} Bots" +
+                            if (state.botCount > 0) {
+                                " (${state.botSkill.label})"
+                            } else {
+                                ""
+                            },
+                        fontSize = 14.sp,
+                        color = Color(0xFF5D5348)
+                    )
+                }
+                Text(
+                    if (settingsOpen) "⌄" else "›",
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = GREEN_DARK
+                )
+            }
+
+            if (settingsOpen) {
+                Text("Spielmodus 🎮", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+                ModePicker(selected = state.mode, onSelect = onMode)
+
+                Text("Rundendauer", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+                RoundDurationPicker(
+                    roundSeconds = state.roundSeconds,
+                    onRoundSeconds = onRoundSeconds
+                )
+
+                Text("Bots zum Auffüllen 🤖", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { onBotCount(state.botCount - 1) },
+                        enabled = state.botCount > 0,
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(18.dp)
+                    ) { Text("−", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                    Text(
+                        state.botCount.toString(),
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = INK
+                    )
+                    OutlinedButton(
+                        onClick = { onBotCount(state.botCount + 1) },
+                        enabled = state.botCount < 8,
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(18.dp)
+                    ) { Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                    Text(
+                        "macht auch zu zweit Spaß!",
+                        fontSize = 15.sp,
+                        color = Color(0xFF5D5348)
+                    )
+                }
+
+                if (state.botCount > 0) {
+                    Text("Wie gut sind die Bots? 🤖", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+                    BotSkillPicker(selected = state.botSkill, onSelect = onBotSkill)
+                }
+            }
+        }
         }
 
-        if (state.botCount > 0) {
-            Text("Wie gut sind die Bots? 🤖", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
-            BotSkillPicker(selected = state.botSkill, onSelect = onBotSkill)
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
+        // Start immer unten erreichbar (Daumen-Zone).
         Button(
             onClick = onStart,
             enabled = participants >= 2,
@@ -384,6 +443,7 @@ fun JoinScreen(
             feedback = feedback,
             countdownSeconds = state.countdownSeconds,
             roundStartCounter = state.roundStartCounter,
+            partyTotals = state.totalRanking,
             mode = state.roundMode,
             partyRound = state.partyRound,
             lastEffect = state.lastEffect,
@@ -717,6 +777,8 @@ private fun NetGameView(
     feedback: FeedbackPlayer? = null,
     countdownSeconds: Double = 0.0,
     roundStartCounter: Int = 0,
+    /** Party-Mix: bisherige Gesamtpunkte (Gesamt-Platz live). */
+    partyTotals: List<Protocol.RankEntry> = emptyList(),
     mode: GameModeType = GameModeType.CLASSIC,
     partyRound: Int = 0,
     lastEffect: NetEffectEvent? = null,
@@ -890,13 +952,29 @@ private fun NetGameView(
             RemainingTimeBadge(
                 timeLeftSeconds = timeLeft,
                 roundSeconds = roundSeconds.toDouble(),
-                modifier = Modifier.width(150.dp)
+                modifier = Modifier.width(118.dp)
             )
-            Spacer(modifier = Modifier.width(16.dp))
-            Text("⭐ ${ownSnap?.score?.toInt() ?: 0}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK)
+            Spacer(modifier = Modifier.width(8.dp))
+            // Live-Platzierung aus Snapshot-Punkten (Party: + Gesamt).
+            val roundScores = snap?.players
+                ?.associate { it.id to it.score } ?: emptyMap()
+            RankPill(
+                rank = liveRank(roundScores, ownId),
+                totalRank = if (partyRound > 0) {
+                    partyLiveRank(
+                        partyTotals.associate { it.id to it.score },
+                        roundScores,
+                        ownId
+                    )
+                } else {
+                    null
+                }
+            )
             Spacer(modifier = Modifier.weight(1f))
-            ModePill(mode, partyRound)
             TextButton(onClick = onLeave) { Text("Verlassen") }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            ModePill(mode, partyRound)
         }
 
         val hint = when {
