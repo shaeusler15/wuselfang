@@ -5,6 +5,13 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <!-- Krone (Kronenklau) -->
+    <path
+        android:fillColor="#FFC300"
+        android:pathData="M38,24 L42,12 L50,20 L54,10 L58,20 L66,12 L70,24 Z" />
+    <path
+        android:fillColor="#E63946"
+        android:pathData="M54,17 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
     <!-- Ohren -->
     <path
         android:fillColor="#FFB84D"

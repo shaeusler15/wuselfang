@@ -42,13 +42,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -74,7 +72,10 @@ import com.github.shaeusler15.wuselfang.core.GamePhase
 import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
+import com.github.shaeusler15.wuselfang.core.Haptics
 import com.github.shaeusler15.wuselfang.core.PlayerState
+import com.github.shaeusler15.wuselfang.core.RoundCountdown
+import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
@@ -113,6 +114,7 @@ data class RenderPlayer(
 @Composable
 fun GameScreen(
     profile: PlayerProfile,
+    feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
     roundSeconds: Int = Balance.DEFAULT_ROUND_SECONDS.toInt(),
     botSkill: BotSkill = BotSkill.FLOTT,
@@ -159,10 +161,18 @@ fun GameScreen(
         activity?.lifecycle?.addObserver(observer)
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
-    val haptic = LocalHapticFeedback.current
     var tick by remember { mutableIntStateOf(0) }
+    // Start-Countdown „3…2…1…Los!“: Simulation startet erst bei 0.
+    var countdownRemaining by remember {
+        mutableStateOf(RoundCountdown.DURATION_SECONDS)
+    }
+    var lastTimeTickSecond by remember { mutableIntStateOf(-1) }
+    var lastBombTickAt by remember { mutableStateOf(0.0) }
 
     LaunchedEffect(Unit) {
+        // Erster Countdown-Tick für die „3“.
+        feedback?.play(SoundId.COUNTDOWN_TICK)
+        feedback?.vibrate(Haptics.COUNTDOWN_TICK)
         var lastFrame = 0L
         var finishedFrames = 0
         while (true) {
@@ -171,6 +181,22 @@ fun GameScreen(
                     lastFrame = 0L
                 } else if (lastFrame != 0L) {
                     val dt = ((frame - lastFrame) / 1_000_000_000.0).coerceIn(0.0, 0.05)
+                    if (countdownRemaining > -0.6) {
+                        val oldCountdown = countdownRemaining
+                        countdownRemaining =
+                            RoundCountdown.advance(countdownRemaining, dt)
+                        feedback?.onCountdownCrossed(
+                            oldCountdown, countdownRemaining
+                        )
+                        if (countdownRemaining > 0.0) {
+                            // Noch Countdown: Arena steht, Eingaben
+                            // werden verworfen (kein Dash-Puffer).
+                            dashRequested.value = false
+                            lastFrame = frame
+                            tick++
+                            return@withFrameNanos
+                        }
+                    }
                     val inputs = HashMap(botController.inputsFor(game, dt))
                     val moveInput = if (joystickValue.value.length > 0.05) {
                         joystickValue.value
@@ -197,13 +223,10 @@ fun GameScreen(
                                         targetId = caught.id
                                     )
                                 }
-                                if (event.catcherId == HUMAN_ID ||
-                                    event.caughtId == HUMAN_ID
-                                ) {
-                                    haptic.performHapticFeedback(
-                                        HapticFeedbackType.LongPress
-                                    )
-                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID,
+                                    catcher?.catchEffect?.emojiIndex ?: 0
+                                )
                             }
 
                             is GameEvent.Freed -> {
@@ -219,13 +242,10 @@ fun GameScreen(
                                         targetId = freed.id
                                     )
                                 }
-                                if (event.rescuerId == HUMAN_ID ||
-                                    event.freedId == HUMAN_ID
-                                ) {
-                                    haptic.performHapticFeedback(
-                                        HapticFeedbackType.LongPress
-                                    )
-                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID,
+                                    rescuer?.catchEffect?.emojiIndex ?: 0
+                                )
                             }
 
                             is GameEvent.CrownStolen -> {
@@ -240,13 +260,10 @@ fun GameScreen(
                                         targetId = victim.id
                                     )
                                 }
-                                if (event.thiefId == HUMAN_ID ||
-                                    event.victimId == HUMAN_ID
-                                ) {
-                                    haptic.performHapticFeedback(
-                                        HapticFeedbackType.LongPress
-                                    )
-                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID,
+                                    thief?.catchEffect?.emojiIndex ?: 0
+                                )
                             }
 
                             is GameEvent.BombPassed -> {
@@ -261,13 +278,10 @@ fun GameScreen(
                                         targetId = to.id
                                     )
                                 }
-                                if (event.fromId == HUMAN_ID ||
-                                    event.toId == HUMAN_ID
-                                ) {
-                                    haptic.performHapticFeedback(
-                                        HapticFeedbackType.LongPress
-                                    )
-                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID,
+                                    from?.catchEffect?.emojiIndex ?: 0
+                                )
                             }
 
                             is GameEvent.BombExploded -> {
@@ -281,17 +295,38 @@ fun GameScreen(
                                         targetId = carrier.id
                                     )
                                 }
-                                if (event.playerId == HUMAN_ID) {
-                                    haptic.performHapticFeedback(
-                                        HapticFeedbackType.LongPress
-                                    )
-                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID, BOMB_EFFECT_INDEX
+                                )
                             }
 
                             GameEvent.RoundOver -> Unit
                         }
                     }
                     effects = effects.filter { !it.isDone(game.time) }
+                    // Letzte 10 Sekunden: leises Ticken pro Sekunde.
+                    if (game.phase == GamePhase.RUNNING &&
+                        game.timeLeft in 0.05..10.0
+                    ) {
+                        val second = ceil(game.timeLeft).toInt()
+                        if (second != lastTimeTickSecond) {
+                            lastTimeTickSecond = second
+                            feedback?.play(SoundId.TIME_TICK)
+                        }
+                    }
+                    // Bombe tickt dringend: nur für den Träger, leise,
+                    // Intervall schrumpft mit der Dringlichkeit.
+                    val humanNow = game.playerById(HUMAN_ID)
+                    if (game.phase == GamePhase.RUNNING &&
+                        humanNow?.role == Role.BOMB &&
+                        game.bombUrgency > 0.55
+                    ) {
+                        val interval = 0.85 - game.bombUrgency * 0.55
+                        if (game.time - lastBombTickAt >= interval) {
+                            lastBombTickAt = game.time
+                            feedback?.play(SoundId.BOMB_TICK)
+                        }
+                    }
                 }
                 lastFrame = frame
                 tick++
@@ -355,6 +390,7 @@ fun GameScreen(
             Text(hint, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3B2F2F))
         }
 
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         ArenaCanvas(
             players = game.players.map { player ->
                 RenderPlayer(
@@ -384,8 +420,13 @@ fun GameScreen(
                 arenaTouchValue.value
             },
             onTouchInput = { arenaTouchValue.value = it },
-            modifier = Modifier.weight(1f).fillMaxWidth()
+            modifier = Modifier.fillMaxSize()
         )
+        CountdownOverlay(
+            remainingSeconds = countdownRemaining,
+            modifier = Modifier.fillMaxSize()
+        )
+        }
 
         Row(
             modifier = Modifier
@@ -399,13 +440,21 @@ fun GameScreen(
                 DashButton(
                     ready = human.dashReady(game.time),
                     remainingSeconds = (human.dashReadyAt - game.time).coerceAtLeast(0.0),
-                    onDash = { dashRequested.value = true }
+                    onDash = {
+                        dashRequested.value = true
+                        feedback?.play(SoundId.DASH)
+                        feedback?.vibrate(Haptics.DASH)
+                    }
                 )
             } else {
                 DashButton(
                     ready = human.dashReady(game.time),
                     remainingSeconds = (human.dashReadyAt - game.time).coerceAtLeast(0.0),
-                    onDash = { dashRequested.value = true }
+                    onDash = {
+                        dashRequested.value = true
+                        feedback?.play(SoundId.DASH)
+                        feedback?.vibrate(Haptics.DASH)
+                    }
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Joystick(value = joystickValue)
@@ -587,11 +636,17 @@ fun ArenaCanvas(
         fun toPx(pos: Vec2): Offset =
             Offset(center.x + pos.x.toFloat() * scale, center.y + pos.y.toFloat() * scale)
 
-        // Wiese mit Ringen
+        // Wiese: weiche Farbfläche mit Ringen und hellem Rand-Glanz.
+        drawCircle(Color(0xFF8FD694).copy(alpha = 0.35f), fieldPx * 1.045f, center)
         drawCircle(Color(0xFF9BD97E), fieldPx, center)
         drawCircle(Color(0xFFAEE39A), fieldPx * 0.72f, center)
         drawCircle(Color(0xFF9BD97E), fieldPx * 0.45f, center)
         drawCircle(Color(0xFFAEE39A), fieldPx * 0.2f, center)
+        drawCircle(
+            color = Color.White.copy(alpha = 0.10f),
+            radius = fieldPx * 0.55f,
+            center = Offset(center.x - fieldPx * 0.25f, center.y - fieldPx * 0.3f)
+        )
         drawCircle(
             color = Color.White,
             radius = fieldPx,
@@ -608,8 +663,39 @@ fun ArenaCanvas(
         val flowerColors = listOf(Color(0xFFFFAFCC), Color(0xFFFFD93D), Color.White)
         flowers.forEach { (pos, colorIndex) ->
             val px = toPx(pos * fieldRadius)
-            drawCircle(flowerColors[colorIndex], 4.5f, px)
-            drawCircle(Color(0xFFFFB703), 2f, px)
+            // Blümchen mit fünf Blütenblättern, dezent.
+            for (petal in 0 until 5) {
+                val angle = petal * 2.0 * Math.PI / 5.0
+                drawCircle(
+                    flowerColors[colorIndex].copy(alpha = 0.85f),
+                    3.4f,
+                    Offset(
+                        px.x + (kotlin.math.cos(angle) * 4.2).toFloat(),
+                        px.y + (sin(angle) * 4.2).toFloat()
+                    )
+                )
+            }
+            drawCircle(Color(0xFFFFB703), 2.4f, px)
+        }
+        // Grasbüschel am Rand (kleine Striche, stören die Lesbarkeit nicht).
+        for (i in 0 until 36) {
+            val angle = i * 2.0 * Math.PI / 36.0 + 0.09
+            val base = toPx(
+                Vec2(
+                    kotlin.math.cos(angle) * fieldRadius * 0.965,
+                    sin(angle) * fieldRadius * 0.965
+                )
+            )
+            val tip = Offset(
+                base.x + (kotlin.math.cos(angle) * -7.0).toFloat(),
+                base.y + (sin(angle) * -7.0).toFloat() - 5f
+            )
+            drawLine(
+                color = Color(0xFF57A773).copy(alpha = 0.55f),
+                start = base,
+                end = tip,
+                strokeWidth = 2.5f
+            )
         }
 
         val playerPx = Balance.PLAYER_RADIUS.toFloat() * scale
@@ -820,9 +906,11 @@ data class ResultEntry(
 fun ResultScreen(
     game: Game,
     onAgain: () -> Unit,
-    onHome: () -> Unit
+    onHome: () -> Unit,
+    feedback: FeedbackPlayer? = null
 ) {
     ResultScreen(
+        feedback = feedback,
         entries = game.ranking().map { player ->
             ResultEntry(
                 player.name, player.figure, player.score,
@@ -842,6 +930,7 @@ fun ResultScreen(
 @Composable
 fun ResultScreen(
     entries: List<ResultEntry>,
+    feedback: FeedbackPlayer? = null,
     onAgain: (() -> Unit)?,
     mode: GameModeType = GameModeType.CLASSIC,
     endReason: EndReason? = null,
@@ -867,6 +956,15 @@ fun ResultScreen(
         else -> "Runde vorbei! 🐾"
     }
 
+    // Podium-Jingle + Haptik genau einmal beim Erscheinen.
+    LaunchedEffect(Unit) {
+        feedback?.play(
+            if (humanRank == 1) SoundId.ROUND_END_WIN else SoundId.ROUND_END
+        )
+        feedback?.vibrate(Haptics.ROUND_END)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -970,6 +1068,8 @@ fun ResultScreen(
         ) {
             Text(homeLabel, fontSize = 17.sp)
         }
+    }
+    ConfettiOverlay(modifier = Modifier.fillMaxSize())
     }
 }
 

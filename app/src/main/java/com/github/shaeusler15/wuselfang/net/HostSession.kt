@@ -14,6 +14,7 @@ import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.PartySession
 import com.github.shaeusler15.wuselfang.core.PlayerState
+import com.github.shaeusler15.wuselfang.core.RoundCountdown
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.core.botRoster
 import java.net.ServerSocket
@@ -36,7 +37,9 @@ class HostSession(
     private val minRoundSeconds: Int =
         com.github.shaeusler15.wuselfang.core.Balance.MIN_ROUND_SECONDS,
     initialBotSkill: BotSkill = BotSkill.FLOTT,
-    initialMode: GameModeType = GameModeType.CLASSIC
+    initialMode: GameModeType = GameModeType.CLASSIC,
+    // Nur für Tests abweichend: 0 = Runde startet ohne Countdown.
+    private val countdownSeconds: Double = RoundCountdown.DURATION_SECONDS
 ) {
 
     data class State(
@@ -64,7 +67,11 @@ class HostSession(
         /** Zählt hoch, wenn der Host selbst gefangen wurde / gefangen hat. */
         val catchCounter: Int = 0,
         /** Letztes Fang-/Befreiungs-Ereignis (für Emoji-Effekt). */
-        val lastEffect: NetEffectEvent? = null
+        val lastEffect: NetEffectEvent? = null,
+        /** Start-Countdown Restzeit (0 = Runde läuft). */
+        val countdownSeconds: Double = 0.0,
+        /** Zählt jede gestartete Runde (Countdown-Anzeige neu starten). */
+        val roundStartCounter: Int = 0
     )
 
     var state: State by mutableStateOf(
@@ -87,6 +94,9 @@ class HostSession(
 
     private val botController = BotController(skill = initialBotSkill)
     private val random = Random.Default
+
+    /** Restzeit des Start-Countdowns; Simulation startet erst bei 0. */
+    private var countdownRemaining: Double = 0.0
 
     /** Laufende Party (nur bei Modus Party-Mix), sonst null. */
     private var party: PartySession? = null
@@ -219,6 +229,7 @@ class HostSession(
                 all, actualMode.create(), state.roundSeconds.toDouble(), random
             )
             game = newGame
+            countdownRemaining = countdownSeconds.coerceAtLeast(0.0)
             state = state.copy(
                 phase = NetPhase.RUNNING,
                 players = all.map { it.toNetPlayer() },
@@ -227,14 +238,17 @@ class HostSession(
                 roundMode = actualMode,
                 partyRound = party?.roundNumber ?: 0,
                 nextMode = null,
-                message = null
+                message = null,
+                countdownSeconds = countdownRemaining,
+                roundStartCounter = state.roundStartCounter + 1
             )
             broadcastLocked(lobbyMessage())
             broadcastLocked(
                 Protocol.Message.Start(
                     state.roundSeconds, newGame.fieldRadius, actualMode,
                     partyRound = state.partyRound,
-                    selectedMode = state.mode
+                    selectedMode = state.mode,
+                    countdownSeconds = countdownRemaining
                 )
             )
             broadcastLocked(Protocol.Message.Snap(snapshotOf(newGame)))
@@ -254,8 +268,10 @@ class HostSession(
                 ranking = emptyList(),
                 partyRound = 0,
                 totalRanking = emptyList(),
-                nextMode = null
+                nextMode = null,
+                countdownSeconds = 0.0
             )
+            countdownRemaining = 0.0
             broadcastLocked(Protocol.Message.ToLobby)
             broadcastLocked(lobbyMessage())
         }
@@ -379,7 +395,8 @@ class HostSession(
                         state.roundSeconds, currentGame.fieldRadius,
                         state.roundMode,
                         partyRound = state.partyRound,
-                        selectedMode = state.mode
+                        selectedMode = state.mode,
+                        countdownSeconds = countdownRemaining
                     )
                 )
                 client.connection.send(Protocol.Message.Snap(snapshotOf(currentGame)))
@@ -471,6 +488,26 @@ class HostSession(
                     accumulator = 0.0
                     return@synchronized
                 }
+                if (countdownRemaining > 0.0) {
+                    // Countdown läuft: Arena steht, Simulation startet
+                    // erst bei 0. Snapshots trotzdem senden, damit
+                    // alte Clients die stehende Arena sehen.
+                    countdownRemaining =
+                        (countdownRemaining - frameDt).coerceAtLeast(0.0)
+                    state = state.copy(
+                        countdownSeconds = countdownRemaining,
+                        snapshot = snapshotOf(currentGame)
+                    )
+                    sinceSnapshot += frameDt
+                    if (sinceSnapshot >= 0.05) {
+                        sinceSnapshot = 0.0
+                        broadcastLocked(
+                            Protocol.Message.Snap(snapshotOf(currentGame))
+                        )
+                    }
+                    accumulator = 0.0
+                    return@synchronized
+                }
                 accumulator += frameDt
                 sinceSnapshot += frameDt
                 val stepDt = 1.0 / 30.0
@@ -524,7 +561,8 @@ class HostSession(
                             counter = (state.lastEffect?.counter ?: 0) + 1,
                             actorId = event.catcherId,
                             targetId = event.caughtId,
-                            freed = false
+                            freed = false,
+                            kind = NetEffectKind.CAUGHT
                         )
                     )
                 }
@@ -545,7 +583,8 @@ class HostSession(
                             counter = (state.lastEffect?.counter ?: 0) + 1,
                             actorId = event.rescuerId,
                             targetId = event.freedId,
-                            freed = true
+                            freed = true,
+                            kind = NetEffectKind.FREED
                         )
                     )
                 }
@@ -566,7 +605,8 @@ class HostSession(
                             counter = (state.lastEffect?.counter ?: 0) + 1,
                             actorId = event.thiefId,
                             targetId = event.victimId,
-                            freed = false
+                            freed = false,
+                            kind = NetEffectKind.CROWN
                         )
                     )
                 }
@@ -587,7 +627,8 @@ class HostSession(
                             counter = (state.lastEffect?.counter ?: 0) + 1,
                             actorId = event.fromId,
                             targetId = event.toId,
-                            freed = false
+                            freed = false,
+                            kind = NetEffectKind.BOMB_PASS
                         )
                     )
                 }
@@ -608,7 +649,8 @@ class HostSession(
                             targetId = event.playerId,
                             freed = false,
                             // Explosion immer als 💣-Signatur.
-                            effectOverrideIndex = BOMB_EFFECT_INDEX
+                            effectOverrideIndex = BOMB_EFFECT_INDEX,
+                            kind = NetEffectKind.BOOM
                         )
                     )
                 }

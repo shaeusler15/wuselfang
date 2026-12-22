@@ -44,7 +44,11 @@ class ClientSession(private val profile: PlayerProfile) {
         val message: String? = null,
         val catchCounter: Int = 0,
         /** Letztes Fang-/Befreiungs-Ereignis (für Emoji-Effekt). */
-        val lastEffect: NetEffectEvent? = null
+        val lastEffect: NetEffectEvent? = null,
+        /** Start-Countdown vom Host (0 = kein Countdown/alter Host). */
+        val countdownSeconds: Double = 0.0,
+        /** Zählt jede gestartete Runde (Countdown-Anzeige neu starten). */
+        val roundStartCounter: Int = 0
     )
 
     var state: State by mutableStateOf(State())
@@ -151,7 +155,9 @@ class ClientSession(private val profile: PlayerProfile) {
                         ranking = emptyList(),
                         totalRanking = emptyList(),
                         nextMode = null,
-                        message = null
+                        message = null,
+                        countdownSeconds = message.countdownSeconds,
+                        roundStartCounter = state.roundStartCounter + 1
                     )
                 }
 
@@ -176,7 +182,8 @@ class ClientSession(private val profile: PlayerProfile) {
                             counter = (state.lastEffect?.counter ?: 0) + 1,
                             actorId = message.catcherId,
                             targetId = message.caughtId,
-                            freed = false
+                            freed = false,
+                            kind = NetEffectKind.CAUGHT
                         )
                     )
                 }
@@ -195,7 +202,8 @@ class ClientSession(private val profile: PlayerProfile) {
                             counter = (state.lastEffect?.counter ?: 0) + 1,
                             actorId = message.rescuerId,
                             targetId = message.freedId,
-                            freed = true
+                            freed = true,
+                            kind = NetEffectKind.FREED
                         )
                     )
                 }
@@ -214,7 +222,8 @@ class ClientSession(private val profile: PlayerProfile) {
                             counter = (state.lastEffect?.counter ?: 0) + 1,
                             actorId = message.thiefId,
                             targetId = message.victimId,
-                            freed = false
+                            freed = false,
+                            kind = NetEffectKind.CROWN
                         )
                     )
                 }
@@ -233,7 +242,8 @@ class ClientSession(private val profile: PlayerProfile) {
                             counter = (state.lastEffect?.counter ?: 0) + 1,
                             actorId = message.fromId,
                             targetId = message.toId,
-                            freed = false
+                            freed = false,
+                            kind = NetEffectKind.BOMB_PASS
                         )
                     )
                 }
@@ -250,7 +260,8 @@ class ClientSession(private val profile: PlayerProfile) {
                             actorId = message.playerId,
                             targetId = message.playerId,
                             freed = false,
-                            effectOverrideIndex = HostSession.BOMB_EFFECT_INDEX
+                            effectOverrideIndex = HostSession.BOMB_EFFECT_INDEX,
+                            kind = NetEffectKind.BOOM
                         )
                     )
                 }
@@ -274,7 +285,8 @@ class ClientSession(private val profile: PlayerProfile) {
                         ranking = emptyList(),
                         partyRound = 0,
                         totalRanking = emptyList(),
-                        nextMode = null
+                        nextMode = null,
+                        countdownSeconds = 0.0
                     )
                 }
 

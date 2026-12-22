@@ -4,6 +4,7 @@ import android.content.Context
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.FeedbackSettings
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
@@ -26,7 +27,9 @@ data class StoredProfile(
      */
     val catchEffect: CatchEffect = CatchEffect(),
     /** Gewählter Spielmodus (Training + Startwert Host-Lobby). */
-    val gameMode: GameModeType = GameModeType.CLASSIC
+    val gameMode: GameModeType = GameModeType.CLASSIC,
+    /** Sounds/Vibration an-aus (Sprint 5, Default an). */
+    val feedback: FeedbackSettings = FeedbackSettings()
 ) {
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
     val effectiveProfile: PlayerProfile
@@ -38,8 +41,8 @@ data class StoredProfile(
  *
  * Name und Figur werden bewusst NICHT gespeichert: Bei jedem App-Start
  * wird ein zufälliger Charakter gewürfelt (Simons Wunsch, 2026-12-20).
- * Joystick-Seite, Rundendauer, Bot-Stärke, Bot-Anzahl, Fang-Effekt
- * und Spielmodus bleiben dagegen erhalten.
+ * Joystick-Seite, Rundendauer, Bot-Stärke, Bot-Anzahl, Fang-Effekt,
+ * Spielmodus und Sound/Vibration bleiben dagegen erhalten.
  */
 class ProfileStore(context: Context) {
 
@@ -56,7 +59,11 @@ class ProfileStore(context: Context) {
         catchEffect = CatchEffect(
             emojiIndex = prefs.getInt(KEY_EFFECT_EMOJI, 0)
         ).sanitized(),
-        gameMode = enumValue(KEY_GAME_MODE, GameModeType.CLASSIC)
+        gameMode = enumValue(KEY_GAME_MODE, GameModeType.CLASSIC),
+        feedback = FeedbackSettings(
+            soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
+            vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true)
+        )
     )
 
     fun save(stored: StoredProfile) {
@@ -76,6 +83,8 @@ class ProfileStore(context: Context) {
             .putInt(KEY_BOT_COUNT, Balance.clampTrainingBots(stored.botCount))
             .putInt(KEY_EFFECT_EMOJI, stored.catchEffect.sanitized().emojiIndex)
             .putString(KEY_GAME_MODE, stored.gameMode.name)
+            .putBoolean(KEY_SOUND_ENABLED, stored.feedback.soundEnabled)
+            .putBoolean(KEY_VIBRATION_ENABLED, stored.feedback.vibrationEnabled)
             .apply()
     }
 
@@ -98,5 +107,7 @@ class ProfileStore(context: Context) {
         const val KEY_BOT_COUNT = "bot_count"
         const val KEY_EFFECT_EMOJI = "catch_effect_emoji"
         const val KEY_GAME_MODE = "game_mode"
+        const val KEY_SOUND_ENABLED = "sound_enabled"
+        const val KEY_VIBRATION_ENABLED = "vibration_enabled"
     }
 }

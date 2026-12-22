@@ -25,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,6 +49,7 @@ import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
+import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import com.github.shaeusler15.wuselfang.data.StoredProfile
 
@@ -55,6 +57,7 @@ import com.github.shaeusler15.wuselfang.data.StoredProfile
 @Composable
 fun ProfileScreen(
     stored: StoredProfile,
+    feedback: FeedbackPlayer? = null,
     onChange: (StoredProfile) -> Unit,
     onPlay: () -> Unit,
     onCreateGame: () -> Unit,
@@ -75,12 +78,25 @@ fun ProfileScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Wuselfang 🐾",
-            fontSize = 34.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFF2E7D4F)
-        )
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Wuselfang 🐾",
+                fontSize = 34.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF2E7D4F)
+            )
+            // Versionsanzeige, damit klar ist, welche Version läuft.
+            Text(
+                text = "v0.5.0",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF5D5348),
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+        }
         Text(
             text = "Fangen spielen mit niedlichen Wuseln! Bei jedem Start würfeln wir dir einen neuen Charakter – anpassen geht immer.",
             fontSize = 16.sp,
@@ -204,7 +220,10 @@ fun ProfileScreen(
         CatchEffectPicker(
             effect = stored.catchEffect,
             onChange = { onChange(stored.copy(catchEffect = it)) },
-            onPreview = { effectPreviewTrigger++ }
+            onPreview = {
+                effectPreviewTrigger++
+                feedback?.playCatchEffect(stored.catchEffect.emojiIndex)
+            }
         )
 
         SectionLabel("Spielmodus 🎮")
@@ -245,6 +264,33 @@ fun ProfileScreen(
             onSelect = { onChange(stored.copy(botSkill = it)) }
         )
 
+        SectionLabel("Sounds & Vibration 🔊")
+        FeedbackSwitchRow(
+            label = "Sounds 🔊",
+            checked = stored.feedback.soundEnabled,
+            onCheckedChange = { enabled ->
+                onChange(
+                    stored.copy(
+                        feedback = stored.feedback.copy(soundEnabled = enabled)
+                    )
+                )
+                if (enabled) feedback?.play(SoundId.CLICK)
+            }
+        )
+        FeedbackSwitchRow(
+            label = "Vibration 📳",
+            checked = stored.feedback.vibrationEnabled,
+            onCheckedChange = { enabled ->
+                onChange(
+                    stored.copy(
+                        feedback = stored.feedback.copy(
+                            vibrationEnabled = enabled
+                        )
+                    )
+                )
+            }
+        )
+
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)),
             shape = RoundedCornerShape(20.dp),
@@ -268,7 +314,10 @@ fun ProfileScreen(
         }
 
         Button(
-            onClick = onCreateGame,
+            onClick = {
+                feedback?.play(SoundId.CLICK)
+                onCreateGame()
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(58.dp),
@@ -277,7 +326,10 @@ fun ProfileScreen(
             Text("Spiel erstellen 🎉", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Button(
-            onClick = onJoinGame,
+            onClick = {
+                feedback?.play(SoundId.CLICK)
+                onJoinGame()
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(58.dp),
@@ -290,7 +342,10 @@ fun ProfileScreen(
             Text("Spiel beitreten 🐾", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         OutlinedButton(
-            onClick = onPlay,
+            onClick = {
+                feedback?.play(SoundId.CLICK)
+                onPlay()
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -473,5 +528,32 @@ private fun CatchEffectPicker(
                 fontWeight = FontWeight.Bold
             )
         }
+    }
+}
+
+/** Schalter-Zeile für Sounds/Vibration (wirkt sofort, persistiert). */
+@Composable
+private fun FeedbackSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .border(1.5.dp, Color(0xFFE8DFCF), RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF3B2F2F),
+            modifier = Modifier.weight(1f)
+        )
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

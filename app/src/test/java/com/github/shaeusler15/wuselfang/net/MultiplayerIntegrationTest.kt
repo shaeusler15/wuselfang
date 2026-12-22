@@ -63,14 +63,17 @@ class MultiplayerIntegrationTest {
 
     private fun startHost(
         minRoundSeconds: Int = 30,
-        initialMode: GameModeType = GameModeType.CLASSIC
+        initialMode: GameModeType = GameModeType.CLASSIC,
+        // Tests starten ohne Countdown, außer der Countdown-Test.
+        countdownSeconds: Double = 0.0
     ): Pair<HostSession, Int> {
         val port = freePort()
         val host = HostSession(
             profile("Hosti", 0xFFFFB84D),
             port = port,
             minRoundSeconds = minRoundSeconds,
-            initialMode = initialMode
+            initialMode = initialMode,
+            countdownSeconds = countdownSeconds
         )
         hosts += host
         host.start()
@@ -526,6 +529,29 @@ class MultiplayerIntegrationTest {
         waitUntil("Client zurück in Lobby ohne Party") {
             client.state.phase == NetPhase.LOBBY &&
                 client.state.partyRound == 0
+        }
+    }
+
+    @Test
+    fun `Start Countdown verzoegert Simulation und erreicht Client`() {
+        val (host, port) = startHost(countdownSeconds = 1.2)
+        val client = connectClient(port, "Gast")
+        host.setBotCount(2)
+        host.startRound()
+
+        // Client bekommt den Countdown, Simulation steht noch.
+        waitUntil("Client sieht Countdown") {
+            client.state.phase == NetPhase.RUNNING &&
+                client.state.countdownSeconds > 0.5
+        }
+        assertTrue(host.state.countdownSeconds > 0.0)
+        val timeDuringCountdown = host.state.snapshot?.time ?: -1.0
+        assertEquals(0.0, timeDuringCountdown, 0.001)
+
+        // Nach dem Countdown läuft die Simulation.
+        waitUntil("Simulation laeuft nach Countdown", timeoutMs = 5_000) {
+            host.state.countdownSeconds <= 0.0 &&
+                (host.state.snapshot?.time ?: 0.0) > 0.1
         }
     }
 }

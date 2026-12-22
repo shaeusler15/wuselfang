@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,6 +24,7 @@ import com.github.shaeusler15.wuselfang.core.Game
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.PartySession
 import com.github.shaeusler15.wuselfang.data.ProfileStore
+import com.github.shaeusler15.wuselfang.ui.FeedbackPlayer
 import com.github.shaeusler15.wuselfang.ui.GameScreen
 import com.github.shaeusler15.wuselfang.ui.HostScreen
 import com.github.shaeusler15.wuselfang.ui.JoinScreen
@@ -47,6 +50,29 @@ private fun WuselfangApp() {
     val context = LocalContext.current
     val store = remember { ProfileStore(context.applicationContext) }
     var stored by remember { mutableStateOf(store.load()) }
+    // Sounds + Haptik (Sprint 5): ein Spieler für die ganze App,
+    // Schalter wirken sofort, im Hintergrund ist Ruhe.
+    val feedback = remember { FeedbackPlayer(context.applicationContext) }
+    LaunchedEffect(stored.feedback) {
+        feedback.settings = stored.feedback
+    }
+    val activity = context as? ComponentActivity
+    DisposableEffect(activity) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE ->
+                    feedback.foreground = false
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME ->
+                    feedback.foreground = true
+                else -> Unit
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose {
+            activity?.lifecycle?.removeObserver(observer)
+            feedback.stopAll()
+        }
+    }
     var screen by remember { mutableStateOf(Screen.PROFILE) }
     var lastGame by remember { mutableStateOf<Game?>(null) }
     var gameKey by remember { mutableIntStateOf(0) }
@@ -79,6 +105,7 @@ private fun WuselfangApp() {
             when (screen) {
                 Screen.PROFILE -> ProfileScreen(
                     stored = stored,
+                    feedback = feedback,
                     onChange = { newStored ->
                         stored = newStored
                         store.save(newStored)
@@ -100,6 +127,7 @@ private fun WuselfangApp() {
 
                 Screen.HOST -> HostScreen(
                     profile = stored.effectiveProfile,
+                    feedback = feedback,
                     joystickSide = stored.joystickSide,
                     initialBotSkill = stored.botSkill,
                     onBotSkillChange = { skill ->
@@ -118,6 +146,7 @@ private fun WuselfangApp() {
 
                 Screen.JOIN -> JoinScreen(
                     profile = stored.effectiveProfile,
+                    feedback = feedback,
                     joystickSide = stored.joystickSide,
                     onExit = { screen = Screen.PROFILE }
                 )
@@ -125,6 +154,7 @@ private fun WuselfangApp() {
                 Screen.GAME -> key(gameKey) {
                     GameScreen(
                         profile = stored.effectiveProfile,
+                        feedback = feedback,
                         joystickSide = stored.joystickSide,
                         roundSeconds = stored.roundSeconds,
                         botSkill = stored.botSkill,
@@ -159,6 +189,7 @@ private fun WuselfangApp() {
                         val session = party
                         if (session != null) {
                             ResultScreen(
+                                feedback = feedback,
                                 entries = finishedGame.ranking().map { player ->
                                     ResultEntry(
                                         player.name, player.figure,
@@ -198,6 +229,7 @@ private fun WuselfangApp() {
                         } else {
                             ResultScreen(
                                 game = finishedGame,
+                                feedback = feedback,
                                 onAgain = {
                                     gameKey++
                                     screen = Screen.GAME

@@ -17,6 +17,9 @@ enum class NetPhase {
     CLOSED
 }
 
+/** Art eines Netz-Ereignisses (für Animation, Sound, Haptik). */
+enum class NetEffectKind { CAUGHT, FREED, CROWN, BOMB_PASS, BOOM }
+
 /**
  * Fang-/Befreiungs-Ereignis für die UI (Emoji-Animation + Haptik).
  * [counter] zählt hoch, damit die UI jedes Ereignis genau einmal
@@ -32,7 +35,9 @@ data class NetEffectEvent(
      * Fester Effekt statt des Spieler-Effekts (Bomben-Explosion
      * ist immer die 💣-Signatur, Index 11).
      */
-    val effectOverrideIndex: Int? = null
+    val effectOverrideIndex: Int? = null,
+    /** Was passiert ist (Sound/Haptik-Auswahl in der UI). */
+    val kind: NetEffectKind = NetEffectKind.CAUGHT
 )
 
 /**

@@ -5,7 +5,7 @@ Internet, Konto oder Server. Alle spielen im gleichen WLAN
 miteinander (wie auf dem Schulhof, nur digital), das Spielfeld ist
 eine runde Wiese, die mit der Spielerzahl wächst.
 
-## Was die App aktuell kann (Sprint 4, Version 0.4.1)
+## Was die App aktuell kann (Sprint 5, Version 0.5.0)
 
 - **Zufalls-Charakter + Figur-Editor:** Bei jedem App-Start würfelt
   Wuselfang einen neuen niedlichen Namen und eine zufällige Figur.
@@ -16,8 +16,9 @@ eine runde Wiese, die mit der Spielerzahl wächst.
   gleichzeitig kombinierbar, mit Live-Vorschau, in der die Figur
   immer komplett hineinpasst (auch mit Fühlern oder Partyhut).
   Einstellungen wie Joystick-Seite, Rundendauer, Bot-Anzahl,
-  Bot-Stärke, Spielmodus und Fang-Effekt bleiben auf dem Handy
-  gespeichert.
+  Bot-Stärke, Spielmodus, Fang-Effekt und Sounds/Vibration
+  bleiben auf dem Handy gespeichert. Die Version steht klein
+  oben auf dem Startbildschirm (v0.5.0).
 - **Persönlicher Fang-Effekt ✨:** Jeder stellt sein eigenes Emoji
   ein (⭐ 🎉 💖 🫧 🍀 🔥 ❄️ 🎈 🌟 💥 😍 💣) – jedes mit eigener
   Animation: Die 💣 fällt und explodiert wirklich (Lichtblitz,
@@ -72,9 +73,26 @@ eine runde Wiese, die mit der Spielerzahl wächst.
   gibt es ein Podium mit Rangliste und Endgrund („Alle
   infiziert! 🦠“, „Alle versteinert! 🗿“, „Zeit um! ⏰“), der
   Host kann direkt nochmal starten.
-- **Noch nicht dabei:** Sounds und Release-Setup (Sprint 5).
-  Die komplette
-  Planung steht in [`docs/SPEC.md`](docs/SPEC.md).
+- **Sounds & Vibration 🔊📳:** Alle Sounds sind synthetisiert
+  (keine Audiodateien): Jeder der 12 Fang-Effekte hat seinen
+  eigenen Klang (💣 tiefer Boom, 😍/💖 warme Terzen, 🎉 Fanfare,
+  🫧 Blubber, ❄️ Glöckchen, 🔥 Rauschen …), dazu Befreien,
+  Kronenklau-Fanfare, Bomben-Piep und -Explosion, Dash-Wusch,
+  Countdown „3…2…1…Los!“, leises Ticken in den letzten
+  10 Sekunden und bei dringender Bombe (nur für den Träger),
+  Podium-Jingle mit Konfetti-Regen. Eigene Ereignisse klingen
+  voll, fremde (Bot gegen Bot) nur leise. Vibration passend
+  dazu (selbst gefangen stärker, Explosion lang). Beides lässt
+  sich auf dem Startbildschirm abschalten („Sounds 🔊“,
+  „Vibration 📳“, wirkt sofort) und ist im Hintergrund still.
+  Die Effekt-Vorschau im Editor spielt auch den Effekt-Sound.
+- **Start-Countdown:** Vor jeder Runde (Training, Host, Client)
+  zählt „3…2…1…Los!“ herunter, erst dann startet die
+  Simulation – alle können sich orientieren. Alte App-Versionen
+  im gleichen Spiel sehen einfach die stehende Arena.
+- **Noch nicht dabei:** Release-Setup (signierte APK über festen
+  Download-Link) – erst nach Simons Entscheidung.
+  Die komplette Planung steht in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Zu zweit (oder mehr) spielen – so geht's
 

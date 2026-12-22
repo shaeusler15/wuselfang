@@ -1,0 +1,181 @@
+package com.github.shaeusler15.wuselfang.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.GameEvent
+import com.github.shaeusler15.wuselfang.core.Haptics
+import com.github.shaeusler15.wuselfang.core.RoundCountdown
+import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.net.NetEffectEvent
+import com.github.shaeusler15.wuselfang.net.NetEffectKind
+import kotlin.math.sin
+import kotlin.random.Random
+
+/**
+ * Große Countdown-Anzeige „3… 2… 1… Los!“ über der Arena.
+ * [remainingSeconds] zählt von 3 herunter, kurz unter 0 steht
+ * noch „Los!“; danach nichts mehr anzeigen.
+ */
+@Composable
+fun CountdownOverlay(remainingSeconds: Double, modifier: Modifier = Modifier) {
+    if (!RoundCountdown.isShowing(remainingSeconds) ||
+        remainingSeconds > RoundCountdown.DURATION_SECONDS
+    ) {
+        return
+    }
+    val label = RoundCountdown.label(remainingSeconds)
+    // Zahl poppt bei jedem Wechsel kurz größer.
+    val step = RoundCountdown.step(remainingSeconds)
+    val fractionInStep = if (step > 0) {
+        (remainingSeconds - (step - 1)).coerceIn(0.0, 1.0)
+    } else {
+        (remainingSeconds + 0.6).coerceIn(0.0, 0.6) / 0.6
+    }
+    val pop = 1.0 + 0.35 * fractionInStep * fractionInStep
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(36.dp))
+                .background(Color.White.copy(alpha = 0.82f))
+                .padding(horizontal = 34.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                fontSize = (if (step == 0) 54 else 72).sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (step == 0) Color(0xFF2E7D4F) else Color(0xFF3B2F2F),
+                modifier = Modifier.graphicsLayer {
+                    scaleX = pop.toFloat()
+                    scaleY = pop.toFloat()
+                }
+            )
+        }
+    }
+}
+
+/**
+ * Sound/Haptik für Countdown-Schritte, die zwischen alter und neuer
+ * Restzeit erreicht wurden (3→2→1 Tick, 0 = „Los!“).
+ */
+fun FeedbackPlayer.onCountdownCrossed(oldRemaining: Double, newRemaining: Double) {
+    RoundCountdown.crossedSteps(oldRemaining, newRemaining).forEach { step ->
+        if (step == 0) {
+            play(SoundId.COUNTDOWN_GO)
+            vibrate(Haptics.COUNTDOWN_GO)
+        } else {
+            play(SoundId.COUNTDOWN_TICK)
+            vibrate(Haptics.COUNTDOWN_TICK)
+        }
+    }
+}
+
+/** Sound/Haptik zu einem Netz-Ereignis (Host- und Client-Ansicht). */
+fun FeedbackPlayer.onNetEffect(
+    event: NetEffectEvent,
+    ownId: Int,
+    actorEffectIndex: Int
+) {
+    val gameEvent: GameEvent = when (event.kind) {
+        NetEffectKind.CAUGHT -> GameEvent.Caught(event.actorId, event.targetId)
+        NetEffectKind.FREED -> GameEvent.Freed(event.actorId, event.targetId)
+        NetEffectKind.CROWN -> GameEvent.CrownStolen(event.actorId, event.targetId)
+        NetEffectKind.BOMB_PASS -> GameEvent.BombPassed(event.actorId, event.targetId)
+        NetEffectKind.BOOM -> GameEvent.BombExploded(event.targetId)
+    }
+    onGameEvent(gameEvent, ownId, actorEffectIndex)
+}
+
+/**
+ * Konfetti-Regen fürs Podium: bunte Rechtecke fallen und drehen
+ * sich, deterministisch gewürfelt, nach ~3 s vorbei.
+ */
+@Composable
+fun ConfettiOverlay(modifier: Modifier = Modifier) {
+    var elapsed by remember { mutableStateOf(0.0) }
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (elapsed < 3.2) {
+            withFrameNanos { frame ->
+                if (last != 0L) {
+                    elapsed += (frame - last) / 1_000_000_000.0
+                }
+                last = frame
+            }
+        }
+    }
+    if (elapsed >= 3.2) return
+    val pieces = remember {
+        val random = Random(7)
+        val colors = listOf(
+            Color(0xFFFF8FA3), Color(0xFFFFB84D), Color(0xFF7ED6A5),
+            Color(0xFF6EC6E8), Color(0xFFB39DDB), Color(0xFFFFF176)
+        )
+        List(90) {
+            ConfettiPiece(
+                xFraction = random.nextDouble(),
+                delay = random.nextDouble() * 0.7,
+                fallSeconds = 1.6 + random.nextDouble() * 1.1,
+                swayPhase = random.nextDouble() * 6.28,
+                rotationSpeed = (random.nextDouble() - 0.5) * 540.0,
+                color = colors[random.nextInt(colors.size)],
+                widthDp = 7.0 + random.nextDouble() * 6.0
+            )
+        }
+    }
+    Canvas(modifier = modifier.fillMaxSize()) {
+        pieces.forEach { piece ->
+            val t = ((elapsed - piece.delay) / piece.fallSeconds)
+                .coerceIn(0.0, 1.0)
+            if (t <= 0.0 || t >= 1.0) return@forEach
+            val x = (piece.xFraction * size.width +
+                sin(elapsed * 3.0 + piece.swayPhase) * 22.0).toFloat()
+            val y = (-30.0 + t * (size.height + 60.0)).toFloat()
+            val alpha = if (t > 0.8) ((1.0 - t) / 0.2).toFloat() else 1f
+            val w = (piece.widthDp * density).toFloat()
+            rotate(
+                degrees = (piece.rotationSpeed * elapsed).toFloat(),
+                pivot = Offset(x, y)
+            ) {
+                drawRect(
+                    color = piece.color.copy(alpha = alpha),
+                    topLeft = Offset(x - w / 2f, y - w / 4f),
+                    size = Size(w, w / 2f)
+                )
+            }
+        }
+    }
+}
+
+private data class ConfettiPiece(
+    val xFraction: Double,
+    val delay: Double,
+    val fallSeconds: Double,
+    val swayPhase: Double,
+    val rotationSpeed: Double,
+    val color: Color,
+    val widthDp: Double
+)

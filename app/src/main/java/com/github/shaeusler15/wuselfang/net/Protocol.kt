@@ -22,12 +22,15 @@ import java.util.Locale
  * Eintrags-Felder durch ','. Freitext (Namen) wird Base64-URL-kodiert,
  * damit Sonderzeichen (| ; , Umlaute, Emojis) nie das Format sprengen.
  *
- * Abwärtskompatibilität (v0.3.0/v0.4.0): Fang-Effekt, Spielmodus,
- * Endgrund, Party-Felder (Rundennummer, Gesamtrangliste, nächster
- * Modus) und Bomben-Dringlichkeit stehen als Zusatzfelder hinten
- * dran. Alte Clients/Hosts ignorieren sie (Standard: ⭐,
- * Klassisch, Zeit um, keine Party), neue tolerieren fehlende/
- * kaputte Werte. Unbekannte EVENT-Arten werden ignoriert (null).
+ * Abwärtskompatibilität (v0.3.0/v0.4.0/v0.5.0): Fang-Effekt,
+ * Spielmodus, Endgrund, Party-Felder (Rundennummer,
+ * Gesamtrangliste, nächster Modus), Bomben-Dringlichkeit und
+ * Start-Countdown stehen als Zusatzfelder hinten dran. Alte
+ * Clients/Hosts ignorieren sie (Standard: ⭐, Klassisch, Zeit um,
+ * keine Party, kein Countdown – alte Clients sehen einfach die
+ * stehende Arena, bis der Host startet), neue tolerieren
+ * fehlende/kaputte Werte. Unbekannte EVENT-Arten werden
+ * ignoriert (null).
  *
  * Client -> Host: HELLO, INPUT, BYE
  * Host -> Client: WELCOME, LOBBY, START, SNAP, EVENT, END, TOLOBBY,
@@ -116,7 +119,12 @@ object Protocol {
             /** Party-Mix: Rundennummer (0 = keine Party). */
             val partyRound: Int = 0,
             /** Gewählter Modus (Party-Mix erkennen). */
-            val selectedMode: GameModeType = GameModeType.CLASSIC
+            val selectedMode: GameModeType = GameModeType.CLASSIC,
+            /**
+             * Start-Countdown in Sekunden (3 = „3…2…1…Los!“).
+             * Alter Host sendet nichts = 0, Runde startet sofort.
+             */
+            val countdownSeconds: Double = 0.0
         ) : Message
 
         data class Snap(val snapshot: Snapshot) : Message
@@ -179,7 +187,8 @@ object Protocol {
         is Message.Start ->
             "START|${message.roundSeconds}|${fmt(message.fieldRadius)}" +
                 "|${message.mode.ordinal}|${message.partyRound}" +
-                "|${message.selectedMode.ordinal}"
+                "|${message.selectedMode.ordinal}" +
+                "|${fmt(message.countdownSeconds.coerceIn(0.0, 10.0))}"
 
         is Message.Snap -> buildString {
             val s = message.snapshot
@@ -305,7 +314,12 @@ object Protocol {
                             GameModeType.fromOrdinal(parts[5].toIntOrNull())
                         } else {
                             startMode
-                        }
+                        },
+                        // Feld 6 (Countdown) optional: alter Host = 0.
+                        countdownSeconds = parts.getOrNull(6)
+                            ?.toDoubleOrNull()
+                            ?.takeIf { it.isFinite() }
+                            ?.coerceIn(0.0, 10.0) ?: 0.0
                     )
                 }
 

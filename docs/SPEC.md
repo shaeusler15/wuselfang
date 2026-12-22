@@ -1,6 +1,6 @@
 # Wuselfang – Spezifikation
 
-Stand: 2026-12-21 (Sprint 3 erledigt, v0.3.1) · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
+Stand: 2026-12-23 (Sprint 5 Sounds/Haptik/Polish erledigt, v0.5.0) · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
 Ton: niedlich-kindlich (Simon, 2026-12-18) · SDLC Phase 1–3
 
 ## Phase 1: Discovery (Zusammenfassung)
@@ -204,6 +204,26 @@ globale Ranglisten.
    Bomben-Dringlichkeit, neue Events).
 5. **Sprint 5:** Sounds/Haptik, Feinschliff, Release-Setup (signierte APK,
    README für Nicht-ITler, MIT).
+   ✅ Sounds/Haptik/Polish erledigt in v0.5.0 (2026-12-23):
+   synthetisierte Sounds ohne Audiodateien/Dependencies
+   (AudioTrack, Definitionen als reine Daten in core/Sounds.kt),
+   jeder der 12 Fang-Effekte mit eigener Signatur-Melodie,
+   Ereignis-Sounds (Befreien, Krone, Bombe weiter/explodiert/
+   tickt dringend nur für Träger, Dash, Countdown, Podium,
+   letzte 10 s, Klick), fremde Ereignisse leiser, Rate-Limit
+   pro Sound, kein Sound im Hintergrund. Vibrationsmuster
+   (selbst gefangen stärker, Explosion lang), Schalter
+   „Sounds 🔊“/„Vibration 📳“ auf dem Startbildschirm,
+   persistiert, Default an, wirken sofort. Polish:
+   Start-Countdown „3…2…1…Los!“ in Training/Host/Client
+   (Simulation startet erst danach, Protokoll-Zusatzfeld,
+   alte Clients sehen stehende Arena), Podium mit
+   Konfetti-Regen + Jingle, Arena-Wiese weicher mit
+   Blümchen/Grasbüscheln am Rand, App-Icon mit Krone
+   ergänzt (war schon eigenes Wusel-Icon), Versionsanzeige
+   v0.5.0 auf dem Startbildschirm.
+   ⏳ Release-Setup bleibt offen (nicht freigegeben):
+   signierte APK, README für Nicht-ITler, MIT.
 
 ### Risiken / offene Punkte
 

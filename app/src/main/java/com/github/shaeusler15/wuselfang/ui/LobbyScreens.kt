@@ -39,9 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,7 +47,10 @@ import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.FREED_EFFECT_PARTICLES
 import com.github.shaeusler15.wuselfang.core.GameModeType
+import com.github.shaeusler15.wuselfang.core.Haptics
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
+import com.github.shaeusler15.wuselfang.core.RoundCountdown
+import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
@@ -73,6 +74,7 @@ private val SAND_BORDER = Color(0xFFE8DFCF)
 @Composable
 fun HostScreen(
     profile: PlayerProfile,
+    feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
     initialBotSkill: BotSkill = BotSkill.FLOTT,
     onBotSkillChange: (BotSkill) -> Unit = {},
@@ -124,6 +126,9 @@ fun HostScreen(
             ownId = session.ownId,
             roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
+            feedback = feedback,
+            countdownSeconds = state.countdownSeconds,
+            roundStartCounter = state.roundStartCounter,
             mode = state.roundMode,
             partyRound = state.partyRound,
             lastEffect = state.lastEffect,
@@ -135,6 +140,7 @@ fun HostScreen(
         )
 
         NetPhase.ENDED -> ResultScreen(
+            feedback = feedback,
             entries = resultEntries(
                 state.ranking, state.players, session.ownId, state.roundMode
             ),
@@ -314,6 +320,7 @@ private fun HostLobby(
 @Composable
 fun JoinScreen(
     profile: PlayerProfile,
+    feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
     onExit: () -> Unit
 ) {
@@ -374,6 +381,9 @@ fun JoinScreen(
             ownId = state.ownId,
             roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
+            feedback = feedback,
+            countdownSeconds = state.countdownSeconds,
+            roundStartCounter = state.roundStartCounter,
             mode = state.roundMode,
             partyRound = state.partyRound,
             lastEffect = state.lastEffect,
@@ -385,6 +395,7 @@ fun JoinScreen(
         )
 
         NetPhase.ENDED -> ResultScreen(
+            feedback = feedback,
             entries = resultEntries(
                 state.ranking, state.players, state.ownId, state.roundMode
             ),
@@ -703,6 +714,9 @@ private fun NetGameView(
     ownId: Int,
     roundSeconds: Int,
     catchCounter: Int,
+    feedback: FeedbackPlayer? = null,
+    countdownSeconds: Double = 0.0,
+    roundStartCounter: Int = 0,
     mode: GameModeType = GameModeType.CLASSIC,
     partyRound: Int = 0,
     lastEffect: NetEffectEvent? = null,
@@ -730,6 +744,12 @@ private fun NetGameView(
             ?.firstOrNull { it.id == event.targetId }
             ?.let { Vec2(it.x, it.y) }
             ?: displayPositions[event.targetId]
+        if (actor != null) {
+            feedback?.onNetEffect(
+                event, ownId,
+                event.effectOverrideIndex ?: actor.catchEffect.emojiIndex
+            )
+        }
         if (actor != null && targetPos != null) {
             effects = effects + ActiveCatchEffect(
                 pos = targetPos,
@@ -746,10 +766,21 @@ private fun NetGameView(
         }
     }
 
-    val haptic = LocalHapticFeedback.current
-    LaunchedEffect(catchCounter) {
-        if (catchCounter > 0) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    // Start-Countdown lokal herunterzählen (Host simuliert erst
+    // nach Ablauf; alter Host = 0 = kein Countdown).
+    var countdownRemaining by remember(roundStartCounter) {
+        mutableStateOf(countdownSeconds)
+    }
+    var lastTimeTickSecond by remember(roundStartCounter) {
+        mutableIntStateOf(-1)
+    }
+    var lastBombTickAt by remember(roundStartCounter) {
+        mutableStateOf(0.0)
+    }
+    LaunchedEffect(roundStartCounter) {
+        if (countdownSeconds > 0.0) {
+            feedback?.play(SoundId.COUNTDOWN_TICK)
+            feedback?.vibrate(Haptics.COUNTDOWN_TICK)
         }
     }
 
@@ -789,6 +820,36 @@ private fun NetGameView(
                 // Eingabe ~20×/s an den Host (bzw. in die Host-Simulation).
                 effectClock += dt
                 effects = effects.filter { !it.isDone(effectClock) }
+                if (countdownRemaining > -0.6) {
+                    val oldCountdown = countdownRemaining
+                    countdownRemaining =
+                        RoundCountdown.advance(countdownRemaining, dt)
+                    feedback?.onCountdownCrossed(
+                        oldCountdown, countdownRemaining
+                    )
+                }
+                // Letzte 10 Sekunden + dringende Bombe (nur Träger).
+                val snapNow = snapshotState.value
+                if (snapNow != null && countdownRemaining <= 0.0) {
+                    if (snapNow.timeLeft in 0.05..10.0) {
+                        val second = kotlin.math.ceil(snapNow.timeLeft).toInt()
+                        if (second != lastTimeTickSecond) {
+                            lastTimeTickSecond = second
+                            feedback?.play(SoundId.TIME_TICK)
+                        }
+                    }
+                    val ownNow = snapNow.players
+                        .firstOrNull { it.id == ownId }
+                    if (ownNow?.role == Role.BOMB &&
+                        ownNow.bombUrgency > 0.55
+                    ) {
+                        val interval = 0.85 - ownNow.bombUrgency * 0.55
+                        if (effectClock - lastBombTickAt >= interval) {
+                            lastBombTickAt = effectClock
+                            feedback?.play(SoundId.BOMB_TICK)
+                        }
+                    }
+                }
                 sinceSend += dt
                 if (sinceSend >= 0.05) {
                     sinceSend = 0.0
@@ -895,6 +956,7 @@ private fun NetGameView(
                 )
             }
         }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         ArenaCanvas(
             players = renderPlayers,
             fieldRadius = snap?.fieldRadius ?: 55.0,
@@ -909,8 +971,13 @@ private fun NetGameView(
                 arenaTouchValue.value
             },
             onTouchInput = { arenaTouchValue.value = it },
-            modifier = Modifier.weight(1f).fillMaxWidth()
+            modifier = Modifier.fillMaxSize()
         )
+        CountdownOverlay(
+            remainingSeconds = countdownRemaining,
+            modifier = Modifier.fillMaxSize()
+        )
+        }
 
         val dashRemaining = ((ownSnap?.dashReadyIn ?: 0.0) - ageSeconds).coerceAtLeast(0.0)
         Row(
@@ -925,13 +992,21 @@ private fun NetGameView(
                 DashButton(
                     ready = dashRemaining <= 0.0,
                     remainingSeconds = dashRemaining,
-                    onDash = onDash
+                    onDash = {
+                        onDash()
+                        feedback?.play(SoundId.DASH)
+                        feedback?.vibrate(Haptics.DASH)
+                    }
                 )
             } else {
                 DashButton(
                     ready = dashRemaining <= 0.0,
                     remainingSeconds = dashRemaining,
-                    onDash = onDash
+                    onDash = {
+                        onDash()
+                        feedback?.play(SoundId.DASH)
+                        feedback?.vibrate(Haptics.DASH)
+                    }
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Joystick(value = joystickValue)

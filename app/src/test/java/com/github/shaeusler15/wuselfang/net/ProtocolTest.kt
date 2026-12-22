@@ -464,4 +464,28 @@ class ProtocolTest {
         assertEquals(0.0, end.ranking[0].crownSeconds, 0.001)
         assertEquals(0, end.ranking[0].crownSteals)
     }
+
+    @Test
+    fun `Start Countdown Roundtrip und alte Formate`() {
+        val start = Protocol.Message.Start(
+            90, 55.0, GameModeType.CLASSIC,
+            countdownSeconds = 3.0
+        )
+        val decoded = Protocol.decode(Protocol.encode(start))
+            as Protocol.Message.Start
+        assertEquals(3.0, decoded.countdownSeconds, 0.001)
+
+        // Alter Host ohne Countdown-Feld: sofortiger Start.
+        val old = Protocol.decode("START|90|55.000|0|0|0")
+            as Protocol.Message.Start
+        assertEquals(0.0, old.countdownSeconds, 0.001)
+
+        // Kaputter/zu großer Wert wird begrenzt statt zu crashen.
+        val broken = Protocol.decode("START|90|55.000|0|0|0|kaputt")
+            as Protocol.Message.Start
+        assertEquals(0.0, broken.countdownSeconds, 0.001)
+        val huge = Protocol.decode("START|90|55.000|0|0|0|999.000")
+            as Protocol.Message.Start
+        assertEquals(10.0, huge.countdownSeconds, 0.001)
+    }
 }

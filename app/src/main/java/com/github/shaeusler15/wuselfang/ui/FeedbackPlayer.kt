@@ -1,0 +1,333 @@
+package com.github.shaeusler15.wuselfang.ui
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import com.github.shaeusler15.wuselfang.core.FeedbackSettings
+import com.github.shaeusler15.wuselfang.core.GameEvent
+import com.github.shaeusler15.wuselfang.core.HapticPattern
+import com.github.shaeusler15.wuselfang.core.Haptics
+import com.github.shaeusler15.wuselfang.core.SoundDef
+import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.core.SoundRateLimiter
+import com.github.shaeusler15.wuselfang.core.Waveform
+import com.github.shaeusler15.wuselfang.core.catchEffectSound
+import com.github.shaeusler15.wuselfang.core.eventSound
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.sin
+
+/**
+ * Spielt die synthetisierten Sounds (core/Sounds.kt) per AudioTrack
+ * und Vibrationsmuster per Vibrator. Keine Audio-Dateien, keine
+ * Dependencies.
+ *
+ * Regeln:
+ * - Schalter wirken sofort ([settings] austauschen).
+ * - Kein Sound/Vibration, wenn die App im Hintergrund ist
+ *   ([foreground] = false stoppt auch laufende Sounds).
+ * - Rate-Limit pro Sound, höchstens [MAX_CONCURRENT] Sounds
+ *   gleichzeitig, jeder AudioTrack wird nach dem Abspielen
+ *   freigegeben (keine Leaks, keine Crashes bei Wiederholungen).
+ * - Fremde Ereignisse (Bot fängt Bot) nur leise, eigene voll.
+ */
+class FeedbackPlayer(context: Context) {
+
+    @Volatile
+    var settings: FeedbackSettings = FeedbackSettings()
+
+    @Volatile
+    var foreground: Boolean = true
+        set(value) {
+            field = value
+            if (!value) stopAll()
+        }
+
+    private val vibrator: Vibrator? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val manager = context.getSystemService(
+                Context.VIBRATOR_MANAGER_SERVICE
+            ) as? VibratorManager
+            manager?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private val rateLimiter = SoundRateLimiter()
+    private val pcmCache = HashMap<String, ShortArray>()
+    private val activeTracks = mutableListOf<AudioTrack>()
+    private val lock = Any()
+
+    // ---------- Sounds ----------
+
+    /** Ereignis-Sound abspielen; [volumeScale] 1 = voll, < 1 = leiser. */
+    fun play(id: SoundId, volumeScale: Double = 1.0) {
+        playDef("event:${id.name}", eventSound(id), volumeScale)
+    }
+
+    /** Signatur-Sound eines Fang-Effekts abspielen. */
+    fun playCatchEffect(emojiIndex: Int, volumeScale: Double = 1.0) {
+        playDef(
+            "effect:$emojiIndex",
+            catchEffectSound(emojiIndex),
+            volumeScale
+        )
+    }
+
+    private fun playDef(key: String, def: SoundDef, volumeScale: Double) {
+        if (!settings.soundEnabled || !foreground) return
+        if (volumeScale <= 0.01) return
+        val nowMs = System.currentTimeMillis()
+        synchronized(lock) {
+            if (!rateLimiter.tryAcquire(key, def.minIntervalSeconds, nowMs)) {
+                return
+            }
+            if (activeTracks.size >= MAX_CONCURRENT) return
+        }
+        val pcm = synchronized(lock) {
+            pcmCache.getOrPut(key) { renderPcm(def) }
+        }
+        var track: AudioTrack? = null
+        try {
+            track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track.write(pcm, 0, pcm.size)
+            track.setVolume(
+                (MASTER_VOLUME * volumeScale.coerceIn(0.0, 1.0)).toFloat()
+            )
+            val playing = track
+            synchronized(lock) { activeTracks += playing }
+            playing.setNotificationMarkerPosition(pcm.size)
+            playing.setPlaybackPositionUpdateListener(
+                object : AudioTrack.OnPlaybackPositionUpdateListener {
+                    override fun onMarkerReached(track: AudioTrack?) {
+                        releaseTrack(playing)
+                    }
+
+                    override fun onPeriodicNotification(track: AudioTrack?) = Unit
+                }
+            )
+            playing.play()
+            // Sicherheitsnetz: falls der Marker nie kommt, trotzdem
+            // freigeben (kurzer Daemon-Thread pro Sound, max. 6 parallel).
+            Thread {
+                try {
+                    Thread.sleep(
+                        (def.durationSeconds * 1000).toLong() + 400
+                    )
+                } catch (e: InterruptedException) {
+                    // egal, dann eben jetzt freigeben
+                }
+                releaseTrack(playing)
+            }.apply { isDaemon = true }.start()
+        } catch (e: Exception) {
+            // Audio darf nie das Spiel crashen (z. B. kein Ausgabegerät).
+            track?.let { releaseTrack(it) }
+        }
+    }
+
+    private fun releaseTrack(track: AudioTrack) {
+        val removed = synchronized(lock) { activeTracks.remove(track) }
+        if (!removed) return
+        try {
+            track.stop()
+        } catch (e: Exception) {
+            // schon gestoppt – egal
+        }
+        try {
+            track.release()
+        } catch (e: Exception) {
+            // egal
+        }
+    }
+
+    /** Alle laufenden Sounds sofort stoppen (App geht in Hintergrund). */
+    fun stopAll() {
+        val tracks = synchronized(lock) {
+            val copy = activeTracks.toList()
+            activeTracks.clear()
+            copy
+        }
+        tracks.forEach { track ->
+            try {
+                track.stop()
+            } catch (e: Exception) {
+                // egal
+            }
+            try {
+                track.release()
+            } catch (e: Exception) {
+                // egal
+            }
+        }
+    }
+
+    // ---------- Haptik ----------
+
+    fun vibrate(pattern: HapticPattern) {
+        if (!settings.vibrationEnabled || !foreground) return
+        val vib = vibrator ?: return
+        try {
+            if (!vib.hasVibrator()) return
+            val amplitudes = pattern.timingsMs.mapIndexed { index, _ ->
+                if (index % 2 == 0) {
+                    0
+                } else {
+                    (pattern.strength.coerceIn(0.05, 1.0) * 255).toInt()
+                        .coerceIn(1, 255)
+                }
+            }.toIntArray()
+            vib.vibrate(
+                VibrationEffect.createWaveform(pattern.timingsMs, amplitudes, -1)
+            )
+        } catch (e: Exception) {
+            // Haptik darf nie crashen.
+        }
+    }
+
+    // ---------- Spiel-Ereignisse ----------
+
+    /**
+     * Sound + Haptik zu einem Spiel-Ereignis, aus Sicht von [ownId].
+     * [actorEffectIndex] = Fang-Effekt des Akteurs (Fänger/Klauender/
+     * Weitergebender/Befreier). Eigene Ereignisse voll, fremde leise
+     * und ohne Vibration.
+     */
+    fun onGameEvent(event: GameEvent, ownId: Int, actorEffectIndex: Int) {
+        when (event) {
+            is GameEvent.Caught -> {
+                val own = event.catcherId == ownId || event.caughtId == ownId
+                playCatchEffect(actorEffectIndex, if (own) 1.0 else 0.35)
+                when {
+                    event.caughtId == ownId -> vibrate(Haptics.CAUGHT_SELF)
+                    event.catcherId == ownId -> vibrate(Haptics.CAUGHT_OTHER)
+                }
+            }
+
+            is GameEvent.Freed -> {
+                val own = event.rescuerId == ownId || event.freedId == ownId
+                play(SoundId.FREED, if (own) 1.0 else 0.35)
+                if (own) vibrate(Haptics.FREED)
+            }
+
+            is GameEvent.CrownStolen -> {
+                val own = event.thiefId == ownId || event.victimId == ownId
+                play(SoundId.CROWN, if (own) 1.0 else 0.4)
+                if (own) vibrate(Haptics.CROWN)
+            }
+
+            is GameEvent.BombPassed -> {
+                val own = event.fromId == ownId || event.toId == ownId
+                play(SoundId.BOMB_PASS, if (own) 1.0 else 0.35)
+                if (own) vibrate(Haptics.BOMB)
+            }
+
+            is GameEvent.BombExploded -> {
+                val own = event.playerId == ownId
+                play(SoundId.BOMB_EXPLODE, if (own) 1.0 else 0.55)
+                if (own) vibrate(Haptics.EXPLOSION)
+            }
+
+            GameEvent.RoundOver -> Unit
+        }
+    }
+
+    companion object {
+        private const val SAMPLE_RATE = 44100
+
+        /** Moderate Gesamtlautstärke, nie schrill/laut. */
+        private const val MASTER_VOLUME = 0.55
+        private const val MAX_CONCURRENT = 6
+    }
+}
+
+/**
+ * Rendert eine Sound-Definition zu 16-Bit-PCM (mono). Weiche
+ * Hüllkurve (Attack/Decay), Frequenz-Glissando, Rauschen wird je
+ * nach Ziel-Frequenz geglättet (tief = Grollen, hoch = Zischen).
+ * Deterministisch (fester Rausch-Seed), damit nichts flackert.
+ */
+internal fun renderPcm(def: SoundDef, sampleRate: Int = 44100): ShortArray {
+    val totalSamples = ((def.durationSeconds + 0.05) * sampleRate)
+        .toInt().coerceAtLeast(1)
+    val mix = DoubleArray(totalSamples)
+    var noiseState = 0x2F6E2B1L
+    fun nextNoise(): Double {
+        // Kleiner deterministischer Generator (xorshift).
+        noiseState = noiseState xor (noiseState shl 13)
+        noiseState = noiseState xor (noiseState ushr 7)
+        noiseState = noiseState xor (noiseState shl 17)
+        return ((noiseState % 20000L).toDouble() / 10000.0) - 1.0
+    }
+
+    def.notes.forEach { note ->
+        val startSample = (note.startSeconds * sampleRate).toInt()
+        val noteSamples = (note.durationSeconds * sampleRate).toInt()
+            .coerceAtLeast(1)
+        var phase = 0.0
+        var smoothedNoise = 0.0
+        for (i in 0 until noteSamples) {
+            val index = startSample + i
+            if (index !in mix.indices) break
+            val t = i.toDouble() / noteSamples
+            // Frequenz weich vom Start zum Ziel gleiten (logarithmisch).
+            val freq = note.freqHz *
+                exp(
+                    kotlin.math.ln(note.freqEndHz / note.freqHz) * t
+                )
+            phase += 2.0 * PI * freq / sampleRate
+            val raw = when (note.waveform) {
+                Waveform.SINE -> sin(phase)
+                Waveform.TRIANGLE -> {
+                    val cycle = (phase / (2.0 * PI)) % 1.0
+                    2.0 * abs(2.0 * cycle - 1.0) - 1.0
+                }
+
+                Waveform.NOISE -> {
+                    // Glättung: tiefe Frequenz = dunkles Grollen,
+                    // hohe = helles Zischen.
+                    val alpha = (freq / (freq + 900.0)).coerceIn(0.02, 0.95)
+                    smoothedNoise += alpha * (nextNoise() - smoothedNoise)
+                    smoothedNoise * 1.8
+                }
+            }
+            // Hüllkurve: 8 ms Attack, danach weiches Ausklingen.
+            val attack = (i / (0.008 * sampleRate)).coerceAtMost(1.0)
+            val decay = exp(-3.2 * t)
+            mix[index] += raw * note.volume * attack * decay
+        }
+    }
+
+    // Sanft begrenzen statt hart zu clippen.
+    return ShortArray(totalSamples) { i ->
+        val soft = mix[i] / (1.0 + abs(mix[i]))
+        (soft * 0.92 * Short.MAX_VALUE).toInt()
+            .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            .toShort()
+    }
+}
