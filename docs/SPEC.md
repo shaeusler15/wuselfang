@@ -1,6 +1,6 @@
 # Wuselfang – Spezifikation
 
-Stand: 2026-12-23 (Sprint 5 Sounds/Haptik/Polish erledigt, v0.5.0) · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
+Stand: 2026-12-23 (alle vier Spiel-Modifier erledigt, v0.6.0) · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
 Ton: niedlich-kindlich (Simon, 2026-12-18) · SDLC Phase 1–3
 
 ## Phase 1: Discovery (Zusammenfassung)
@@ -100,11 +100,46 @@ Ton: niedlich-kindlich (Simon, 2026-12-18) · SDLC Phase 1–3
    auf dem Podium, nächster Modus angekündigt, Späteinsteiger
    mit Median-Gesamtpunkten, „Zur Lobby“ setzt die Party zurück.
 
-### Modifier (nach V1-Kern, einzeln zuschaltbar)
+### Modifier (einzeln zuschaltbar, mit jedem Modus inkl. Party-Mix)
 
-Schrumpfendes Feld, Freimal (sichere Insel, max. 3 s), Hindernisse,
-Power-ups (Speed, Schild, Bananenschale), Nebel. Nicht Teil des ersten
-spielbaren Stands; Architektur muss sie erlauben.
+Implementiert in v0.6.0 (Simon: „Alle vier“, 2026-12-23), inkl.
+UI-Schalter in Spiel-Einstellungen/Host-Lobby, Arena-Anzeige,
+Sounds/Haptik: Auswahl als `ModifierSettings` (Maske für Persistenz in
+ProfileStore und Protokoll-Zusatzfelder in Lobby/Start/Snapshot,
+abwärtskompatibel – alter Host/Client = keine Modifier, alte Clients
+sehen Insel/Hindernisse/Sternchen nicht, das schrumpfende Feld aber
+schon, weil der Snapshot den aktuellen Feldradius trägt).
+
+1. **Schrumpfendes Feld 🌀:** Ab Halbzeit schrumpft der Feldradius
+   weich auf 55 % am Ende (`ShrinkingField.factorAt`, reine Funktion).
+   Figuren werden sanft nach innen geschoben, niemand scheidet aus,
+   Späteinsteiger spawnen im aktuellen Feld, Bots respektieren den
+   aktuellen Rand.
+2. **Freimal 🏝️:** Helle Insel, pro Runde zufällige Position (nicht
+   am Rand/Mitte-Spawn). Draufstehen: max. 3 s Schutz (nicht fangbar/
+   infizierbar/versteinbar, Krone nicht klaubar, keine Punkte, keine
+   Bomben-Weitergabe, Bombe tickt weiter), danach Schutz weg +
+   sanfter Schubs raus + 2 s Abklingzeit. Versteinerte auf der Insel
+   können befreit werden. Bots nutzen die Insel bei naher Gefahr und
+   verlassen sie rechtzeitig.
+3. **Hindernisse 🌳:** 2–4 Bäume/Steine nach Spielerzahl, zufällige
+   Positionen mit Mindestabständen (Rand/Mitte/Freimal/untereinander).
+   Kreis-Kollision mit Gleiten an der Kante, auch im Dash; Bot-
+   Steering tangential um Hindernisse. Bei aktivem Schrumpfen werden
+   Insel/Hindernisse im Endradius platziert, damit sie im Feld bleiben.
+4. **Power-ups ⭐:** Alle ~15 s ein Sternchen an freier Position
+   (nicht in Hindernis/Freimal), max. 1, verschwindet nach ~10 s.
+   Zufällig Turbo-Schuh 👟 (5 s +25 %), Schutzschild 🛡️ (nächster
+   Fang/Infektion/Versteinern/Kronenklau prallt einmalig ab, kein
+   Rollenwechsel, 1,5 s Schutz danach; Bombe blockt er nicht) oder
+   Doppelpunkte ✨ (10 s; zählt für alle positiven Punkte im Fenster
+   inkl. Rundenende-Boni, nicht für Explosionsabzug/Median-Start).
+   Bots sammeln ein, wenn nah und nicht in akuter Flucht/Jagd.
+
+Sounds/Haptik-Definitionen für die neuen Ereignisse stehen in
+`core/Sounds.kt`; Schalter, Arena-Anzeige (Insel/Hindernisse/
+Sternchen/Effekte) und Wiedergabe verdrahtet die UI noch. Nebel
+bleibt offen.
 
 ### Nicht-funktionale Anforderungen
 

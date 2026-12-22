@@ -141,6 +141,12 @@ private fun WuselfangApp() {
                         stored = newStored
                         store.save(newStored)
                     },
+                    initialModifiers = stored.modifiers,
+                    onModifiersChange = { modifiers ->
+                        val newStored = stored.copy(modifiers = modifiers)
+                        stored = newStored
+                        store.save(newStored)
+                    },
                     onExit = { screen = Screen.PROFILE }
                 )
 
@@ -160,6 +166,7 @@ private fun WuselfangApp() {
                         botSkill = stored.botSkill,
                         botCount = stored.botCount,
                         mode = party?.currentMode ?: stored.gameMode,
+                        modifiers = stored.modifiers,
                         partyRound = party?.roundNumber ?: 0,
                         partyTotals = partyTotals,
                         onRoundEnd = { finishedGame ->

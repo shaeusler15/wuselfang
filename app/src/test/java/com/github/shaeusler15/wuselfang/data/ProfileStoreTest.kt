@@ -1,6 +1,10 @@
 package com.github.shaeusler15.wuselfang.data
 
+import com.github.shaeusler15.wuselfang.core.GameModifier
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Joystick-Standard rechts + einmalige Migration (v0.5.0). */
@@ -20,6 +24,25 @@ class ProfileStoreTest {
         assertEquals(JoystickSide.RIGHT, resolveJoystickSide("LEFT", false))
         assertEquals(JoystickSide.RIGHT, resolveJoystickSide(null, false))
         assertEquals(JoystickSide.RIGHT, resolveJoystickSide("RIGHT", false))
+    }
+
+    @Test
+    fun `Modifier Standard alles aus und Maske persistierbar`() {
+        assertEquals(ModifierSettings.NONE, StoredProfile().modifiers)
+        val stored = StoredProfile(
+            modifiers = ModifierSettings.NONE
+                .toggled(GameModifier.SAFE_ISLAND)
+                .toggled(GameModifier.POWER_UPS)
+        )
+        // ProfileStore speichert genau diese Maske (modifier_mask).
+        val restored = ModifierSettings.fromMask(
+            stored.modifiers.toMask()
+        )
+        assertEquals(stored.modifiers, restored)
+        assertTrue(restored.safeIsland)
+        assertTrue(restored.powerUps)
+        assertFalse(restored.shrinkingField)
+        assertFalse(restored.obstacles)
     }
 
     @Test

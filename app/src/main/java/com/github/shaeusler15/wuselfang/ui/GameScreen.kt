@@ -39,15 +39,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -69,7 +76,12 @@ import com.github.shaeusler15.wuselfang.core.Game
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.GameEvent
 import com.github.shaeusler15.wuselfang.core.GamePhase
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.Mouth
+import com.github.shaeusler15.wuselfang.core.Obstacle
+import com.github.shaeusler15.wuselfang.core.ObstacleKind
+import com.github.shaeusler15.wuselfang.core.PowerUpKind
+import com.github.shaeusler15.wuselfang.core.SafeIsland
 import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Haptics
@@ -82,6 +94,7 @@ import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
@@ -110,7 +123,31 @@ data class RenderPlayer(
     val role: Role,
     val immune: Boolean,
     /** Bombenfangen: Dringlichkeit 0..1 für die Blinkfrequenz. */
-    val bombUrgency: Double = 0.0
+    val bombUrgency: Double = 0.0,
+    /** Freimal: steht die Figur auf der Insel? */
+    val onSafeIsland: Boolean = false,
+    /** Freimal-Schutz aktiv (Ring + 🏝️-Badge über der Figur). */
+    val islandProtected: Boolean = false,
+    /** Rest-Schutzzeit auf dem Freimal in Sekunden. */
+    val islandProtectionLeft: Double = 0.0,
+    /** Rest-Abklingzeit des Freimals in Sekunden. */
+    val islandCooldownLeft: Double = 0.0,
+    /** Schutzschild bereit (🛡️-Badge + Blase). */
+    val hasShield: Boolean = false,
+    /** Restzeit Turbo-Schuh in Sekunden (0 = keiner). */
+    val turboLeft: Double = 0.0,
+    /** Restzeit Doppelpunkte in Sekunden (0 = keine). */
+    val doublePointsLeft: Double = 0.0
+)
+
+/** Power-up-Sternchen, wie die Arena es zeichnet (Training + LAN). */
+data class RenderPowerUp(
+    val pos: Vec2,
+    val kind: PowerUpKind,
+    /** Restzeit bis zum Verschwinden in Sekunden. */
+    val remainingSeconds: Double,
+    /** Gesamt-Lebensdauer für den Restzeit-Ring. */
+    val totalSeconds: Double = Balance.POWER_UP_LIFETIME_SECONDS
 )
 
 @Composable
@@ -126,6 +163,8 @@ fun GameScreen(
     partyRound: Int = 0,
     /** Party-Mix: bisherige Gesamtpunkte (für Gesamt-Platz live). */
     partyTotals: List<Pair<Int, Double>> = emptyList(),
+    /** Gewählte Extras (Schrumpfen/Freimal/Hindernisse/Power-ups). */
+    modifiers: ModifierSettings = ModifierSettings.NONE,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -140,7 +179,8 @@ fun GameScreen(
         Game(
             players = listOf(human) + botPlayers(botCount),
             mode = mode.create(),
-            roundSeconds = roundSeconds.toDouble()
+            roundSeconds = roundSeconds.toDouble(),
+            modifiers = modifiers
         )
     }
     val botController = remember { BotController(skill = botSkill) }
@@ -150,6 +190,14 @@ fun GameScreen(
     var paused by remember { mutableStateOf(false) }
     // Laufende Fang-Effekte (Emoji-Animationen in der Arena).
     var effects by remember { mutableStateOf<List<ActiveCatchEffect>>(emptyList()) }
+    // Laufende Modifier-Animationen (Sternchen/Schild-Abpraller).
+    var modifierBursts by remember {
+        mutableStateOf<List<ModifierBurst>>(emptyList())
+    }
+    // Zustandsübergänge für Freimal-/Schrumpf-Sounds (nur eigene
+    // Figur, dosiert): null = noch nicht beobachtet.
+    val islandProtectedBefore = remember { mutableStateOf<Boolean?>(null) }
+    val shrinkAnnounced = remember { mutableStateOf(false) }
 
     // Runde pausiert, wenn die App in den Hintergrund geht – sonst
     // stehen die Figuren beim Zurückkommen woanders.
@@ -304,10 +352,81 @@ fun GameScreen(
                                 )
                             }
 
+                            is GameEvent.PowerUpCollected -> {
+                                // Sternchen-Animation am Einsammler
+                                // (nicht der Fang-Effekt), Sound/
+                                // Haptik über onGameEvent.
+                                val collector =
+                                    game.playerById(event.playerId)
+                                if (collector != null) {
+                                    modifierBursts = modifierBursts +
+                                        ModifierBurst(
+                                            pos = collector.pos,
+                                            emoji = event.kind.emoji,
+                                            startSeconds = game.time,
+                                            targetId = collector.id
+                                        )
+                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID, 0
+                                )
+                            }
+
+                            is GameEvent.ShieldBlocked -> {
+                                // Schild-Animation am Opfer (🛡️+💥),
+                                // nicht der Effekt des Angreifers.
+                                val victim =
+                                    game.playerById(event.victimId)
+                                if (victim != null) {
+                                    modifierBursts = modifierBursts +
+                                        ModifierBurst(
+                                            pos = victim.pos,
+                                            emoji = "🛡️",
+                                            startSeconds = game.time,
+                                            targetId = victim.id,
+                                            shieldBlock = true
+                                        )
+                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID, 0
+                                )
+                            }
+
                             GameEvent.RoundOver -> Unit
                         }
                     }
                     effects = effects.filter { !it.isDone(game.time) }
+                    modifierBursts = modifierBursts.filter {
+                        !it.isDone(game.time)
+                    }
+                    // Freimal betreten/verlassen + Schrumpf-Start
+                    // aus Zustandsübergängen ableiten (nur eigene
+                    // Figur, je Übergang genau einmal).
+                    val ownForSounds = game.playerById(HUMAN_ID)
+                    if (ownForSounds != null &&
+                        game.phase == GamePhase.RUNNING
+                    ) {
+                        val protectedNow = ownForSounds.islandProtected
+                        val protectedBefore = islandProtectedBefore.value
+                        if (protectedBefore != null &&
+                            protectedNow != protectedBefore
+                        ) {
+                            if (protectedNow) {
+                                feedback?.play(SoundId.SAFE_ISLAND)
+                                feedback?.vibrate(Haptics.SAFE_ISLAND)
+                            } else {
+                                feedback?.play(SoundId.SAFE_ISLAND_END)
+                            }
+                        }
+                        islandProtectedBefore.value = protectedNow
+                    }
+                    if (game.modifiers.shrinkingField &&
+                        !shrinkAnnounced.value &&
+                        game.shrinkFactor < 0.999
+                    ) {
+                        shrinkAnnounced.value = true
+                        feedback?.play(SoundId.FIELD_SHRINK)
+                    }
                     // Letzte 10 Sekunden: leises Ticken pro Sekunde.
                     if (game.phase == GamePhase.RUNNING &&
                         game.timeLeft in 0.05..10.0
@@ -380,15 +499,21 @@ fun GameScreen(
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onExit) { Text("Abbrechen") }
         }
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             ModePill(mode, partyRound)
+            ModifierPill(game.modifiers)
         }
 
         val hint = modeHint(
             mode = mode,
             role = human.role,
             immune = human.isImmune(game.time),
-            finished = game.phase == GamePhase.FINISHED
+            finished = game.phase == GamePhase.FINISHED,
+            islandProtected = human.islandProtected
         )
         Box(
             modifier = Modifier
@@ -422,10 +547,31 @@ fun GameScreen(
                         game.bombUrgency
                     } else {
                         0.0
-                    }
+                    },
+                    onSafeIsland = player.onSafeIsland,
+                    islandProtected = player.islandProtected,
+                    islandProtectionLeft =
+                        player.islandProtectionLeft(game.time),
+                    islandCooldownLeft =
+                        player.islandCooldownLeft(game.time),
+                    hasShield = player.hasShield,
+                    turboLeft = player.turboLeft(game.time),
+                    doublePointsLeft = player.doublePointsLeft(game.time)
                 )
             },
             fieldRadius = game.fieldRadius,
+            baseFieldRadius = game.baseFieldRadius,
+            modifiers = game.modifiers,
+            safeIsland = game.safeIsland,
+            obstacles = game.obstacles,
+            powerUp = game.powerUp?.let { star ->
+                RenderPowerUp(
+                    pos = star.pos,
+                    kind = star.kind,
+                    remainingSeconds = star.remainingSeconds(game.time)
+                )
+            },
+            modifierBursts = modifierBursts,
             time = game.time,
             mode = mode,
             effects = effects,
@@ -541,9 +687,12 @@ fun modeHint(
     mode: GameModeType,
     role: Role?,
     immune: Boolean,
-    finished: Boolean
+    finished: Boolean,
+    islandProtected: Boolean = false
 ): String = when {
     finished -> "Runde vorbei!"
+    islandProtected ->
+        "Freimal! 🏝️ Du bist kurz sicher – aber ohne Punkte!"
     role == Role.FROZEN -> "Du bist versteinert! 🗿 Warte auf Rettung!"
     mode == GameModeType.INFECTION && role == Role.CATCHER ->
         "Du bist infiziert! 🦠 Fang die anderen an!"
@@ -571,6 +720,15 @@ fun modeHint(
     else -> "Lauf weg vom roten Schal!"
 }
 
+/**
+ * Die Arena (Training + LAN gleich): Wiese, ggf. schrumpfendes
+ * Feld, Freimal, Hindernisse, Power-up-Sternchen, Figuren mit
+ * Effekt-Badges und Animationen.
+ *
+ * Skaliert wird auf [baseFieldRadius] (Feld ohne Schrumpfen),
+ * damit das Schrumpfen sichtbar wird statt dass die Kamera
+ * mitzoomt. [fieldRadius] ist der aktuelle, ggf. kleinere Radius.
+ */
 @Composable
 fun ArenaCanvas(
     players: List<RenderPlayer>,
@@ -582,13 +740,24 @@ fun ArenaCanvas(
     modifier: Modifier = Modifier,
     mode: GameModeType = GameModeType.CLASSIC,
     effects: List<ActiveCatchEffect> = emptyList(),
-    effectTime: Double = time
+    effectTime: Double = time,
+    baseFieldRadius: Double = fieldRadius,
+    modifiers: ModifierSettings = ModifierSettings.NONE,
+    safeIsland: SafeIsland? = null,
+    obstacles: List<Obstacle> = emptyList(),
+    powerUp: RenderPowerUp? = null,
+    modifierBursts: List<ModifierBurst> = emptyList(),
+    burstTime: Double = effectTime
 ) {
+    // Anzeige-Radius: Basis (ohne Schrumpfen), nie kleiner als
+    // der aktuelle – alter Host ohne Basisradius zoomt wie früher.
+    val displayRadius = maxOf(baseFieldRadius, fieldRadius)
+        .coerceAtLeast(1.0)
     // Aktuelle Werte für den Pointer-Input (dessen Block läuft nur einmal).
     val ownPosState = rememberUpdatedState(
         players.firstOrNull { it.id == ownId }?.pos ?: Vec2.ZERO
     )
-    val fieldRadiusState = rememberUpdatedState(fieldRadius)
+    val displayRadiusState = rememberUpdatedState(displayRadius)
     val onTouchInputState = rememberUpdatedState(onTouchInput)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
@@ -617,7 +786,7 @@ fun ArenaCanvas(
                     var position = down.position
                     while (pressed) {
                         val scale = (min(size.width, size.height) / 2f) /
-                            (fieldRadiusState.value.toFloat() * 1.07f)
+                            (displayRadiusState.value.toFloat() * 1.07f)
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val ownPos = ownPosState.value
                         val ownPx = Offset(
@@ -646,40 +815,47 @@ fun ArenaCanvas(
             }
         }
     ) {
-        val scale = (min(size.width, size.height) / 2f) / (fieldRadius.toFloat() * 1.07f)
+        val scale = (min(size.width, size.height) / 2f) /
+            (displayRadius.toFloat() * 1.07f)
         val center = Offset(size.width / 2f, size.height / 2f)
         val fieldPx = fieldRadius.toFloat() * scale
+        val displayPx = displayRadius.toFloat() * scale
 
         fun toPx(pos: Vec2): Offset =
             Offset(center.x + pos.x.toFloat() * scale, center.y + pos.y.toFloat() * scale)
 
         // Wiese: weiche Farbfläche mit Ringen und hellem Rand-Glanz.
-        drawCircle(Color(0xFF8FD694).copy(alpha = 0.35f), fieldPx * 1.045f, center)
-        drawCircle(Color(0xFF9BD97E), fieldPx, center)
-        drawCircle(Color(0xFFAEE39A), fieldPx * 0.72f, center)
-        drawCircle(Color(0xFF9BD97E), fieldPx * 0.45f, center)
-        drawCircle(Color(0xFFAEE39A), fieldPx * 0.2f, center)
+        // Immer in Basisgröße – das Schrumpfen legt danach eine
+        // dunkle Schraffur über den verlorenen Außenring.
+        drawCircle(Color(0xFF8FD694).copy(alpha = 0.35f), displayPx * 1.045f, center)
+        drawCircle(Color(0xFF9BD97E), displayPx, center)
+        drawCircle(Color(0xFFAEE39A), displayPx * 0.72f, center)
+        drawCircle(Color(0xFF9BD97E), displayPx * 0.45f, center)
+        drawCircle(Color(0xFFAEE39A), displayPx * 0.2f, center)
         drawCircle(
             color = Color.White.copy(alpha = 0.10f),
-            radius = fieldPx * 0.55f,
-            center = Offset(center.x - fieldPx * 0.25f, center.y - fieldPx * 0.3f)
+            radius = displayPx * 0.55f,
+            center = Offset(
+                center.x - displayPx * 0.25f,
+                center.y - displayPx * 0.3f
+            )
         )
         drawCircle(
             color = Color.White,
-            radius = fieldPx,
+            radius = displayPx,
             center = center,
             style = Stroke(width = 5f)
         )
         drawCircle(
             color = Color(0xFF57A773),
-            radius = fieldPx,
+            radius = displayPx,
             center = center,
             style = Stroke(width = 2.5f)
         )
 
         val flowerColors = listOf(Color(0xFFFFAFCC), Color(0xFFFFD93D), Color.White)
         flowers.forEach { (pos, colorIndex) ->
-            val px = toPx(pos * fieldRadius)
+            val px = toPx(pos * displayRadius)
             // Blümchen mit fünf Blütenblättern, dezent.
             for (petal in 0 until 5) {
                 val angle = petal * 2.0 * Math.PI / 5.0
@@ -699,8 +875,8 @@ fun ArenaCanvas(
             val angle = i * 2.0 * Math.PI / 36.0 + 0.09
             val base = toPx(
                 Vec2(
-                    kotlin.math.cos(angle) * fieldRadius * 0.965,
-                    sin(angle) * fieldRadius * 0.965
+                    kotlin.math.cos(angle) * displayRadius * 0.965,
+                    sin(angle) * displayRadius * 0.965
                 )
             )
             val tip = Offset(
@@ -715,6 +891,77 @@ fun ArenaCanvas(
             )
         }
 
+        // Schrumpfendes Feld 🌀: Alles außerhalb des aktuellen
+        // Radius wird dunkel/rot schraffiert, der neue Rand ist
+        // deutlich rot-weiß. Die Kamera bleibt auf Basisgröße,
+        // man sieht das Feld also wirklich kleiner werden.
+        if (fieldPx < displayPx - 1.5f &&
+            (modifiers.shrinkingField || fieldRadius < displayRadius)
+        ) {
+            val lostRing = Path().apply {
+                fillType = PathFillType.EvenOdd
+                addOval(
+                    Rect(
+                        center.x - displayPx, center.y - displayPx,
+                        center.x + displayPx, center.y + displayPx
+                    )
+                )
+                addOval(
+                    Rect(
+                        center.x - fieldPx, center.y - fieldPx,
+                        center.x + fieldPx, center.y + fieldPx
+                    )
+                )
+            }
+            drawPath(
+                lostRing,
+                Color(0xFF5B2333).copy(alpha = 0.52f)
+            )
+            clipPath(lostRing) {
+                var hatch = -displayPx * 2f
+                while (hatch < displayPx * 2f) {
+                    drawLine(
+                        color = Color(0xFFE63946).copy(alpha = 0.38f),
+                        start = Offset(
+                            center.x + hatch, center.y - displayPx
+                        ),
+                        end = Offset(
+                            center.x + hatch + displayPx,
+                            center.y + displayPx
+                        ),
+                        strokeWidth = 6f
+                    )
+                    hatch += 30f
+                }
+            }
+            // Alter Rand nur noch blass, neuer Rand pulsiert rot.
+            drawCircle(
+                color = Color.White.copy(alpha = 0.35f),
+                radius = displayPx,
+                center = center,
+                style = Stroke(width = 3f)
+            )
+            val edgePulse = (0.72 + 0.28 * sin(time * 4.0)).toFloat()
+            drawCircle(
+                color = Color(0xFFE63946).copy(alpha = 0.18f),
+                radius = fieldPx - 7f,
+                center = center,
+                style = Stroke(width = 12f)
+            )
+            drawCircle(
+                color = Color.White,
+                radius = fieldPx,
+                center = center,
+                style = Stroke(width = 7f)
+            )
+            drawCircle(
+                color = Color(0xFFE63946).copy(alpha = edgePulse),
+                radius = fieldPx,
+                center = center,
+                style = Stroke(width = 3.5f)
+            )
+        }
+
         val playerPx = Balance.PLAYER_RADIUS.toFloat() * scale
         val nameStyle = TextStyle(
             fontSize = 13.sp,
@@ -726,6 +973,37 @@ fun ArenaCanvas(
             fontWeight = FontWeight.ExtraBold,
             color = Color(0xFFE63946)
         )
+
+        // Freimal 🏝️, Hindernisse 🌳 und Sternchen ⭐ liegen auf
+        // der Wiese, die Figuren laufen darüber (Lesbarkeit).
+        if (safeIsland != null) {
+            drawSafeIsland(
+                island = safeIsland,
+                toPx = { pos -> toPx(pos) },
+                scale = scale,
+                players = players,
+                ownId = ownId,
+                textMeasurer = textMeasurer
+            )
+        }
+        obstacles.forEachIndexed { index, obstacle ->
+            drawObstacle(
+                obstacle = obstacle,
+                index = index,
+                toPx = { pos -> toPx(pos) },
+                scale = scale
+            )
+        }
+        if (powerUp != null && powerUp.remainingSeconds > 0.0) {
+            drawFieldPowerUp(
+                powerUp = powerUp,
+                toPx = { pos -> toPx(pos) },
+                scale = scale,
+                time = time,
+                density = density,
+                textMeasurer = textMeasurer
+            )
+        }
 
         // Von hinten nach vorne zeichnen (y-Reihenfolge).
         players.sortedBy { it.pos.y }.forEach { player ->
@@ -763,6 +1041,71 @@ fun ArenaCanvas(
                     color = Color(0xFF6EC6E8).copy(alpha = 0.35f),
                     radius = playerPx * 1.3f,
                     center = px
+                )
+            }
+
+            // Freimal-Schutz 🏝️: türkiser Ring um die Figur, der
+            // goldene Bogen zeigt die restliche Schutzzeit.
+            if (player.islandProtected) {
+                drawCircle(
+                    color = Color(0xFF2EC4B6).copy(alpha = 0.16f),
+                    radius = playerPx * 1.36f,
+                    center = px
+                )
+                drawCircle(
+                    color = Color(0xFF2EC4B6),
+                    radius = playerPx * 1.36f,
+                    center = px,
+                    style = Stroke(width = 5f)
+                )
+                val protectionFraction = (
+                    player.islandProtectionLeft /
+                        Balance.SAFE_ISLAND_MAX_SECONDS
+                    ).coerceIn(0.0, 1.0)
+                drawArc(
+                    color = Color(0xFFFFC300),
+                    startAngle = -90f,
+                    sweepAngle = 360f * protectionFraction.toFloat(),
+                    useCenter = false,
+                    topLeft = Offset(
+                        px.x - playerPx * 1.36f,
+                        px.y - playerPx * 1.36f
+                    ),
+                    size = Size(playerPx * 2.72f, playerPx * 2.72f),
+                    style = Stroke(
+                        width = 5f, cap = StrokeCap.Round
+                    )
+                )
+            } else if (player.onSafeIsland &&
+                player.islandCooldownLeft > 0.0
+            ) {
+                // Auf der Insel, aber Schutz lädt noch: grauer
+                // gestrichelter Ring statt Schutz-Ring.
+                drawCircle(
+                    color = Color(0xFF8D8D8D).copy(alpha = 0.75f),
+                    radius = playerPx * 1.36f,
+                    center = px,
+                    style = Stroke(
+                        width = 4f,
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(11f, 9f)
+                        )
+                    )
+                )
+            }
+
+            // Schutzschild 🛡️ bereit: hellblaue Blase um die Figur.
+            if (player.hasShield) {
+                drawCircle(
+                    color = Color(0xFF4EA8DE).copy(alpha = 0.10f),
+                    radius = playerPx * 1.46f,
+                    center = px
+                )
+                drawCircle(
+                    color = Color(0xFF4EA8DE).copy(alpha = 0.60f),
+                    radius = playerPx * 1.46f,
+                    center = px,
+                    style = Stroke(width = 3.5f)
                 )
             }
 
@@ -824,9 +1167,53 @@ fun ArenaCanvas(
                 )
             }
 
+            // Turbo-Schuh 👟: Windlinien hinter der Figur.
+            if (player.turboLeft > 0.0 && player.vel.length > 1.0) {
+                val dir = player.vel.normalized()
+                val side = Vec2(-dir.y, dir.x)
+                listOf(-0.48, 0.0, 0.48).forEach { offsetFactor ->
+                    val start = Offset(
+                        px.x - dir.x.toFloat() * playerPx * 1.05f +
+                            side.x.toFloat() * playerPx *
+                            offsetFactor.toFloat(),
+                        px.y - dir.y.toFloat() * playerPx * 1.05f +
+                            side.y.toFloat() * playerPx *
+                            offsetFactor.toFloat()
+                    )
+                    drawLine(
+                        color = Color(0xFF2EC4B6).copy(alpha = 0.65f),
+                        start = start,
+                        end = Offset(
+                            start.x - dir.x.toFloat() * playerPx * 0.62f,
+                            start.y - dir.y.toFloat() * playerPx * 0.62f
+                        ),
+                        strokeWidth = 4.5f,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+
             val speedRatio = (player.vel.length / Balance.BASE_SPEED).coerceIn(0.0, 1.5)
             val wobble = (sin(time * 15.0 + player.id * 1.7) * speedRatio).toFloat()
             drawFigure(player.figure, px, figurePx, player.role, wobble)
+
+            // Doppelpunkte ✨: goldene Funkel kreisen um die Figur.
+            if (player.doublePointsLeft > 0.0) {
+                for (sparkle in 0 until 4) {
+                    val angle = time * 3.6 + player.id * 1.3 +
+                        sparkle * Math.PI / 2.0
+                    val sparklePos = Offset(
+                        px.x + (cos(angle) * playerPx * 1.28f).toFloat(),
+                        px.y + (sin(angle) * playerPx * 1.28f).toFloat()
+                    )
+                    drawCircle(
+                        Color(0xFFFFD93D), playerPx * 0.13f, sparklePos
+                    )
+                    drawCircle(
+                        Color.White, playerPx * 0.055f, sparklePos
+                    )
+                }
+            }
 
             // Farbschleier des Effekts (z. B. Eisblau bei ❄️).
             if (effectFrame != null && effectFrame.overlayAlpha > 0.01) {
@@ -855,6 +1242,82 @@ fun ArenaCanvas(
                 cornerRadius = CornerRadius(10f, 10f)
             )
             drawText(nameLayout, topLeft = nameTopLeft)
+
+            // Aktive Extras als Badges über dem Namen, mit
+            // Restzeit wo sie abläuft (🏝️/👟/✨), Schild ohne.
+            val badges = buildList {
+                if (player.islandProtected) {
+                    add(
+                        "🏝️ " + ceil(player.islandProtectionLeft)
+                            .toInt().coerceAtLeast(1) to
+                            Color(0xFFD9F6F1)
+                    )
+                }
+                if (player.turboLeft > 0.0) {
+                    add(
+                        "👟 " + ceil(player.turboLeft).toInt() to
+                            Color(0xFFD9F6F1)
+                    )
+                }
+                if (player.hasShield) {
+                    add("🛡️" to Color(0xFFDCEEFF))
+                }
+                if (player.doublePointsLeft > 0.0) {
+                    add(
+                        "✨ " + ceil(player.doublePointsLeft).toInt() to
+                            Color(0xFFFFF3D6)
+                    )
+                }
+            }
+            var badgesTopY = nameTopLeft.y
+            if (badges.isNotEmpty()) {
+                val badgeStyle = TextStyle(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF3B2F2F)
+                )
+                val layouts = badges.map { (text, _) ->
+                    textMeasurer.measure(AnnotatedString(text), badgeStyle)
+                }
+                val badgeHeight =
+                    (layouts.maxOf { it.size.height } + 8).toFloat()
+                val badgeWidths = layouts.map { it.size.width + 14f }
+                val totalWidth = badgeWidths.sum() +
+                    6f * (badges.size - 1)
+                badgesTopY = nameTopLeft.y - badgeHeight - 7f
+                var badgeX = px.x - totalWidth / 2f
+                badges.forEachIndexed { index, (_, badgeColor) ->
+                    val layout = layouts[index]
+                    val badgeWidth = badgeWidths[index]
+                    drawRoundRect(
+                        color = badgeColor.copy(alpha = 0.95f),
+                        topLeft = Offset(badgeX, badgesTopY),
+                        size = Size(badgeWidth, badgeHeight),
+                        cornerRadius = CornerRadius(
+                            badgeHeight / 2f, badgeHeight / 2f
+                        )
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.9f),
+                        topLeft = Offset(badgeX, badgesTopY),
+                        size = Size(badgeWidth, badgeHeight),
+                        cornerRadius = CornerRadius(
+                            badgeHeight / 2f, badgeHeight / 2f
+                        ),
+                        style = Stroke(width = 2f)
+                    )
+                    drawText(
+                        layout,
+                        topLeft = Offset(
+                            badgeX +
+                                (badgeWidth - layout.size.width) / 2f,
+                            badgesTopY +
+                                (badgeHeight - layout.size.height) / 2f
+                        )
+                    )
+                    badgeX += badgeWidth + 6f
+                }
+            }
 
             // Rollen-Zeichen über dem Kopf (nicht nur Farbe):
             // „!“ Fänger, 🦠 Infizierte, 🗿 Versteinerte.
@@ -890,7 +1353,7 @@ fun ArenaCanvas(
                     markerLayout,
                     topLeft = Offset(
                         px.x - markerLayout.size.width / 2f,
-                        nameTopLeft.y - markerLayout.size.height - 4f + bounce
+                        badgesTopY - markerLayout.size.height - 4f + bounce
                     ),
                     alpha = markerAlpha
                 )
@@ -905,6 +1368,567 @@ fun ArenaCanvas(
             fontSizeSp = playerPx / density * 0.95f,
             textMeasurer = textMeasurer,
             toPx = { pos -> toPx(pos) }
+        )
+
+        // Modifier-Animationen (Sternchen/Schild) über allem,
+        // der jeweiligen Figur folgend.
+        drawModifierBursts(
+            bursts = modifierBursts,
+            nowSeconds = burstTime,
+            playerPx = playerPx,
+            fontSizeSp = playerPx / density * 0.95f,
+            textMeasurer = textMeasurer,
+            toPx = { pos -> toPx(pos) },
+            playerPositions = players.associate { it.id to it.pos }
+        )
+    }
+}
+
+
+/**
+ * Freimal 🏝️: helle Sandinsel mit Palme und Sonnenschirm,
+ * türkiser Wasserkante und Schutz-Ring. Der goldene Bogen zeigt
+ * die längste laufende Schutzzeit, ein grauer Bogen die eigene
+ * Abklingzeit, falls man gerade schutzlos draufsteht.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSafeIsland(
+    island: SafeIsland,
+    toPx: (Vec2) -> Offset,
+    scale: Float,
+    players: List<RenderPlayer>,
+    ownId: Int,
+    textMeasurer: TextMeasurer
+) {
+    val center = toPx(island.pos)
+    val radiusPx = island.radius.toFloat() * scale
+
+    // Schatten + Wasser-/Sandflächen.
+    drawOval(
+        color = Color.Black.copy(alpha = 0.14f),
+        topLeft = Offset(
+            center.x - radiusPx * 0.92f,
+            center.y + radiusPx * 0.70f
+        ),
+        size = Size(radiusPx * 1.84f, radiusPx * 0.42f)
+    )
+    drawCircle(
+        Color(0xFF2EC4B6).copy(alpha = 0.30f),
+        radiusPx * 1.07f,
+        center
+    )
+    drawCircle(Color(0xFFFFE3A3), radiusPx, center)
+    drawCircle(Color(0xFFFFF3D6), radiusPx * 0.82f, center)
+    drawCircle(
+        Color(0xFFFFFBEB),
+        radiusPx * 0.54f,
+        Offset(center.x - radiusPx * 0.10f, center.y - radiusPx * 0.12f)
+    )
+    drawCircle(
+        color = Color(0xFF1D9E8F).copy(alpha = 0.85f),
+        radius = radiusPx * 0.99f,
+        center = center,
+        style = Stroke(
+            width = 4f,
+            pathEffect = PathEffect.dashPathEffect(
+                floatArrayOf(16f, 11f)
+            )
+        )
+    )
+
+    // Schutz-Füllstand: goldener Bogen = Rest-Schutzzeit.
+    val protectionLeft = players
+        .filter { it.islandProtected }
+        .maxOfOrNull { it.islandProtectionLeft } ?: 0.0
+    if (protectionLeft > 0.0) {
+        val fraction = (protectionLeft /
+            Balance.SAFE_ISLAND_MAX_SECONDS).coerceIn(0.0, 1.0)
+        drawArc(
+            color = Color(0xFFFFC300),
+            startAngle = -90f,
+            sweepAngle = 360f * fraction.toFloat(),
+            useCenter = false,
+            topLeft = Offset(
+                center.x - radiusPx * 1.04f,
+                center.y - radiusPx * 1.04f
+            ),
+            size = Size(radiusPx * 2.08f, radiusPx * 2.08f),
+            style = Stroke(width = 7f, cap = StrokeCap.Round)
+        )
+    } else {
+        // Eigene Abklingzeit als grauer Bogen (nur wenn man
+        // selbst schutzlos auf der Insel steht).
+        val own = players.firstOrNull { it.id == ownId }
+        if (own != null && own.onSafeIsland &&
+            own.islandCooldownLeft > 0.0
+        ) {
+            val fraction = (own.islandCooldownLeft /
+                Balance.SAFE_ISLAND_COOLDOWN_SECONDS)
+                .coerceIn(0.0, 1.0)
+            drawArc(
+                color = Color(0xFF8D8D8D).copy(alpha = 0.75f),
+                startAngle = -90f,
+                sweepAngle = 360f * fraction.toFloat(),
+                useCenter = false,
+                topLeft = Offset(
+                    center.x - radiusPx * 1.04f,
+                    center.y - radiusPx * 1.04f
+                ),
+                size = Size(radiusPx * 2.08f, radiusPx * 2.08f),
+                style = Stroke(width = 6f, cap = StrokeCap.Round)
+            )
+        }
+    }
+
+    // Palme links: gebogener Stamm, Wedel, Kokosnüsse.
+    val palmBase = Offset(
+        center.x - radiusPx * 0.50f,
+        center.y + radiusPx * 0.46f
+    )
+    val palmTop = Offset(
+        center.x - radiusPx * 0.64f,
+        center.y - radiusPx * 0.40f
+    )
+    val trunk = Path().apply {
+        moveTo(palmBase.x, palmBase.y)
+        cubicTo(
+            palmBase.x - radiusPx * 0.04f,
+            palmBase.y - radiusPx * 0.34f,
+            palmTop.x + radiusPx * 0.10f,
+            palmTop.y + radiusPx * 0.30f,
+            palmTop.x,
+            palmTop.y
+        )
+    }
+    drawPath(
+        trunk,
+        Color(0xFF9C6B30),
+        style = Stroke(
+            width = radiusPx * 0.10f, cap = StrokeCap.Round
+        )
+    )
+    listOf(-2.85, -2.25, -1.55, -0.85, -0.20).forEach { angle ->
+        val frondEnd = Offset(
+            palmTop.x + (cos(angle) * radiusPx * 0.58f).toFloat(),
+            palmTop.y + (sin(angle) * radiusPx * 0.40f).toFloat() +
+                radiusPx * 0.16f
+        )
+        val frond = Path().apply {
+            moveTo(palmTop.x, palmTop.y)
+            cubicTo(
+                palmTop.x + (cos(angle) * radiusPx * 0.30f).toFloat(),
+                palmTop.y + (sin(angle) * radiusPx * 0.34f).toFloat() -
+                    radiusPx * 0.10f,
+                frondEnd.x - (cos(angle) * radiusPx * 0.16f).toFloat(),
+                frondEnd.y - radiusPx * 0.14f,
+                frondEnd.x,
+                frondEnd.y
+            )
+        }
+        drawPath(
+            frond,
+            Color(0xFF2E9E5B),
+            style = Stroke(
+                width = radiusPx * 0.075f, cap = StrokeCap.Round
+            )
+        )
+    }
+    drawCircle(
+        Color(0xFF7A4E21), radiusPx * 0.09f,
+        Offset(palmTop.x - radiusPx * 0.08f, palmTop.y + radiusPx * 0.08f)
+    )
+    drawCircle(
+        Color(0xFF7A4E21), radiusPx * 0.09f,
+        Offset(palmTop.x + radiusPx * 0.09f, palmTop.y + radiusPx * 0.10f)
+    )
+
+    // Sonnenschirm rechts: Stange + rot-weißer Schirm.
+    val umbrellaBase = Offset(
+        center.x + radiusPx * 0.52f,
+        center.y + radiusPx * 0.48f
+    )
+    val umbrellaTop = Offset(
+        center.x + radiusPx * 0.43f,
+        center.y - radiusPx * 0.26f
+    )
+    drawLine(
+        color = Color(0xFF9C6B30),
+        start = umbrellaBase,
+        end = umbrellaTop,
+        strokeWidth = radiusPx * 0.055f,
+        cap = StrokeCap.Round
+    )
+    val canopyTopLeft = Offset(
+        umbrellaTop.x - radiusPx * 0.50f,
+        umbrellaTop.y - radiusPx * 0.44f
+    )
+    val canopySize = Size(radiusPx * 1.0f, radiusPx * 0.88f)
+    drawArc(
+        color = Color(0xFFFF8FA3),
+        startAngle = 180f,
+        sweepAngle = 180f,
+        useCenter = true,
+        topLeft = canopyTopLeft,
+        size = canopySize
+    )
+    drawArc(
+        color = Color.White.copy(alpha = 0.90f),
+        startAngle = 225f,
+        sweepAngle = 45f,
+        useCenter = true,
+        topLeft = canopyTopLeft,
+        size = canopySize
+    )
+    drawArc(
+        color = Color.White.copy(alpha = 0.90f),
+        startAngle = 315f,
+        sweepAngle = 45f,
+        useCenter = true,
+        topLeft = canopyTopLeft,
+        size = canopySize
+    )
+    drawCircle(
+        Color(0xFFE63946), radiusPx * 0.055f,
+        Offset(umbrellaTop.x, umbrellaTop.y - radiusPx * 0.46f)
+    )
+
+    // Beschriftung unten auf der Insel.
+    val labelLayout = textMeasurer.measure(
+        AnnotatedString("Freimal 🏝️"),
+        TextStyle(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF8A5A2B)
+        )
+    )
+    val labelTopLeft = Offset(
+        center.x - labelLayout.size.width / 2f,
+        center.y + radiusPx * 0.74f - labelLayout.size.height / 2f
+    )
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.85f),
+        topLeft = Offset(labelTopLeft.x - 7f, labelTopLeft.y - 2f),
+        size = Size(
+            labelLayout.size.width + 14f,
+            labelLayout.size.height + 4f
+        ),
+        cornerRadius = CornerRadius(10f, 10f)
+    )
+    drawText(labelLayout, topLeft = labelTopLeft)
+}
+
+/**
+ * Hindernis gezeichnet statt nur Emoji: Baum 🌳 mit Stamm,
+ * Blätterkrone und Äpfeln oder Stein 🪨 mit Facetten, Moos und
+ * kleinem Gesicht. Der gestrichelte Ring ist die Kollisions-
+ * Grenze, an der Figuren entlanggleiten.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawObstacle(
+    obstacle: Obstacle,
+    index: Int,
+    toPx: (Vec2) -> Offset,
+    scale: Float
+) {
+    val center = toPx(obstacle.pos)
+    val radiusPx = obstacle.radius.toFloat() * scale
+
+    drawOval(
+        color = Color.Black.copy(alpha = 0.16f),
+        topLeft = Offset(
+            center.x - radiusPx * 0.88f,
+            center.y + radiusPx * 0.66f
+        ),
+        size = Size(radiusPx * 1.76f, radiusPx * 0.40f)
+    )
+    drawCircle(
+        color = Color(0xFF2E7D4F).copy(alpha = 0.35f),
+        radius = radiusPx,
+        center = center,
+        style = Stroke(
+            width = 3f,
+            pathEffect = PathEffect.dashPathEffect(
+                floatArrayOf(10f, 8f)
+            )
+        )
+    )
+
+    when (obstacle.kind) {
+        ObstacleKind.TREE -> {
+            // Stamm mit Wurzel-Andeutung.
+            drawRoundRect(
+                color = Color(0xFF9C6B30),
+                topLeft = Offset(
+                    center.x - radiusPx * 0.15f,
+                    center.y + radiusPx * 0.02f
+                ),
+                size = Size(radiusPx * 0.30f, radiusPx * 0.86f),
+                cornerRadius = CornerRadius(
+                    radiusPx * 0.12f, radiusPx * 0.12f
+                )
+            )
+            drawLine(
+                color = Color(0xFF7A4E21),
+                start = Offset(
+                    center.x - radiusPx * 0.04f,
+                    center.y + radiusPx * 0.16f
+                ),
+                end = Offset(
+                    center.x - radiusPx * 0.04f,
+                    center.y + radiusPx * 0.74f
+                ),
+                strokeWidth = radiusPx * 0.055f,
+                cap = StrokeCap.Round
+            )
+            // Blätterkrone aus überlappenden Kreisen.
+            val canopy = listOf(
+                Triple(Offset(0f, -0.42f), 0.80f, Color(0xFF2E9E5B)),
+                Triple(Offset(-0.50f, -0.12f), 0.58f, Color(0xFF35B36B)),
+                Triple(Offset(0.50f, -0.12f), 0.58f, Color(0xFF35B36B)),
+                Triple(Offset(-0.27f, -0.66f), 0.54f, Color(0xFF57C785)),
+                Triple(Offset(0.29f, -0.64f), 0.52f, Color(0xFF57C785)),
+                Triple(Offset(0f, -0.20f), 0.64f, Color(0xFF43BE74))
+            )
+            canopy.forEach { (offsetFactor, radiusFactor, color) ->
+                drawCircle(
+                    color,
+                    radiusPx * radiusFactor,
+                    Offset(
+                        center.x + offsetFactor.x * radiusPx,
+                        center.y + offsetFactor.y * radiusPx
+                    )
+                )
+            }
+            // Glanzpunkte + Äpfel (Position je Baum etwas anders).
+            drawCircle(
+                Color.White.copy(alpha = 0.20f),
+                radiusPx * 0.30f,
+                Offset(
+                    center.x - radiusPx * 0.30f,
+                    center.y - radiusPx * 0.62f
+                )
+            )
+            for (apple in 0 until 5) {
+                val angle = index * 1.35 + apple * 2.45
+                val applePos = Offset(
+                    center.x + (cos(angle) * radiusPx * 0.50f).toFloat(),
+                    center.y - radiusPx * 0.34f +
+                        (sin(angle) * radiusPx * 0.40f).toFloat()
+                )
+                drawCircle(Color(0xFFE63946), radiusPx * 0.095f, applePos)
+                drawCircle(
+                    Color(0xFF2E9E5B),
+                    radiusPx * 0.045f,
+                    Offset(
+                        applePos.x + radiusPx * 0.07f,
+                        applePos.y - radiusPx * 0.08f
+                    )
+                )
+            }
+        }
+
+        ObstacleKind.ROCK -> {
+            val outline = listOf(
+                Offset(-0.86f, 0.58f), Offset(-0.96f, -0.04f),
+                Offset(-0.56f, -0.64f), Offset(0f, -0.88f),
+                Offset(0.58f, -0.62f), Offset(0.94f, -0.02f),
+                Offset(0.84f, 0.58f)
+            )
+            val rock = Path().apply {
+                outline.forEachIndexed { pointIndex, factor ->
+                    val x = center.x + factor.x * radiusPx
+                    val y = center.y + factor.y * radiusPx
+                    if (pointIndex == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+            drawPath(rock, Color(0xFF9AA3A8))
+            // Helle Facette oben.
+            val facet = Path().apply {
+                val points = listOf(
+                    Offset(-0.56f, -0.64f), Offset(0f, -0.88f),
+                    Offset(0.58f, -0.62f), Offset(0.24f, -0.04f),
+                    Offset(-0.32f, -0.02f)
+                )
+                points.forEachIndexed { pointIndex, factor ->
+                    val x = center.x + factor.x * radiusPx
+                    val y = center.y + factor.y * radiusPx
+                    if (pointIndex == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+            drawPath(facet, Color(0xFFC3CCD1))
+            // Riss + Moos.
+            drawLine(
+                color = Color(0xFF6E7A80).copy(alpha = 0.8f),
+                start = Offset(
+                    center.x + radiusPx * 0.30f,
+                    center.y - radiusPx * 0.34f
+                ),
+                end = Offset(
+                    center.x + radiusPx * 0.52f,
+                    center.y + radiusPx * 0.18f
+                ),
+                strokeWidth = radiusPx * 0.045f,
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                Color(0xFF57A773),
+                radiusPx * 0.20f,
+                Offset(
+                    center.x - radiusPx * 0.62f,
+                    center.y + radiusPx * 0.44f
+                )
+            )
+            drawCircle(
+                Color(0xFF7ED6A5),
+                radiusPx * 0.14f,
+                Offset(
+                    center.x + radiusPx * 0.66f,
+                    center.y + radiusPx * 0.46f
+                )
+            )
+            // Kleines Gesicht, damit der Stein niedlich wirkt.
+            drawCircle(
+                Color(0xFF3B2F2F), radiusPx * 0.055f,
+                Offset(
+                    center.x - radiusPx * 0.18f,
+                    center.y + radiusPx * 0.10f
+                )
+            )
+            drawCircle(
+                Color(0xFF3B2F2F), radiusPx * 0.055f,
+                Offset(
+                    center.x + radiusPx * 0.18f,
+                    center.y + radiusPx * 0.10f
+                )
+            )
+            drawArc(
+                color = Color(0xFF3B2F2F),
+                startAngle = 25f,
+                sweepAngle = 130f,
+                useCenter = false,
+                topLeft = Offset(
+                    center.x - radiusPx * 0.20f,
+                    center.y + radiusPx * 0.02f
+                ),
+                size = Size(radiusPx * 0.40f, radiusPx * 0.34f),
+                style = Stroke(
+                    width = radiusPx * 0.045f, cap = StrokeCap.Round
+                )
+            )
+        }
+    }
+}
+
+/**
+ * Power-up-Sternchen ⭐: pulsierender goldener Stern mit dem
+ * Symbol der Art (👟/🛡️/✨) in der Mitte und Restzeit-Ring
+ * (wird rot, wenn es gleich verschwindet).
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFieldPowerUp(
+    powerUp: RenderPowerUp,
+    toPx: (Vec2) -> Offset,
+    scale: Float,
+    time: Double,
+    density: Float,
+    textMeasurer: TextMeasurer
+) {
+    val baseCenter = toPx(powerUp.pos)
+    val bounce = (sin(time * 4.5) * scale * 0.7f).toFloat()
+    val center = Offset(baseCenter.x, baseCenter.y - bounce)
+    val pulse = 1f + (sin(time * 6.0) * 0.13).toFloat()
+    val starRadius = Balance.PLAYER_RADIUS.toFloat() * scale * 0.80f * pulse
+
+    // Schatten am Boden + Leuchten.
+    drawOval(
+        color = Color.Black.copy(alpha = 0.16f),
+        topLeft = Offset(
+            baseCenter.x - starRadius * 0.72f,
+            baseCenter.y + starRadius * 0.78f
+        ),
+        size = Size(starRadius * 1.44f, starRadius * 0.34f)
+    )
+    drawCircle(
+        Color(0xFFFFD93D).copy(
+            alpha = (0.26 + 0.10 * sin(time * 6.0)).toFloat()
+        ),
+        starRadius * 1.58f,
+        center
+    )
+
+    // Restzeit-Ring um das Sternchen.
+    val ringRadius = starRadius * 1.30f
+    drawCircle(
+        color = Color.White.copy(alpha = 0.85f),
+        radius = ringRadius,
+        center = center,
+        style = Stroke(width = 5f)
+    )
+    val fraction = if (powerUp.totalSeconds > 0.0) {
+        (powerUp.remainingSeconds / powerUp.totalSeconds)
+            .coerceIn(0.0, 1.0)
+    } else {
+        0.0
+    }
+    drawArc(
+        color = if (powerUp.remainingSeconds < 3.0) {
+            Color(0xFFE63946)
+        } else {
+            Color(0xFF1D9E8F)
+        },
+        startAngle = -90f,
+        sweepAngle = 360f * fraction.toFloat(),
+        useCenter = false,
+        topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+        size = Size(ringRadius * 2f, ringRadius * 2f),
+        style = Stroke(width = 5f, cap = StrokeCap.Round)
+    )
+
+    // Sternform (gezeichnet, nicht nur Emoji).
+    val star = Path().apply {
+        val rotation = -Math.PI / 2.0 + sin(time * 2.2) * 0.10
+        for (point in 0 until 10) {
+            val angle = rotation + point * Math.PI / 5.0
+            val pointRadius = if (point % 2 == 0) {
+                starRadius
+            } else {
+                starRadius * 0.50f
+            }
+            val x = center.x + (cos(angle) * pointRadius).toFloat()
+            val y = center.y + (sin(angle) * pointRadius).toFloat()
+            if (point == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+    drawPath(star, Color(0xFFFFD93D))
+    drawPath(
+        star,
+        Color(0xFFE08A2E),
+        style = Stroke(width = 3f)
+    )
+
+    // Art-Symbol in der Mitte (👟/🛡️/✨).
+    val emojiLayout = textMeasurer.measure(
+        AnnotatedString(powerUp.kind.emoji),
+        TextStyle(fontSize = (starRadius / density * 0.92f).sp)
+    )
+    drawText(
+        emojiLayout,
+        topLeft = Offset(
+            center.x - emojiLayout.size.width / 2f,
+            center.y - emojiLayout.size.height / 2f
+        )
+    )
+
+    // Kleine Funkel um das Sternchen.
+    for (sparkle in 0 until 4) {
+        val angle = time * 2.8 + sparkle * Math.PI / 2.0
+        drawCircle(
+            Color(0xFFFFF3D6),
+            starRadius * 0.10f,
+            Offset(
+                center.x + (cos(angle) * ringRadius * 1.12f).toFloat(),
+                center.y + (sin(angle) * ringRadius * 1.12f).toFloat()
+            )
         )
     }
 }

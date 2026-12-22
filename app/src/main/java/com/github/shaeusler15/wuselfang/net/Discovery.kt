@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
 
 /**
  * Offene Spiele im WLAN finden bzw. das eigene Spiel ankündigen
@@ -19,7 +20,9 @@ data class FoundGame(
     val serviceName: String,
     val hostName: String,
     val ip: String,
-    val port: Int
+    val port: Int,
+    /** Vom Host angekündigte Extras (alter Host: keine). */
+    val modifiers: ModifierSettings = ModifierSettings.NONE
 )
 
 private fun acquireMulticastLock(context: Context): WifiManager.MulticastLock? {
@@ -51,21 +54,74 @@ class GameAdvertiser(context: Context) {
     private var listener: NsdManager.RegistrationListener? = null
     private var multicastLock: WifiManager.MulticastLock? = null
 
-    fun start(hostName: String, port: Int = Protocol.PORT) {
-        stop()
+    // NSD kann Attribute nicht ändern: Bei neuer Modifier-Auswahl
+    // wird ab- und neu angemeldet. Die neue Anmeldung wartet auf
+    // die Abmelde-Bestätigung, damit der Dienstname nicht doppelt
+    // vergeben wird (sonst hängt Android ein „(2)“ dran).
+    private val lock = Any()
+    private var pendingInfo: NsdServiceInfo? = null
+    private var unregistering = false
+
+    fun start(
+        hostName: String,
+        modifiers: ModifierSettings = ModifierSettings.NONE,
+        port: Int = Protocol.PORT
+    ) {
         val manager = nsdManager ?: return
-        multicastLock = acquireMulticastLock(appContext)
+        if (multicastLock == null) {
+            multicastLock = acquireMulticastLock(appContext)
+        }
         val info = NsdServiceInfo().apply {
             serviceName = "Wuselfang von ${hostName.ifBlank { "Wusel" }.take(24)}"
             serviceType = Protocol.SERVICE_TYPE
             this.port = port
             setAttribute("host", hostName.ifBlank { "Wusel" })
+            // Extras als Maske, damit Beitretende sie vorher sehen.
+            setAttribute("mod", modifiers.toMask().toString())
         }
+        synchronized(lock) {
+            pendingInfo = info
+            val old = listener
+            if (old != null) {
+                listener = null
+                unregistering = true
+                try {
+                    manager.unregisterService(old)
+                } catch (e: Exception) {
+                    unregistering = false
+                    registerLocked(manager)
+                }
+            } else if (!unregistering) {
+                registerLocked(manager)
+            }
+            // Sonst läuft eine Abmeldung: Deren Callback meldet
+            // die wartende neue Info danach an.
+        }
+    }
+
+    /** Wartende Info anmelden; [lock] muss gehalten sein. */
+    private fun registerLocked(manager: NsdManager) {
+        val info = pendingInfo ?: return
+        pendingInfo = null
         val registrationListener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = Unit
-            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
-            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
-            override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                synchronized(lock) {
+                    if (listener === this) listener = null
+                }
+            }
+            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
+                synchronized(lock) {
+                    unregistering = false
+                    if (pendingInfo != null) registerLocked(manager)
+                }
+            }
+            override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                synchronized(lock) {
+                    unregistering = false
+                    if (pendingInfo != null) registerLocked(manager)
+                }
+            }
         }
         listener = registrationListener
         try {
@@ -74,17 +130,22 @@ class GameAdvertiser(context: Context) {
             )
         } catch (e: Exception) {
             // Discovery ist Komfort – IP/Raumcode gehen immer.
+            listener = null
         }
     }
 
     fun stop() {
-        val current = listener
-        listener = null
-        if (current != null) {
-            try {
-                nsdManager?.unregisterService(current)
-            } catch (e: Exception) {
-                // war schon abgemeldet
+        synchronized(lock) {
+            pendingInfo = null
+            val current = listener
+            listener = null
+            if (current != null) {
+                unregistering = true
+                try {
+                    nsdManager?.unregisterService(current)
+                } catch (e: Exception) {
+                    unregistering = false
+                }
             }
         }
         releaseMulticastLock(multicastLock)
@@ -195,11 +256,20 @@ class GameBrowser(context: Context) {
                     } ?: serviceInfo.serviceName
                         .removePrefix("Wuselfang von ")
                         .ifBlank { "Wusel" }
+                    // Extras des Hosts (alter Host: kein Attribut).
+                    val modifiers = try {
+                        serviceInfo.attributes["mod"]?.let { raw ->
+                            String(raw, Charsets.UTF_8).toIntOrNull()
+                        }
+                    } catch (e: Exception) {
+                        null
+                    }
                     val game = FoundGame(
                         serviceName = serviceInfo.serviceName,
                         hostName = hostName,
                         ip = ip,
-                        port = serviceInfo.port
+                        port = serviceInfo.port,
+                        modifiers = ModifierSettings.fromMask(modifiers)
                     )
                     games = (games.filter { it.serviceName != game.serviceName } + game)
                         .sortedBy { it.hostName.lowercase() }

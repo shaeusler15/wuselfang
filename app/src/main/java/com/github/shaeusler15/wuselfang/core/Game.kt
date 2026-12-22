@@ -1,17 +1,26 @@
 package com.github.shaeusler15.wuselfang.core
 
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
  * Die Simulation einer Runde. Reines Kotlin ohne Android-Abhängigkeiten –
  * wird lokal (Bots), später vom Host im LAN und in Unit-Tests gleichermaßen
  * genutzt. Der Host ist die Wahrheit: Nur hier werden Fänge entschieden.
+ *
+ * [modifiers] sind die zuschaltbaren Extras (Schrumpfendes Feld,
+ * Freimal, Hindernisse, Power-ups, siehe Modifiers.kt). Sie gelten
+ * für die ganze Runde und kombinieren mit jedem Modus inkl.
+ * Party-Mix (dort wählt die Party pro Runde den Modus, die
+ * Modifier bleiben gleich). Standard „alles aus“ = bisheriges Spiel.
  */
 class Game(
     players: List<PlayerState>,
     val mode: GameMode,
     val roundSeconds: Double = Balance.DEFAULT_ROUND_SECONDS,
-    random: Random = Random.Default
+    private val random: Random = Random.Default,
+    val modifiers: ModifierSettings = ModifierSettings.NONE
 ) {
     /** Vergangene Spielzeit in Sekunden. */
     var time: Double = 0.0
@@ -47,8 +56,63 @@ class Game(
     private val mutablePlayers: MutableList<PlayerState> = players.toMutableList()
     val players: List<PlayerState> get() = mutablePlayers
 
-    var fieldRadius: Double = Balance.fieldRadiusFor(players.size)
+    /**
+     * Basis-Feldradius ohne Schrumpfen (wächst bei Späteinsteigern,
+     * schrumpft nie). Für Anzeige/Protokoll; gespielt wird im
+     * aktuellen [fieldRadius].
+     */
+    var baseFieldRadius: Double = Balance.fieldRadiusFor(players.size)
         private set
+
+    /**
+     * Aktueller Feldradius. Ohne Schrumpf-Modifier immer gleich
+     * [baseFieldRadius], mit Modifier ab Halbzeit kleiner
+     * (siehe [ShrinkingField]). Steht so im Snapshot, damit Host,
+     * Clients (auch alte) und Training dieselbe Arena zeigen.
+     */
+    var fieldRadius: Double = baseFieldRadius
+        private set
+
+    /** Aktueller Schrumpf-Faktor (1 = volles Feld, ohne Modifier 1). */
+    val shrinkFactor: Double
+        get() = if (modifiers.shrinkingField) {
+            ShrinkingField.factorAt(time, roundSeconds)
+        } else {
+            1.0
+        }
+
+    /**
+     * Freimal-Insel dieser Runde (null ohne Modifier).
+     * Position ist pro Runde zufällig, aber fest.
+     */
+    val safeIsland: SafeIsland? = if (modifiers.safeIsland) {
+        ModifierPlacement.placeSafeIsland(placementRadius(), random)
+    } else {
+        null
+    }
+
+    /**
+     * Hindernisse dieser Runde (leer ohne Modifier).
+     * Positionen sind pro Runde zufällig, aber fest.
+     */
+    val obstacles: List<Obstacle> = if (modifiers.obstacles) {
+        ModifierPlacement.placeObstacles(
+            players.size, placementRadius(), safeIsland, random
+        )
+    } else {
+        emptyList()
+    }
+
+    /**
+     * Aktuelles Power-up-Sternchen auf dem Feld (null = keins da,
+     * ohne Modifier immer null). Maximal eins gleichzeitig.
+     */
+    var powerUp: FieldPowerUp? = null
+        private set
+
+    /** Spielzeit, zu der das nächste Sternchen erscheint. */
+    private var nextPowerUpAt: Double =
+        Balance.POWER_UP_INTERVAL_SECONDS
 
     val timeLeft: Double get() = (roundSeconds - time).coerceAtLeast(0.0)
 
@@ -57,7 +121,22 @@ class Game(
     init {
         require(players.size >= 2) { "Mindestens 2 Spieler nötig" }
         mode.setup(this, random)
+        // Niemand startet in einem Hindernis oder schon geschützt
+        // auf dem Freimal (Startaufstellung kann dort landen).
+        players.forEach { sanitizeSpawn(it) }
     }
+
+    /**
+     * Radius, in dem Insel/Hindernisse platziert werden: bei
+     * aktivem Schrumpfen der Endradius, damit sie die ganze Runde
+     * im Feld bleiben statt am Ende draußen zu stehen.
+     */
+    private fun placementRadius(): Double =
+        if (modifiers.shrinkingField) {
+            baseFieldRadius * Balance.SHRINK_END_FACTOR
+        } else {
+            baseFieldRadius
+        }
 
     internal fun emit(event: GameEvent) {
         pendingEvents += event
@@ -73,22 +152,78 @@ class Game(
     fun playerById(id: Int): PlayerState? = players.firstOrNull { it.id == id }
 
     /**
+     * Punkte vergeben – einzige Stelle für positive Punkte, damit
+     * Modifier-Regeln überall gleich gelten:
+     * - Auf dem Freimal geschützt gibt es keine Punkte.
+     * - Doppelpunkte verdoppeln alle positiven Punkte im Fenster
+     *   (Sekunden-, Fang-, Befreiungs-, Klau-, Weitergabe-Punkte
+     *   und Rundenende-Boni; siehe [PowerUpKind.DOUBLE_POINTS]).
+     * Rückgabe: tatsächlich vergebene Punkte.
+     */
+    fun awardPoints(player: PlayerState, points: Double): Double {
+        if (points <= 0.0) return 0.0
+        if (player.islandProtected) return 0.0
+        val awarded = if (player.isDoublePointsActive(time)) {
+            points * 2.0
+        } else {
+            points
+        }
+        player.score += awarded
+        return awarded
+    }
+
+    /**
      * Späteinsteiger (LAN): spawnt am Feldrand, ist kurz immun und
      * startet mit den Median-Punkten, damit es fair bleibt (Spec).
+     * Mit Modifiern: Spawn im aktuellen (ggf. geschrumpften) Feld,
+     * nie in einem Hindernis und nie auf dem Freimal.
      */
     fun addPlayerLate(player: PlayerState, random: Random = Random.Default) {
         if (mutablePlayers.any { it.id == player.id }) return
-        val angle = random.nextDouble() * 2.0 * Math.PI
-        val dist = (fieldRadius - Balance.PLAYER_RADIUS * 1.5).coerceAtLeast(0.0)
-        player.pos = Vec2(kotlin.math.cos(angle) * dist, kotlin.math.sin(angle) * dist)
         player.vel = Vec2.ZERO
         player.role = Role.RUNNER
         player.immuneUntil = time + Balance.IMMUNE_SECONDS
         val scores = mutablePlayers.map { it.score }.sorted()
         player.score = if (scores.isEmpty()) 0.0 else scores[scores.size / 2]
+        // Basis-Feld darf wachsen, aber nie mitten in der Runde
+        // schrumpfen. Der aktuelle Radius folgt daraus + Schrumpfen.
+        baseFieldRadius = maxOf(
+            baseFieldRadius,
+            Balance.fieldRadiusFor(mutablePlayers.size + 1)
+        )
+        updateFieldRadius()
+        player.pos = lateSpawnPosition(random)
         mutablePlayers += player
-        // Feld darf wachsen, aber nie mitten in der Runde schrumpfen.
-        fieldRadius = maxOf(fieldRadius, Balance.fieldRadiusFor(mutablePlayers.size))
+    }
+
+    /** Freie Spawn-Position am Rand des aktuellen Felds. */
+    private fun lateSpawnPosition(random: Random): Vec2 {
+        val dist = (fieldRadius - Balance.PLAYER_RADIUS * 1.5)
+            .coerceAtLeast(0.0)
+        fun free(pos: Vec2): Boolean {
+            if (safeIsland != null && safeIsland.contains(pos)) {
+                return false
+            }
+            return obstacles.all {
+                pos.distanceTo(it.pos) >=
+                    it.radius + Balance.PLAYER_RADIUS
+            }
+        }
+        repeat(60) {
+            val angle = random.nextDouble() * 2.0 * Math.PI
+            val pos = Vec2(cos(angle) * dist, sin(angle) * dist)
+            if (free(pos)) return pos
+        }
+        // Deterministischer Winkel-Scan als Fallback.
+        var step = 0
+        while (step < 72) {
+            val angle = step * 2.0 * Math.PI / 72.0
+            val pos = Vec2(cos(angle) * dist, sin(angle) * dist)
+            if (free(pos)) return pos
+            step++
+        }
+        // Notfall (praktisch unmöglich): Mitte ist hindernisfrei.
+        return Vec2.ZERO
     }
 
     /**
@@ -132,9 +267,16 @@ class Game(
         if (stepDt == 0.0) return
         time += stepDt
 
+        // Schrumpfendes Feld: Radius folgt der Zeit, Figuren am
+        // Rand werden sanft nach innen geschoben (nie Ausscheiden).
+        updateFieldRadius()
+        players.forEach { clampToField(it) }
+
         players.forEach { player ->
             movePlayer(player, inputs[player.id] ?: PlayerInput(), stepDt)
         }
+        updateSafeIsland()
+        updatePowerUp()
         checkTouches()
         mode.onTick(this, stepDt)
 
@@ -144,6 +286,54 @@ class Game(
             modeReason != null -> finishNow(modeReason)
             time >= roundSeconds -> finishNow(EndReason.TIME_UP)
         }
+    }
+
+    /** Aktuellen Feldradius aus Basisradius + Schrumpf-Faktor setzen. */
+    private fun updateFieldRadius() {
+        fieldRadius = baseFieldRadius * shrinkFactor
+    }
+
+    /** Figur sanft in das aktuelle Feld schieben (Rand-Gleiten). */
+    private fun clampToField(player: PlayerState) {
+        val maxDist = (fieldRadius - Balance.PLAYER_RADIUS)
+            .coerceAtLeast(0.0)
+        val dist = player.pos.length
+        if (dist > maxDist && dist > 1e-9) {
+            player.pos = player.pos * (maxDist / dist)
+        }
+    }
+
+    /** Startposition aus Hindernis/Freimal herausschieben. */
+    private fun sanitizeSpawn(player: PlayerState) {
+        repeat(3) {
+            if (obstacles.isNotEmpty()) {
+                val resolved = resolveObstacleCollision(
+                    player.pos, player.vel, obstacles
+                )
+                player.pos = resolved.pos
+                player.vel = resolved.vel
+            }
+            val island = safeIsland
+            if (island != null && island.contains(player.pos)) {
+                val away = player.pos - island.pos
+                val direction = if (away.length < 1e-9) {
+                    // Inselmitte: Richtung Feldrand schieben.
+                    val fromCenter = island.pos.normalized()
+                    if (fromCenter == Vec2.ZERO) {
+                        Vec2(1.0, 0.0)
+                    } else {
+                        fromCenter
+                    }
+                } else {
+                    away.normalized()
+                }
+                player.pos = island.pos + direction *
+                    (island.radius + Balance.PLAYER_RADIUS + 0.5)
+            }
+            clampToField(player)
+        }
+        player.onSafeIsland = false
+        player.islandProtected = false
     }
 
     private fun movePlayer(player: PlayerState, input: PlayerInput, dt: Double) {
@@ -163,6 +353,10 @@ class Game(
         var speed = Balance.BASE_SPEED * mode.speedFactor(this, player)
         if (player.isSlowed(time)) speed *= Balance.SLOW_SPEED_FACTOR
         if (player.isDashing(time)) speed *= Balance.DASH_SPEED_FACTOR
+        // Turbo-Schuh: +25 %, stapelt sich mit Dash/Schrecksekunde.
+        if (player.isTurboActive(time)) {
+            speed *= Balance.TURBO_SPEED_FACTOR
+        }
 
         val targetVel = move * speed
         // Weiches Beschleunigen/Bremsen für ein niedliches Wusel-Gefühl.
@@ -170,11 +364,137 @@ class Game(
         player.vel = player.vel + (targetVel - player.vel) * blend
         player.pos = player.pos + player.vel * dt
 
+        // Hindernisse: herausgleiten statt hindurch (auch im Dash).
+        if (obstacles.isNotEmpty()) {
+            val resolved = resolveObstacleCollision(
+                player.pos, player.vel, obstacles
+            )
+            player.pos = resolved.pos
+            player.vel = resolved.vel
+        }
+
         // Am Feldrand entlanggleiten statt stecken zu bleiben.
-        val maxDist = fieldRadius - Balance.PLAYER_RADIUS
-        val dist = player.pos.length
-        if (dist > maxDist) {
-            player.pos = player.pos * (maxDist / dist)
+        clampToField(player)
+    }
+
+    /**
+     * Freimal 🏝️ pro Schritt: Betreten gibt Schutz (max. 3 s),
+     * danach Schutz weg, sanfter Schubs nach draußen und 2 s
+     * Abklingzeit. Erneuter Schutz erst nach Verlassen + Abklingzeit
+     * (wer in der Abklingzeit wieder draufsteht, ist ungeschützt
+     * und bekommt auch keinen Schutz nachträglich, solange er
+     * drauf bleibt). Versteinerte auf der Insel: kein Timer, kein
+     * Schubs – sie warten auf Befreiung (siehe checkTouches).
+     */
+    private fun updateSafeIsland() {
+        val island = safeIsland ?: return
+        players.forEach { player ->
+            val inside = island.contains(player.pos)
+            if (player.role == Role.FROZEN) {
+                player.onSafeIsland = inside
+                player.islandProtected = false
+                return@forEach
+            }
+            if (inside && !player.onSafeIsland) {
+                // Gerade betreten: Schutz nur ohne Abklingzeit.
+                if (time >= player.islandCooldownUntil) {
+                    player.islandProtected = true
+                    player.islandProtectionUntil =
+                        time + Balance.SAFE_ISLAND_MAX_SECONDS
+                } else {
+                    player.islandProtected = false
+                }
+            }
+            player.onSafeIsland = inside
+            if (!inside) {
+                player.islandProtected = false
+            } else if (player.islandProtected &&
+                time >= player.islandProtectionUntil
+            ) {
+                // Schutzzeit um: weg damit, sanft rausschubsen,
+                // Abklingzeit startet. Niemand scheidet aus.
+                player.islandProtected = false
+                player.islandCooldownUntil =
+                    time + Balance.SAFE_ISLAND_COOLDOWN_SECONDS
+                val away = player.pos - island.pos
+                val direction = when {
+                    away.length >= 1e-9 -> away.normalized()
+                    player.vel.length >= 1e-9 -> player.vel.normalized()
+                    island.pos.length >= 1e-9 -> island.pos.normalized()
+                    else -> Vec2(1.0, 0.0)
+                }
+                player.pos = island.pos + direction *
+                    (island.radius + Balance.PLAYER_RADIUS * 0.6)
+                player.vel += direction * Balance.SAFE_ISLAND_PUSH_SPEED
+                if (obstacles.isNotEmpty()) {
+                    val resolved = resolveObstacleCollision(
+                        player.pos, player.vel, obstacles
+                    )
+                    player.pos = resolved.pos
+                    player.vel = resolved.vel
+                }
+                clampToField(player)
+                player.onSafeIsland = island.contains(player.pos)
+            }
+        }
+    }
+
+    /**
+     * Power-ups ⭐ pro Schritt: alle ~15 s ein Sternchen an
+     * zufälliger freier Position (nicht in Hindernis/Freimal),
+     * maximal eins, verschwindet nach ~10 s. Einsammeln gibt
+     * zufällig Turbo-Schuh, Schutzschild oder Doppelpunkte;
+     * gleiche Art frischt die Dauer auf, verschiedene Arten
+     * dürfen gleichzeitig aktiv sein.
+     */
+    private fun updatePowerUp() {
+        if (!modifiers.powerUps) return
+        val current = powerUp
+        if (current != null && time >= current.expiresAt) {
+            powerUp = null
+        }
+        if (powerUp == null && time >= nextPowerUpAt &&
+            time < roundSeconds
+        ) {
+            val pos = ModifierPlacement.randomFreePosition(
+                fieldRadius, obstacles, safeIsland,
+                players.map { it.pos }, random
+            )
+            if (pos != null) {
+                val kind = PowerUpKind.entries[
+                    random.nextInt(PowerUpKind.entries.size)
+                ]
+                powerUp = FieldPowerUp(
+                    pos = pos,
+                    kind = kind,
+                    spawnedAt = time,
+                    expiresAt = time +
+                        Balance.POWER_UP_LIFETIME_SECONDS
+                )
+            }
+            // Nächstes Sternchen in ~15 s, egal ob eingesammelt
+            // oder verschwunden (fester Rhythmus ab Erscheinen).
+            nextPowerUpAt = time + Balance.POWER_UP_INTERVAL_SECONDS
+        }
+        val star = powerUp ?: return
+        val collector = players.firstOrNull { player ->
+            player.role != Role.FROZEN &&
+                player.pos.distanceTo(star.pos) <=
+                Balance.POWER_UP_PICKUP_DISTANCE
+        } ?: return
+        powerUp = null
+        grantPowerUp(collector, star.kind)
+        emit(GameEvent.PowerUpCollected(collector.id, star.kind))
+    }
+
+    /** Power-up-Effekt vergeben (Einsammeln; auch für Tests nutzbar). */
+    fun grantPowerUp(player: PlayerState, kind: PowerUpKind) {
+        when (kind) {
+            PowerUpKind.TURBO ->
+                player.turboUntil = time + Balance.TURBO_SECONDS
+            PowerUpKind.SHIELD -> player.hasShield = true
+            PowerUpKind.DOUBLE_POINTS -> player.doublePointsUntil =
+                time + Balance.DOUBLE_POINTS_SECONDS
         }
     }
 
@@ -184,15 +504,82 @@ class Game(
                 val a = players[i]
                 val b = players[j]
                 if (a.pos.distanceTo(b.pos) < Balance.CATCH_DISTANCE) {
-                    val touched = mode.onTouch(this, a, b) ||
-                        mode.onTouch(this, b, a)
-                    // Runde durch diese Berührung entschieden (z. B.
-                    // nur noch ein Läufer bei Infektion): keine
-                    // weiteren Berührungen in diesem Schritt zählen,
-                    // sonst ginge der letzte Läufer noch verloren.
-                    if (touched && mode.isRoundOver(this)) return
+                    if (touch(a, b)) {
+                        // Runde durch diese Berührung entschieden
+                        // (z. B. nur noch ein Läufer bei Infektion):
+                        // keine weiteren Berührungen in diesem
+                        // Schritt zählen, sonst ginge der letzte
+                        // Läufer noch verloren.
+                        if (mode.isRoundOver(this)) return
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * Eine Berührung mit Modifier-Regeln. Rückgabe true, wenn die
+     * Berührung eine Wirkung hatte (inkl. Schild-Abpraller).
+     *
+     * Freimal: Ist einer von beiden geschützt, passiert nichts –
+     * nicht fangbar/infizierbar/versteinbar, Krone nicht klaubar,
+     * Bombe nicht weitergebbar (sie tickt weiter), und der
+     * Geschützte kann auch selbst niemanden fangen/klauen/abgeben.
+     * Einzige Ausnahme: Versteinern-Befreiung – Versteinerte auf
+     * der Insel können befreit werden (Punkte nur, wenn der
+     * Befreier selbst nicht geschützt ist, siehe awardPoints).
+     */
+    private fun touch(a: PlayerState, b: PlayerState): Boolean {
+        if (a.islandProtected || b.islandProtected) {
+            val rescue = modeType == GameModeType.FREEZE &&
+                ((a.role == Role.RUNNER && b.role == Role.FROZEN) ||
+                    (b.role == Role.RUNNER && a.role == Role.FROZEN))
+            if (!rescue) return false
+            return mode.onTouch(this, a, b) || mode.onTouch(this, b, a)
+        }
+        // Schutzschild: prallt Fang/Infektion/Versteinern/Kronenklau
+        // ab, bevor der Modus etwas verändert. Immunität geht vor
+        // (dann wird das Schild nicht verbraucht). Bombe blockt
+        // das Schild bewusst nicht.
+        if (shieldBlocks(a, b)) return true
+        if (shieldBlocks(b, a)) return true
+        return mode.onTouch(this, a, b) || mode.onTouch(this, b, a)
+    }
+
+    /**
+     * Würde [attacker] gerade [victim] fangen/infizieren/
+     * versteinern oder ihm die Krone klauen – und hat [victim]
+     * ein Schutzschild? Dann: Schild verbraucht, kein
+     * Rollenwechsel, keine Punkte für den Angreifer, kurzer
+     * Schutz für [victim], Ereignis für Sound/Haptik.
+     */
+    private fun shieldBlocks(
+        attacker: PlayerState,
+        victim: PlayerState
+    ): Boolean {
+        if (!victim.hasShield) return false
+        val wouldHit = when (modeType) {
+            GameModeType.CLASSIC, GameModeType.INFECTION,
+            GameModeType.FREEZE ->
+                attacker.role == Role.CATCHER &&
+                    victim.role == Role.RUNNER &&
+                    !victim.isImmune(time)
+
+            GameModeType.CROWN ->
+                attacker.role == Role.RUNNER &&
+                    victim.role == Role.CROWN &&
+                    !victim.isImmune(time) &&
+                    !attacker.isImmune(time)
+
+            // Bombe ist kein Fang: Schild hilft hier nicht.
+            GameModeType.BOMB, GameModeType.PARTY -> false
+        }
+        if (!wouldHit) return false
+        victim.hasShield = false
+        victim.immuneUntil = maxOf(
+            victim.immuneUntil, time + Balance.SHIELD_PROTECT_SECONDS
+        )
+        emit(GameEvent.ShieldBlocked(attacker.id, victim.id))
+        return true
     }
 }

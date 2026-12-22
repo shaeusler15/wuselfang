@@ -61,7 +61,15 @@ enum class SoundId {
     ROUND_END_WIN,  // Podium, eigener Sieg (Jingle)
     ROUND_END,      // Podium, kein Sieg (freundlicher Jingle)
     TIME_TICK,      // letzte 10 Sekunden (leises Ticken)
-    CLICK           // Button-Klick (dezent)
+    CLICK,          // Button-Klick (dezent)
+    // Modifier-Ereignisse (Wiedergabe verdrahtet die UI):
+    POWERUP_TURBO,  // Turbo-Schuh eingesammelt (Flitz nach oben)
+    POWERUP_SHIELD, // Schutzschild eingesammelt (warmer Gong)
+    POWERUP_DOUBLE, // Doppelpunkte eingesammelt (Glitzer)
+    SHIELD_BLOCK,   // Schild prallt einen Fang ab (Boing)
+    SAFE_ISLAND,    // Freimal betreten (sanftes Plätschern)
+    SAFE_ISLAND_END,// Freimal-Schutz endet (kleines „Hopp!“)
+    FIELD_SHRINK    // Feld beginnt zu schrumpfen (Wirbel)
 }
 
 private fun note(
@@ -306,11 +314,90 @@ val EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
         "Klick",
         listOf(note(740.0, 0.00, 0.06, 0.22, Waveform.TRIANGLE, 620.0)),
         minIntervalSeconds = 0.08
+    ),
+    // Turbo-Schuh 👟: schneller Aufstieg mit Wusch.
+    SoundId.POWERUP_TURBO to SoundDef(
+        "Turbo-Schuh",
+        listOf(
+            note(600.0, 0.00, 0.28, 0.26, Waveform.NOISE, 1600.0),
+            note(523.25, 0.00, 0.16, 0.50, Waveform.TRIANGLE),
+            note(783.99, 0.08, 0.16, 0.52, Waveform.TRIANGLE),
+            note(1046.5, 0.16, 0.26, 0.55, Waveform.TRIANGLE)
+        ),
+        minIntervalSeconds = 0.25
+    ),
+    // Schutzschild 🛡️: warmer Gong, der stehen bleibt.
+    SoundId.POWERUP_SHIELD to SoundDef(
+        "Schutzschild",
+        listOf(
+            note(392.0, 0.00, 0.55, 0.55, Waveform.TRIANGLE),
+            note(587.33, 0.00, 0.50, 0.36),
+            note(783.99, 0.06, 0.44, 0.28)
+        ),
+        minIntervalSeconds = 0.25
+    ),
+    // Doppelpunkte ✨: doppeltes Glitzern.
+    SoundId.POWERUP_DOUBLE to SoundDef(
+        "Doppelpunkte",
+        listOf(
+            note(1046.5, 0.00, 0.14, 0.48),
+            note(1318.5, 0.07, 0.14, 0.48),
+            note(1046.5, 0.16, 0.14, 0.52),
+            note(1568.0, 0.23, 0.30, 0.52),
+            note(2093.0, 0.30, 0.26, 0.32)
+        ),
+        minIntervalSeconds = 0.25
+    ),
+    // Schild-Abpraller: federndes Boing, nicht erschreckend.
+    SoundId.SHIELD_BLOCK to SoundDef(
+        "Abgeprallt",
+        listOf(
+            note(320.0, 0.00, 0.30, 0.58, Waveform.TRIANGLE, 720.0),
+            note(720.0, 0.16, 0.22, 0.42, Waveform.TRIANGLE, 480.0),
+            note(1100.0, 0.02, 0.10, 0.24, Waveform.NOISE, 500.0)
+        ),
+        minIntervalSeconds = 0.25
+    ),
+    // Freimal 🏝️ betreten: sanftes Plätschern + warmer Ton.
+    SoundId.SAFE_ISLAND to SoundDef(
+        "Freimal",
+        listOf(
+            note(500.0, 0.00, 0.34, 0.20, Waveform.NOISE, 900.0),
+            note(659.25, 0.02, 0.30, 0.44),
+            note(880.0, 0.12, 0.36, 0.42)
+        ),
+        minIntervalSeconds = 0.3
+    ),
+    // Freimal-Schutz endet: kleines Hopp nach draußen.
+    SoundId.SAFE_ISLAND_END to SoundDef(
+        "Freimal vorbei",
+        listOf(
+            note(880.0, 0.00, 0.14, 0.42, Waveform.TRIANGLE, 659.25),
+            note(659.25, 0.10, 0.20, 0.40, Waveform.TRIANGLE, 523.25)
+        ),
+        minIntervalSeconds = 0.3
+    ),
+    // Schrumpfendes Feld 🌀 beginnt: leiser Wirbel abwärts.
+    SoundId.FIELD_SHRINK to SoundDef(
+        "Feld schrumpft",
+        listOf(
+            note(900.0, 0.00, 0.70, 0.24, Waveform.NOISE, 350.0),
+            note(783.99, 0.00, 0.34, 0.36, endFreq = 587.33),
+            note(587.33, 0.30, 0.40, 0.34, endFreq = 440.0)
+        ),
+        minIntervalSeconds = 1.0
     )
 )
 
 /** Sound zu einem Ereignis. */
 fun eventSound(id: SoundId): SoundDef = EVENT_SOUNDS.getValue(id)
+
+/** Einsammel-Sound je Power-up-Art (für die UI-Verdrahtung). */
+fun powerUpSoundId(kind: PowerUpKind): SoundId = when (kind) {
+    PowerUpKind.TURBO -> SoundId.POWERUP_TURBO
+    PowerUpKind.SHIELD -> SoundId.POWERUP_SHIELD
+    PowerUpKind.DOUBLE_POINTS -> SoundId.POWERUP_DOUBLE
+}
 
 /**
  * Vibrationsmuster: abwechselnd Pause/Vibration in Millisekunden
@@ -382,9 +469,25 @@ object Haptics {
         "Runde vorbei", longArrayOf(0, 70, 70, 70, 70, 140), strength = 0.8
     )
 
+    /** Power-up eingesammelt: fröhlich doppelt. */
+    val POWERUP = HapticPattern(
+        "Power-up", longArrayOf(0, 40, 50, 60), strength = 0.65
+    )
+
+    /** Schild-Abpraller: federnd, deutlich spürbar. */
+    val SHIELD_BLOCK = HapticPattern(
+        "Abgeprallt", longArrayOf(0, 90, 60, 50), strength = 0.85
+    )
+
+    /** Freimal betreten: sanfter Stups. */
+    val SAFE_ISLAND = HapticPattern(
+        "Freimal", longArrayOf(0, 35), strength = 0.45
+    )
+
     val ALL: List<HapticPattern> = listOf(
         CAUGHT_OTHER, CAUGHT_SELF, FREED, CROWN, BOMB, EXPLOSION,
-        DASH, COUNTDOWN_TICK, COUNTDOWN_GO, ROUND_END
+        DASH, COUNTDOWN_TICK, COUNTDOWN_GO, ROUND_END,
+        POWERUP, SHIELD_BLOCK, SAFE_ISLAND
     )
 }
 

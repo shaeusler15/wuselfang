@@ -6,6 +6,9 @@ import androidx.compose.runtime.setValue
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.GameModeType
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
+import com.github.shaeusler15.wuselfang.core.Obstacle
+import com.github.shaeusler15.wuselfang.core.SafeIsland
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Vec2
 import java.net.InetSocketAddress
@@ -48,7 +51,19 @@ class ClientSession(private val profile: PlayerProfile) {
         /** Start-Countdown vom Host (0 = kein Countdown/alter Host). */
         val countdownSeconds: Double = 0.0,
         /** Zählt jede gestartete Runde (Countdown-Anzeige neu starten). */
-        val roundStartCounter: Int = 0
+        val roundStartCounter: Int = 0,
+        /**
+         * Modifier-Auswahl des Hosts (Lobby) bzw. der laufenden
+         * Runde (Start). Alter Host: keine Modifier. Im Snapshot
+         * stehen sie zusätzlich als Wahrheit der laufenden Runde.
+         */
+        val modifiers: ModifierSettings = ModifierSettings.NONE,
+        /** Freimal der laufenden Runde (null = keins/alter Host). */
+        val safeIsland: SafeIsland? = null,
+        /** Hindernisse der laufenden Runde (leer = keine). */
+        val obstacles: List<Obstacle> = emptyList(),
+        /** Basis-Feldradius ohne Schrumpfen (0 = unbekannt). */
+        val baseFieldRadius: Double = 0.0
     )
 
     var state: State by mutableStateOf(State())
@@ -141,7 +156,8 @@ class ClientSession(private val profile: PlayerProfile) {
                         botSkill = message.botSkill,
                         mode = message.mode,
                         partyRound = message.partyRound,
-                        roundMode = message.roundMode
+                        roundMode = message.roundMode,
+                        modifiers = message.modifiers
                     )
                 }
 
@@ -159,14 +175,25 @@ class ClientSession(private val profile: PlayerProfile) {
                         nextMode = null,
                         message = null,
                         countdownSeconds = message.countdownSeconds,
-                        roundStartCounter = state.roundStartCounter + 1
+                        roundStartCounter = state.roundStartCounter + 1,
+                        modifiers = message.modifiers,
+                        safeIsland = message.safeIsland,
+                        obstacles = message.obstacles,
+                        baseFieldRadius = message.baseFieldRadius
                     )
                 }
 
                 is Protocol.Message.Snap -> {
                     state = state.copy(
                         snapshot = message.snapshot,
-                        snapshotAtNanos = System.nanoTime()
+                        snapshotAtNanos = System.nanoTime(),
+                        // Arena-Daten auch aus dem Snapshot übernehmen
+                        // (Späteinsteiger/robust gegen verpasstes Start).
+                        modifiers = message.snapshot.modifiers,
+                        safeIsland = message.snapshot.safeIsland,
+                        obstacles = message.snapshot.obstacles,
+                        baseFieldRadius =
+                            message.snapshot.baseFieldRadius
                     )
                 }
 
@@ -268,6 +295,46 @@ class ClientSession(private val profile: PlayerProfile) {
                     )
                 }
 
+                is Protocol.Message.PowerUpCollected -> {
+                    state = state.copy(
+                        catchCounter = if (
+                            message.playerId == state.ownId
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.playerId,
+                            targetId = message.playerId,
+                            freed = false,
+                            kind = NetEffectKind.POWERUP,
+                            powerUpKind = message.kind
+                        )
+                    )
+                }
+
+                is Protocol.Message.ShieldBlocked -> {
+                    state = state.copy(
+                        catchCounter = if (
+                            message.attackerId == state.ownId ||
+                            message.victimId == state.ownId
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.attackerId,
+                            targetId = message.victimId,
+                            freed = false,
+                            kind = NetEffectKind.SHIELD
+                        )
+                    )
+                }
+
                 is Protocol.Message.End -> {
                     state = state.copy(
                         phase = NetPhase.ENDED,
@@ -288,7 +355,10 @@ class ClientSession(private val profile: PlayerProfile) {
                         partyRound = 0,
                         totalRanking = emptyList(),
                         nextMode = null,
-                        countdownSeconds = 0.0
+                        countdownSeconds = 0.0,
+                        safeIsland = null,
+                        obstacles = emptyList(),
+                        baseFieldRadius = 0.0
                     )
                 }
 

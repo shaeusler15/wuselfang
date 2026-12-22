@@ -182,7 +182,7 @@ class ClassicMode : GameMode {
         if (a.role != Role.CATCHER || b.role != Role.RUNNER) return false
         if (b.isImmune(game.time)) return false
 
-        a.score += Balance.POINTS_PER_CATCH
+        game.awardPoints(a, Balance.POINTS_PER_CATCH)
         a.role = Role.RUNNER
         a.immuneUntil = game.time + Balance.IMMUNE_SECONDS
         b.role = Role.CATCHER
@@ -194,7 +194,7 @@ class ClassicMode : GameMode {
     override fun onTick(game: Game, dt: Double) {
         game.players.forEach { player ->
             if (player.role == Role.RUNNER) {
-                player.score += Balance.POINTS_PER_SURVIVAL_SECOND * dt
+                game.awardPoints(player, Balance.POINTS_PER_SURVIVAL_SECOND * dt)
             }
         }
     }
@@ -225,7 +225,7 @@ class InfectionMode : GameMode {
         if (a.role != Role.CATCHER || b.role != Role.RUNNER) return false
         if (b.isImmune(game.time)) return false
 
-        a.score += Balance.POINTS_PER_CATCH
+        game.awardPoints(a, Balance.POINTS_PER_CATCH)
         b.role = Role.CATCHER
         b.slowUntil = game.time + Balance.SLOW_SECONDS
         infections++
@@ -236,7 +236,7 @@ class InfectionMode : GameMode {
     override fun onTick(game: Game, dt: Double) {
         game.players.forEach { player ->
             if (player.role == Role.RUNNER) {
-                player.score += Balance.POINTS_PER_SURVIVAL_SECOND * dt
+                game.awardPoints(player, Balance.POINTS_PER_SURVIVAL_SECOND * dt)
             }
         }
     }
@@ -255,7 +255,7 @@ class InfectionMode : GameMode {
         if (reason != EndReason.ALL_INFECTED) return
         // Letzter Läufer wird gefeiert (im Duell gibt es keinen mehr).
         game.players.firstOrNull { it.role == Role.RUNNER }
-            ?.let { it.score += Balance.LAST_RUNNER_BONUS }
+            ?.let { game.awardPoints(it, Balance.LAST_RUNNER_BONUS) }
     }
 
     override fun onPlayerRemoved(game: Game, leaving: PlayerState, random: Random) {
@@ -302,7 +302,7 @@ class FreezeMode : GameMode {
         // Fänger versteinert Läufer.
         if (a.role == Role.CATCHER && b.role == Role.RUNNER) {
             if (b.isImmune(game.time)) return false
-            a.score += Balance.POINTS_PER_CATCH
+            game.awardPoints(a, Balance.POINTS_PER_CATCH)
             a.slowUntil = game.time + Balance.SLOW_SECONDS
             b.role = Role.FROZEN
             b.vel = Vec2.ZERO
@@ -311,7 +311,7 @@ class FreezeMode : GameMode {
         }
         // Läufer befreit Versteinerten durch Berührung.
         if (a.role == Role.RUNNER && b.role == Role.FROZEN) {
-            a.score += Balance.POINTS_PER_RESCUE
+            game.awardPoints(a, Balance.POINTS_PER_RESCUE)
             b.role = Role.RUNNER
             b.immuneUntil = game.time + Balance.FREED_IMMUNE_SECONDS
             game.emit(GameEvent.Freed(rescuerId = a.id, freedId = b.id))
@@ -323,7 +323,7 @@ class FreezeMode : GameMode {
     override fun onTick(game: Game, dt: Double) {
         game.players.forEach { player ->
             if (player.role == Role.RUNNER) {
-                player.score += Balance.POINTS_PER_SURVIVAL_SECOND * dt
+                game.awardPoints(player, Balance.POINTS_PER_SURVIVAL_SECOND * dt)
             }
         }
     }
@@ -338,11 +338,11 @@ class FreezeMode : GameMode {
         when (reason) {
             EndReason.ALL_FROZEN -> game.players
                 .filter { it.role == Role.CATCHER }
-                .forEach { it.score += Balance.ALL_FROZEN_BONUS }
+                .forEach { game.awardPoints(it, Balance.ALL_FROZEN_BONUS) }
 
             EndReason.TIME_UP -> game.players
                 .filter { it.role == Role.RUNNER }
-                .forEach { it.score += Balance.FREE_AT_TIME_UP_BONUS }
+                .forEach { game.awardPoints(it, Balance.FREE_AT_TIME_UP_BONUS) }
 
             else -> Unit
         }
@@ -393,7 +393,7 @@ class CrownMode : GameMode {
         // (z. B. Späteinsteiger) kann auch nicht klauen.
         if (b.isImmune(game.time) || a.isImmune(game.time)) return false
 
-        a.score += Balance.POINTS_PER_CROWN_STEAL
+        game.awardPoints(a, Balance.POINTS_PER_CROWN_STEAL)
         a.crownSteals++
         a.role = Role.CROWN
         a.immuneUntil = game.time + Balance.CROWN_PROTECT_SECONDS
@@ -405,8 +405,12 @@ class CrownMode : GameMode {
     override fun onTick(game: Game, dt: Double) {
         game.players.forEach { player ->
             if (player.role == Role.CROWN) {
-                player.score += Balance.CROWN_POINTS_PER_SECOND * dt
-                player.crownSeconds += dt
+                game.awardPoints(player, Balance.CROWN_POINTS_PER_SECOND * dt)
+                // Auf dem Freimal gibt es keine Punkte, also zählt
+                // die Zeit dort auch nicht als Kronenzeit.
+                if (!player.islandProtected) {
+                    player.crownSeconds += dt
+                }
             }
         }
     }
@@ -471,7 +475,7 @@ class BombMode(
         // nicht, geschützter Träger kann sie noch nicht abgeben.
         if (a.isImmune(game.time) || b.isImmune(game.time)) return false
 
-        a.score += Balance.POINTS_PER_BOMB_PASS
+        game.awardPoints(a, Balance.POINTS_PER_BOMB_PASS)
         a.bombPasses++
         a.role = Role.RUNNER
         b.role = Role.BOMB
@@ -483,7 +487,7 @@ class BombMode(
     override fun onTick(game: Game, dt: Double) {
         game.players.forEach { player ->
             if (player.role == Role.RUNNER) {
-                player.score += Balance.POINTS_PER_SURVIVAL_SECOND * dt
+                game.awardPoints(player, Balance.POINTS_PER_SURVIVAL_SECOND * dt)
             }
         }
         fuseLeftSeconds -= dt

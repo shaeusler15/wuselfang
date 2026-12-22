@@ -112,6 +112,25 @@ Dazu: Jeder stellt seinen eigenen **Fang-Effekt** ein (⭐ 🎉 💖 🫧 🍀
 umarmen. Figur und Name werden bei jedem App-Start neu gewürfelt und
 lassen sich im Editor anpassen, Sounds und Vibration sind abschaltbar.
 
+## 🎁 Extras (Spiel-Modifier)
+
+Vier Extras lassen sich in den Spiel-Einstellungen einzeln dazuschalten
+und mit jedem Modus kombinieren – auch im Party-Mix. Der Host wählt,
+alle sehen die Auswahl in der Lobby und oben im Spiel.
+
+- **Schrumpfendes Feld 🌀** – Ab der Hälfte der Rundenzeit wird die
+  Wiese langsam kleiner, bis sie am Ende nur noch etwa halb so groß
+  ist. Es wird eng!
+- **Freimal 🏝️** – Eine kleine Insel mit Palme: Wer draufsteht, ist
+  bis zu 3 Sekunden sicher – bekommt dort aber keine Punkte. Danach
+  heißt es runter von der Insel!
+- **Hindernisse 🌳** – Bäume und Steine stehen auf der Wiese. Man muss
+  drum herum – perfekt, um den Fänger auszutricksen.
+- **Power-ups ⭐** – Alle 15 Sekunden erscheint ein Sternchen. Wer es
+  einsammelt, bekommt zufällig einen Turbo-Schuh 👟 (5 Sekunden
+  schneller), ein Schutzschild 🛡️ (der nächste Fang prallt ab) oder
+  Doppelpunkte ✨ für 10 Sekunden.
+
 ## 🛠️ Für Entwickler
 
 Native Android-App (Kotlin + Jetpack Compose, Canvas-Arena, keine

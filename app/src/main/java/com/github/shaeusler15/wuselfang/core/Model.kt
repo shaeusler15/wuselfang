@@ -187,12 +187,85 @@ class PlayerState(
 
     var connected: Boolean = true
 
+    // ---------- Modifier-Zustände (siehe Modifiers.kt) ----------
+
+    /** Steht die Figur gerade physisch auf dem Freimal? */
+    var onSafeIsland: Boolean = false
+
+    /**
+     * Freimal-Schutz aktiv (max. 3 s): nicht fangbar/infizierbar/
+     * versteinbar, Krone nicht klaubar, keine Punkte, keine
+     * Bomben-Weitergabe. Danach Schutz weg + sanft rausgeschubst.
+     */
+    var islandProtected: Boolean = false
+
+    /** Spielzeit, bis zu der der Freimal-Schutz noch gilt. */
+    var islandProtectionUntil: Double = 0.0
+
+    /** Spielzeit, ab der das Freimal wieder Schutz geben darf. */
+    var islandCooldownUntil: Double = 0.0
+
+    /** Spielzeit, bis zu der der Turbo-Schuh wirkt (+25 %). */
+    var turboUntil: Double = 0.0
+
+    /** Spielzeit, bis zu der Doppelpunkte wirken. */
+    var doublePointsUntil: Double = 0.0
+
+    /** Schutzschild bereit (prallt den nächsten Fang o. ä. ab). */
+    var hasShield: Boolean = false
+
     /** Kronenklau-Statistik: Sekunden mit Krone / Klau-Aktionen. */
     var crownSeconds: Double = 0.0
     var crownSteals: Int = 0
 
     /** Bombenfangen-Statistik: erfolgreiche Weitergaben. */
     var bombPasses: Int = 0
+
+    /** Rest-Schutzzeit auf dem Freimal in Sekunden (0 = kein Schutz). */
+    fun islandProtectionLeft(now: Double): Double =
+        if (islandProtected) {
+            (islandProtectionUntil - now).coerceAtLeast(0.0)
+        } else {
+            0.0
+        }
+
+    /** Rest-Abklingzeit, bis das Freimal wieder schützt (0 = bereit). */
+    fun islandCooldownLeft(now: Double): Double =
+        (islandCooldownUntil - now).coerceAtLeast(0.0)
+
+    fun turboLeft(now: Double): Double =
+        (turboUntil - now).coerceAtLeast(0.0)
+
+    fun doublePointsLeft(now: Double): Double =
+        (doublePointsUntil - now).coerceAtLeast(0.0)
+
+    fun isTurboActive(now: Double): Boolean = now < turboUntil
+
+    fun isDoublePointsActive(now: Double): Boolean =
+        now < doublePointsUntil
+
+    /**
+     * Aktive Power-up-Effekte mit Restzeiten (für die UI).
+     * Schutzschild ohne Restzeit (null), weil er erst beim
+     * Abprallen verbraucht wird.
+     */
+    fun activePowerUps(now: Double): List<ActivePowerUpEffect> {
+        val result = mutableListOf<ActivePowerUpEffect>()
+        if (isTurboActive(now)) {
+            result += ActivePowerUpEffect(
+                PowerUpKind.TURBO, turboLeft(now)
+            )
+        }
+        if (hasShield) {
+            result += ActivePowerUpEffect(PowerUpKind.SHIELD, null)
+        }
+        if (isDoublePointsActive(now)) {
+            result += ActivePowerUpEffect(
+                PowerUpKind.DOUBLE_POINTS, doublePointsLeft(now)
+            )
+        }
+        return result
+    }
 
     fun isImmune(now: Double): Boolean = now < immuneUntil
     fun isSlowed(now: Double): Boolean = now < slowUntil
@@ -222,6 +295,22 @@ sealed interface GameEvent {
 
     /** Bombe explodiert: immer die 💣-Signatur-Animation. */
     data class BombExploded(val playerId: Int) : GameEvent
+
+    /** Power-up-Sternchen eingesammelt (Art für Sound/Anzeige). */
+    data class PowerUpCollected(
+        val playerId: Int,
+        val kind: PowerUpKind
+    ) : GameEvent
+
+    /**
+     * Schutzschild hat einen Fang/eine Infektion/ein Versteinern/
+     * einen Kronenklau abgeprallt: kein Rollenwechsel, Schild weg,
+     * [victimId] hat kurzen Schutz danach.
+     */
+    data class ShieldBlocked(
+        val attackerId: Int,
+        val victimId: Int
+    ) : GameEvent
 
     data object RoundOver : GameEvent
 }
@@ -309,6 +398,59 @@ object Balance {
     const val BOMB_SPEED_FACTOR = CATCHER_SPEED_FACTOR
 
     const val DEFAULT_ROUND_SECONDS = 90.0
+
+    // ---------- Modifier (siehe Modifiers.kt) ----------
+
+    /** Schrumpfen beginnt bei diesem Zeitanteil der Runde. */
+    const val SHRINK_START_FRACTION = 0.5
+
+    /** Feldradius-Faktor am Rundenende beim Schrumpfen (ca. 55 %). */
+    const val SHRINK_END_FACTOR = 0.55
+
+    /** Freimal-Insel: Radius (bei kleinem Feld bis zum Minimum). */
+    const val SAFE_ISLAND_RADIUS = 11.0
+    const val SAFE_ISLAND_MIN_RADIUS = 7.0
+
+    /** Freimal: maximal so lange Schutz am Stück. */
+    const val SAFE_ISLAND_MAX_SECONDS = 3.0
+
+    /** Freimal: Abklingzeit, bevor es wieder Schutz gibt. */
+    const val SAFE_ISLAND_COOLDOWN_SECONDS = 2.0
+
+    /** Freimal: sanfter Schubs nach draußen bei Schutz-Ende. */
+    const val SAFE_ISLAND_PUSH_SPEED = 18.0
+
+    /** Hindernisse: Radius-Bereich (Baum/Stein, feldabhängig). */
+    const val OBSTACLE_MIN_RADIUS = 4.5
+    const val OBSTACLE_MAX_RADIUS = 7.0
+
+    /** Bot-Steering: ab dieser Extra-Distanz um Hindernisse lenken. */
+    const val OBSTACLE_STEER_RANGE = 12.0
+
+    /** Platzierung: Mindestabstand zum Feldrand. */
+    const val ARENA_PLACEMENT_MARGIN = 1.5
+
+    /** Power-ups: alle so viele Sekunden ein neues Sternchen. */
+    const val POWER_UP_INTERVAL_SECONDS = 15.0
+
+    /** Power-ups: Sternchen verschwindet nach so vielen Sekunden. */
+    const val POWER_UP_LIFETIME_SECONDS = 10.0
+
+    /** Power-ups: Einsammel-Distanz (Figurenmitte zum Sternchen). */
+    const val POWER_UP_PICKUP_DISTANCE = PLAYER_RADIUS + 2.5
+
+    /** Power-ups: Mindestabstand des Sternchens zu Figuren. */
+    const val POWER_UP_PLAYER_GAP = 10.0
+
+    /** Turbo-Schuh: Dauer und Geschwindigkeitsbonus (+25 %). */
+    const val TURBO_SECONDS = 5.0
+    const val TURBO_SPEED_FACTOR = 1.25
+
+    /** Doppelpunkte: Dauer (Faktor ist fest 2). */
+    const val DOUBLE_POINTS_SECONDS = 10.0
+
+    /** Kurzer Schutz nach einem Schild-Abpraller. */
+    const val SHIELD_PROTECT_SECONDS = 1.5
 
     /** Rundendauer: Presets plus freie Einstellung in diesem Bereich. */
     const val MIN_ROUND_SECONDS = 30

@@ -9,8 +9,14 @@ import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.Mouth
+import com.github.shaeusler15.wuselfang.core.Obstacle
+import com.github.shaeusler15.wuselfang.core.ObstacleKind
+import com.github.shaeusler15.wuselfang.core.PowerUpKind
 import com.github.shaeusler15.wuselfang.core.Role
+import com.github.shaeusler15.wuselfang.core.SafeIsland
+import com.github.shaeusler15.wuselfang.core.Vec2
 import java.util.Base64
 import java.util.Locale
 
@@ -69,14 +75,44 @@ object Protocol {
          * Bombenfangen: Dringlichkeit der Bombe 0..1 (nur für die
          * Blinkfrequenz am Träger, keine Sekundenanzeige).
          */
-        val bombUrgency: Double = 0.0
+        val bombUrgency: Double = 0.0,
+        /** Freimal-Schutz aktiv (alter Host: false). */
+        val islandProtected: Boolean = false,
+        /** Rest-Schutzzeit auf dem Freimal in Sekunden. */
+        val islandProtectionLeft: Double = 0.0,
+        /** Rest-Abklingzeit des Freimals in Sekunden. */
+        val islandCooldownLeft: Double = 0.0,
+        /** Restzeit Turbo-Schuh in Sekunden (0 = keiner). */
+        val turboLeft: Double = 0.0,
+        /** Restzeit Doppelpunkte in Sekunden (0 = keine). */
+        val doublePointsLeft: Double = 0.0,
+        /** Schutzschild bereit (alter Host: false). */
+        val hasShield: Boolean = false
+    )
+
+    /** Power-up-Sternchen im Snapshot (Position, Art, Restzeit). */
+    data class PowerUpSnapshot(
+        val pos: Vec2,
+        val kind: PowerUpKind,
+        val remainingSeconds: Double
     )
 
     data class Snapshot(
         val time: Double,
         val timeLeft: Double,
+        /** Aktueller Feldradius (schrumpft ggf. mit der Zeit). */
         val fieldRadius: Double,
-        val players: List<SnapPlayer>
+        val players: List<SnapPlayer>,
+        /** Modifier dieser Runde (alter Host: keine). */
+        val modifiers: ModifierSettings = ModifierSettings.NONE,
+        /** Basis-Feldradius ohne Schrumpfen (alter Host: wie oben). */
+        val baseFieldRadius: Double = 0.0,
+        /** Freimal-Insel (null = kein Freimal/alter Host). */
+        val safeIsland: SafeIsland? = null,
+        /** Hindernisse (leer = keine/alter Host). */
+        val obstacles: List<Obstacle> = emptyList(),
+        /** Aktuelles Sternchen (null = keins da). */
+        val powerUp: PowerUpSnapshot? = null
     )
 
     data class RankEntry(
@@ -108,7 +144,9 @@ object Protocol {
             /** Party-Mix: laufende Rundennummer (0 = keine Party). */
             val partyRound: Int = 0,
             /** Party-Mix: Modus der laufenden Runde. */
-            val roundMode: GameModeType = GameModeType.CLASSIC
+            val roundMode: GameModeType = GameModeType.CLASSIC,
+            /** Gewählte Modifier des Hosts (alter Host: keine). */
+            val modifiers: ModifierSettings = ModifierSettings.NONE
         ) : Message
 
         data class Start(
@@ -124,7 +162,15 @@ object Protocol {
              * Start-Countdown in Sekunden (3 = „3…2…1…Los!“).
              * Alter Host sendet nichts = 0, Runde startet sofort.
              */
-            val countdownSeconds: Double = 0.0
+            val countdownSeconds: Double = 0.0,
+            /** Modifier dieser Runde (alter Host: keine). */
+            val modifiers: ModifierSettings = ModifierSettings.NONE,
+            /** Basis-Feldradius ohne Schrumpfen (alter Host: 0). */
+            val baseFieldRadius: Double = 0.0,
+            /** Freimal-Insel dieser Runde (null = keins). */
+            val safeIsland: SafeIsland? = null,
+            /** Hindernisse dieser Runde (leer = keine). */
+            val obstacles: List<Obstacle> = emptyList()
         ) : Message
 
         data class Snap(val snapshot: Snapshot) : Message
@@ -143,6 +189,18 @@ object Protocol {
 
         /** Bombe explodiert: 💣-Animation am Träger. */
         data class BombExploded(val playerId: Int) : Message
+
+        /** Power-up eingesammelt (alter Client ignoriert die Zeile). */
+        data class PowerUpCollected(
+            val playerId: Int,
+            val kind: PowerUpKind
+        ) : Message
+
+        /** Schild-Abpraller (alter Client ignoriert die Zeile). */
+        data class ShieldBlocked(
+            val attackerId: Int,
+            val victimId: Int
+        ) : Message
 
         data class End(
             val ranking: List<RankEntry>,
@@ -182,13 +240,18 @@ object Protocol {
             append('|').append(message.mode.ordinal)
             append('|').append(message.partyRound)
             append('|').append(message.roundMode.ordinal)
+            append('|').append(message.modifiers.toMask())
         }
 
         is Message.Start ->
             "START|${message.roundSeconds}|${fmt(message.fieldRadius)}" +
                 "|${message.mode.ordinal}|${message.partyRound}" +
                 "|${message.selectedMode.ordinal}" +
-                "|${fmt(message.countdownSeconds.coerceIn(0.0, 10.0))}"
+                "|${fmt(message.countdownSeconds.coerceIn(0.0, 10.0))}" +
+                "|${message.modifiers.toMask()}" +
+                "|${fmt(message.baseFieldRadius)}" +
+                "|${encodeIsland(message.safeIsland)}" +
+                "|${encodeObstacles(message.obstacles)}"
 
         is Message.Snap -> buildString {
             val s = message.snapshot
@@ -201,9 +264,23 @@ object Protocol {
                     if (p.immune) "1" else "0",
                     if (p.slowed) "1" else "0",
                     fmt(p.dashReadyIn),
-                    fmt(p.bombUrgency.coerceIn(0.0, 1.0))
+                    fmt(p.bombUrgency.coerceIn(0.0, 1.0)),
+                    // Modifier-Zustände hinten dran: alter
+                    // Client liest nur bis zur Dringlichkeit.
+                    if (p.islandProtected) "1" else "0",
+                    fmt(p.islandProtectionLeft.coerceAtLeast(0.0)),
+                    fmt(p.islandCooldownLeft.coerceAtLeast(0.0)),
+                    fmt(p.turboLeft.coerceAtLeast(0.0)),
+                    fmt(p.doublePointsLeft.coerceAtLeast(0.0)),
+                    if (p.hasShield) "1" else "0"
                 ).joinToString(",")
             })
+            // Arena-Zusatzfelder: alter Client ignoriert sie.
+            append('|').append(s.modifiers.toMask())
+            append('|').append(fmt(s.baseFieldRadius))
+            append('|').append(encodeIsland(s.safeIsland))
+            append('|').append(encodeObstacles(s.obstacles))
+            append('|').append(encodePowerUp(s.powerUp))
         }
 
         is Message.Caught -> "EVENT|CAUGHT|${message.catcherId}|${message.caughtId}"
@@ -218,6 +295,12 @@ object Protocol {
 
         is Message.BombExploded ->
             "EVENT|BOOM|${message.playerId}|${message.playerId}"
+
+        is Message.PowerUpCollected ->
+            "EVENT|POWERUP|${message.playerId}|${message.kind.ordinal}"
+
+        is Message.ShieldBlocked ->
+            "EVENT|SHIELD|${message.attackerId}|${message.victimId}"
 
         is Message.End -> buildString {
             append("END|")
@@ -293,9 +376,15 @@ object Protocol {
                     val roundMode = GameModeType.fromOrdinal(
                         parts.getOrNull(7)?.toIntOrNull()
                     )
+                    // Feld 8 (Modifier-Maske) optional: alter
+                    // Host = keine Modifier.
+                    val modifiers = ModifierSettings.fromMask(
+                        parts.getOrNull(8)?.toIntOrNull()
+                    )
                     Message.Lobby(
                         parts[1].toInt(), parts[2].toInt(), players,
-                        botSkill, mode, partyRound, roundMode
+                        botSkill, mode, partyRound, roundMode,
+                        modifiers
                     )
                 }
 
@@ -319,7 +408,18 @@ object Protocol {
                         countdownSeconds = parts.getOrNull(6)
                             ?.toDoubleOrNull()
                             ?.takeIf { it.isFinite() }
-                            ?.coerceIn(0.0, 10.0) ?: 0.0
+                            ?.coerceIn(0.0, 10.0) ?: 0.0,
+                        // Felder 7-10 (Modifier/Arena) optional:
+                        // alter Host = keine Modifier.
+                        modifiers = ModifierSettings.fromMask(
+                            parts.getOrNull(7)?.toIntOrNull()
+                        ),
+                        baseFieldRadius = parts.getOrNull(8)
+                            ?.toDoubleOrNull()
+                            ?.takeIf { it.isFinite() && it > 0.0 }
+                            ?: 0.0,
+                        safeIsland = decodeIsland(parts.getOrNull(9)),
+                        obstacles = decodeObstacles(parts.getOrNull(10))
                     )
                 }
 
@@ -346,16 +446,44 @@ object Protocol {
                                 // optional: alter Host = 0.
                                 bombUrgency = f.getOrNull(10)
                                     ?.toDoubleOrNull()
-                                    ?.coerceIn(0.0, 1.0) ?: 0.0
+                                    ?.coerceIn(0.0, 1.0) ?: 0.0,
+                                // Felder 11-16 (Modifier) optional:
+                                // alter Host = keine Effekte.
+                                islandProtected = f.getOrNull(11) == "1",
+                                islandProtectionLeft =
+                                    decodeSeconds(f.getOrNull(12)),
+                                islandCooldownLeft =
+                                    decodeSeconds(f.getOrNull(13)),
+                                turboLeft = decodeSeconds(f.getOrNull(14)),
+                                doublePointsLeft =
+                                    decodeSeconds(f.getOrNull(15)),
+                                hasShield = f.getOrNull(16) == "1"
                             )
                         }
                     }
+                    val fieldRadius = parts[3].toDouble()
                     Message.Snap(
                         Snapshot(
                             time = parts[1].toDouble(),
                             timeLeft = parts[2].toDouble(),
-                            fieldRadius = parts[3].toDouble(),
-                            players = players
+                            fieldRadius = fieldRadius,
+                            players = players,
+                            // Felder 5-9 (Modifier/Arena) optional:
+                            // alter Host = keine Modifier, Basis
+                            // ist dann der aktuelle Radius.
+                            modifiers = ModifierSettings.fromMask(
+                                parts.getOrNull(5)?.toIntOrNull()
+                            ),
+                            baseFieldRadius = parts.getOrNull(6)
+                                ?.toDoubleOrNull()
+                                ?.takeIf { it.isFinite() && it > 0.0 }
+                                ?: fieldRadius,
+                            safeIsland =
+                                decodeIsland(parts.getOrNull(7)),
+                            obstacles =
+                                decodeObstacles(parts.getOrNull(8)),
+                            powerUp =
+                                decodePowerUp(parts.getOrNull(9))
                         )
                     )
                 }
@@ -368,6 +496,17 @@ object Protocol {
                         "CROWN" -> Message.CrownStolen(parts[2].toInt(), parts[3].toInt())
                         "BOMB" -> Message.BombPassed(parts[2].toInt(), parts[3].toInt())
                         "BOOM" -> Message.BombExploded(parts[2].toInt())
+                        "POWERUP" -> {
+                            val kind = parts[3].toIntOrNull()
+                                ?.let { PowerUpKind.entries.getOrNull(it) }
+                                ?: return null
+                            Message.PowerUpCollected(
+                                parts[2].toInt(), kind
+                            )
+                        }
+                        "SHIELD" -> Message.ShieldBlocked(
+                            parts[2].toInt(), parts[3].toInt()
+                        )
                         // Unbekannte Events ignorieren (neuerer Host).
                         else -> null
                     }
@@ -409,6 +548,97 @@ object Protocol {
     }
 
     // ---------- Helfer ----------
+
+    /** Sekunden-Feld sicher lesen (fehlend/kaputt = 0, nie negativ). */
+    private fun decodeSeconds(text: String?): Double =
+        text?.toDoubleOrNull()
+            ?.takeIf { it.isFinite() }
+            ?.coerceIn(0.0, 3600.0) ?: 0.0
+
+    /** Insel als "x,y,radius", "-" = keine. */
+    private fun encodeIsland(island: SafeIsland?): String =
+        if (island == null) {
+            "-"
+        } else {
+            listOf(
+                fmt(island.pos.x), fmt(island.pos.y),
+                fmt(island.radius)
+            ).joinToString(",")
+        }
+
+    private fun decodeIsland(text: String?): SafeIsland? {
+        if (text.isNullOrEmpty() || text == "-") return null
+        val f = text.split(",")
+        if (f.size < 3) return null
+        val x = f[0].toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?: return null
+        val y = f[1].toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?: return null
+        val radius = f[2].toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        return SafeIsland(Vec2(x, y), radius.coerceIn(1.0, 40.0))
+    }
+
+    /** Hindernisse als "x,y,radius,art;...", "-" = keine. */
+    private fun encodeObstacles(obstacles: List<Obstacle>): String =
+        if (obstacles.isEmpty()) {
+            "-"
+        } else {
+            obstacles.joinToString(";") { obstacle ->
+                listOf(
+                    fmt(obstacle.pos.x), fmt(obstacle.pos.y),
+                    fmt(obstacle.radius),
+                    obstacle.kind.ordinal.toString()
+                ).joinToString(",")
+            }
+        }
+
+    private fun decodeObstacles(text: String?): List<Obstacle> {
+        if (text.isNullOrEmpty() || text == "-") return emptyList()
+        // Kaputte Einträge überspringen statt Snapshot zu verlieren.
+        return text.split(";").mapNotNull { entry ->
+            val f = entry.split(",")
+            if (f.size < 4) return@mapNotNull null
+            val x = f[0].toDoubleOrNull()?.takeIf { it.isFinite() }
+                ?: return@mapNotNull null
+            val y = f[1].toDoubleOrNull()?.takeIf { it.isFinite() }
+                ?: return@mapNotNull null
+            val radius = f[2].toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it > 0.0 }
+                ?: return@mapNotNull null
+            val kind = f[3].toIntOrNull()
+                ?.let { ObstacleKind.entries.getOrNull(it) }
+                ?: ObstacleKind.TREE
+            Obstacle(Vec2(x, y), radius.coerceIn(1.0, 30.0), kind)
+        }
+    }
+
+    /** Sternchen als "x,y,art,restsekunden", "-" = keins. */
+    private fun encodePowerUp(powerUp: PowerUpSnapshot?): String =
+        if (powerUp == null) {
+            "-"
+        } else {
+            listOf(
+                fmt(powerUp.pos.x), fmt(powerUp.pos.y),
+                powerUp.kind.ordinal.toString(),
+                fmt(powerUp.remainingSeconds.coerceAtLeast(0.0))
+            ).joinToString(",")
+        }
+
+    private fun decodePowerUp(text: String?): PowerUpSnapshot? {
+        if (text.isNullOrEmpty() || text == "-") return null
+        val f = text.split(",")
+        if (f.size < 4) return null
+        val x = f[0].toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?: return null
+        val y = f[1].toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?: return null
+        val kind = f[2].toIntOrNull()
+            ?.let { PowerUpKind.entries.getOrNull(it) } ?: return null
+        return PowerUpSnapshot(
+            Vec2(x, y), kind, decodeSeconds(f[3])
+        )
+    }
 
     private fun encodeRankEntry(entry: RankEntry): String = listOf(
         entry.id.toString(),

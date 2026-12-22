@@ -145,7 +145,7 @@ private fun ProfileHome(
             )
             // Versionsanzeige, damit klar ist, welche Version läuft.
             Text(
-                text = "v0.5.0",
+                text = "v0.6.0",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF5D5348),
@@ -201,7 +201,12 @@ private fun ProfileHome(
             title = "Spiel-Einstellungen ⚙️",
             subtitle = "${stored.gameMode.displayName} · " +
                 "${formatRoundDuration(stored.roundSeconds)} · " +
-                "${stored.botCount} Bots (${stored.botSkill.label})",
+                "${stored.botCount} Bots (${stored.botSkill.label})" +
+                if (stored.modifiers.anyEnabled) {
+                    " · ${stored.modifiers.emojiSummary()}"
+                } else {
+                    ""
+                },
             onClick = { onOpenSection(ProfileSection.GAME) }
         )
         EntryRow(
@@ -487,6 +492,19 @@ private fun GameSettingsScreen(
                 onSelect = { onChange(stored.copy(gameMode = it)) }
             )
 
+            SectionLabel("Extras 🎁")
+            Text(
+                "Einzeln schaltbar und mit jedem Modus kombinierbar " +
+                    "(auch Party-Mix). Gilt fürs Training und als " +
+                    "Startwert in der Host-Lobby.",
+                fontSize = 14.sp,
+                color = Color(0xFF5D5348)
+            )
+            ModifierPicker(
+                modifiers = stored.modifiers,
+                onChange = { onChange(stored.copy(modifiers = it)) }
+            )
+
             SectionLabel("Rundendauer")
             RoundDurationPicker(
                 roundSeconds = stored.roundSeconds,
@@ -591,7 +609,7 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.weight(1f))
         Text(
-            "Wuselfang v0.5.0 🐾",
+            "Wuselfang v0.6.0 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )

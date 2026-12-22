@@ -18,6 +18,7 @@ import com.github.shaeusler15.wuselfang.core.SoundRateLimiter
 import com.github.shaeusler15.wuselfang.core.Waveform
 import com.github.shaeusler15.wuselfang.core.catchEffectSound
 import com.github.shaeusler15.wuselfang.core.eventSound
+import com.github.shaeusler15.wuselfang.core.powerUpSoundId
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -251,6 +252,23 @@ class FeedbackPlayer(context: Context) {
                 val own = event.playerId == ownId
                 play(SoundId.BOMB_EXPLODE, if (own) 1.0 else 0.55)
                 if (own) vibrate(Haptics.EXPLOSION)
+            }
+
+            is GameEvent.PowerUpCollected -> {
+                // Eigener Stern voll (Sound + Haptik), fremder nur
+                // leise – sonst vibriert es bei jedem Bot-Stern.
+                val own = event.playerId == ownId
+                play(powerUpSoundId(event.kind), if (own) 1.0 else 0.35)
+                if (own) vibrate(Haptics.POWERUP)
+            }
+
+            is GameEvent.ShieldBlocked -> {
+                // Abpraller: Opfer und Angreifer spüren ihn, alle
+                // anderen hören ihn nur leise.
+                val own = event.attackerId == ownId ||
+                    event.victimId == ownId
+                play(SoundId.SHIELD_BLOCK, if (own) 1.0 else 0.4)
+                if (own) vibrate(Haptics.SHIELD_BLOCK)
             }
 
             GameEvent.RoundOver -> Unit

@@ -1,5 +1,7 @@
 package com.github.shaeusler15.wuselfang.net
 
+import com.github.shaeusler15.wuselfang.core.PowerUpKind
+
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.InputStreamReader
@@ -18,7 +20,13 @@ enum class NetPhase {
 }
 
 /** Art eines Netz-Ereignisses (für Animation, Sound, Haptik). */
-enum class NetEffectKind { CAUGHT, FREED, CROWN, BOMB_PASS, BOOM }
+enum class NetEffectKind {
+    CAUGHT, FREED, CROWN, BOMB_PASS, BOOM,
+    /** Power-up eingesammelt ([NetEffectEvent.powerUpKind]). */
+    POWERUP,
+    /** Schutzschild hat einen Fang o. ä. abgeprallt. */
+    SHIELD
+}
 
 /**
  * Fang-/Befreiungs-Ereignis für die UI (Emoji-Animation + Haptik).
@@ -37,7 +45,9 @@ data class NetEffectEvent(
      */
     val effectOverrideIndex: Int? = null,
     /** Was passiert ist (Sound/Haptik-Auswahl in der UI). */
-    val kind: NetEffectKind = NetEffectKind.CAUGHT
+    val kind: NetEffectKind = NetEffectKind.CAUGHT,
+    /** Bei POWERUP: welche Art eingesammelt wurde, sonst null. */
+    val powerUpKind: PowerUpKind? = null
 )
 
 /**

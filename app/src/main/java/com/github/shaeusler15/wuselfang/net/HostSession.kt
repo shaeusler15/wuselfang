@@ -10,6 +10,9 @@ import com.github.shaeusler15.wuselfang.core.Game
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.GameEvent
 import com.github.shaeusler15.wuselfang.core.GamePhase
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
+import com.github.shaeusler15.wuselfang.core.Obstacle
+import com.github.shaeusler15.wuselfang.core.SafeIsland
 import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.PartySession
@@ -39,7 +42,8 @@ class HostSession(
     initialBotSkill: BotSkill = BotSkill.FLOTT,
     initialMode: GameModeType = GameModeType.CLASSIC,
     // Nur für Tests abweichend: 0 = Runde startet ohne Countdown.
-    private val countdownSeconds: Double = RoundCountdown.DURATION_SECONDS
+    private val countdownSeconds: Double = RoundCountdown.DURATION_SECONDS,
+    initialModifiers: ModifierSettings = ModifierSettings.NONE
 ) {
 
     data class State(
@@ -71,11 +75,26 @@ class HostSession(
         /** Start-Countdown Restzeit (0 = Runde läuft). */
         val countdownSeconds: Double = 0.0,
         /** Zählt jede gestartete Runde (Countdown-Anzeige neu starten). */
-        val roundStartCounter: Int = 0
+        val roundStartCounter: Int = 0,
+        /**
+         * Gewählte Modifier (Lobby-Auswahl; gilt ab nächster Runde,
+         * wenn mitten in einer Runde geändert). Die Modifier der
+         * laufenden Runde stehen zusätzlich im Snapshot.
+         */
+        val modifiers: ModifierSettings = ModifierSettings.NONE,
+        /** Freimal der laufenden Runde (null = keins). */
+        val safeIsland: SafeIsland? = null,
+        /** Hindernisse der laufenden Runde (leer = keine). */
+        val obstacles: List<Obstacle> = emptyList(),
+        /** Basis-Feldradius ohne Schrumpfen (0 = keine Runde). */
+        val baseFieldRadius: Double = 0.0
     )
 
     var state: State by mutableStateOf(
-        State(botSkill = initialBotSkill, mode = initialMode)
+        State(
+            botSkill = initialBotSkill, mode = initialMode,
+            modifiers = initialModifiers
+        )
     )
         private set
 
@@ -162,6 +181,18 @@ class HostSession(
         broadcastLobby()
     }
 
+    /**
+     * Modifier-Auswahl setzen (einzeln schaltbar, kombinierbar
+     * mit jedem Modus inkl. Party-Mix). Wirkt ab der nächsten
+     * Runde; Clients sehen die Auswahl per Lobby-Update.
+     */
+    fun setModifiers(modifiers: ModifierSettings) {
+        synchronized(lock) {
+            state = state.copy(modifiers = modifiers)
+        }
+        broadcastLobby()
+    }
+
     fun setBotSkill(skill: BotSkill) {
         synchronized(lock) {
             state = state.copy(botSkill = skill)
@@ -226,7 +257,8 @@ class HostSession(
                 actualMode = state.mode
             }
             val newGame = Game(
-                all, actualMode.create(), state.roundSeconds.toDouble(), random
+                all, actualMode.create(), state.roundSeconds.toDouble(),
+                random, modifiers = state.modifiers
             )
             game = newGame
             countdownRemaining = countdownSeconds.coerceAtLeast(0.0)
@@ -240,7 +272,10 @@ class HostSession(
                 nextMode = null,
                 message = null,
                 countdownSeconds = countdownRemaining,
-                roundStartCounter = state.roundStartCounter + 1
+                roundStartCounter = state.roundStartCounter + 1,
+                safeIsland = newGame.safeIsland,
+                obstacles = newGame.obstacles,
+                baseFieldRadius = newGame.baseFieldRadius
             )
             broadcastLocked(lobbyMessage())
             broadcastLocked(
@@ -248,7 +283,11 @@ class HostSession(
                     state.roundSeconds, newGame.fieldRadius, actualMode,
                     partyRound = state.partyRound,
                     selectedMode = state.mode,
-                    countdownSeconds = countdownRemaining
+                    countdownSeconds = countdownRemaining,
+                    modifiers = newGame.modifiers,
+                    baseFieldRadius = newGame.baseFieldRadius,
+                    safeIsland = newGame.safeIsland,
+                    obstacles = newGame.obstacles
                 )
             )
             broadcastLocked(Protocol.Message.Snap(snapshotOf(newGame)))
@@ -269,7 +308,10 @@ class HostSession(
                 partyRound = 0,
                 totalRanking = emptyList(),
                 nextMode = null,
-                countdownSeconds = 0.0
+                countdownSeconds = 0.0,
+                safeIsland = null,
+                obstacles = emptyList(),
+                baseFieldRadius = 0.0
             )
             countdownRemaining = 0.0
             broadcastLocked(Protocol.Message.ToLobby)
@@ -396,7 +438,11 @@ class HostSession(
                         state.roundMode,
                         partyRound = state.partyRound,
                         selectedMode = state.mode,
-                        countdownSeconds = countdownRemaining
+                        countdownSeconds = countdownRemaining,
+                        modifiers = currentGame.modifiers,
+                        baseFieldRadius = currentGame.baseFieldRadius,
+                        safeIsland = currentGame.safeIsland,
+                        obstacles = currentGame.obstacles
                     )
                 )
                 client.connection.send(Protocol.Message.Snap(snapshotOf(currentGame)))
@@ -655,6 +701,54 @@ class HostSession(
                     )
                 }
 
+                is GameEvent.PowerUpCollected -> {
+                    broadcastLocked(
+                        Protocol.Message.PowerUpCollected(
+                            event.playerId, event.kind
+                        )
+                    )
+                    state = state.copy(
+                        catchCounter = if (event.playerId == HOST_ID) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.playerId,
+                            targetId = event.playerId,
+                            freed = false,
+                            kind = NetEffectKind.POWERUP,
+                            powerUpKind = event.kind
+                        )
+                    )
+                }
+
+                is GameEvent.ShieldBlocked -> {
+                    broadcastLocked(
+                        Protocol.Message.ShieldBlocked(
+                            event.attackerId, event.victimId
+                        )
+                    )
+                    state = state.copy(
+                        catchCounter = if (
+                            event.attackerId == HOST_ID ||
+                            event.victimId == HOST_ID
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.attackerId,
+                            targetId = event.victimId,
+                            freed = false,
+                            kind = NetEffectKind.SHIELD
+                        )
+                    )
+                }
+
                 GameEvent.RoundOver -> Unit
             }
         }
@@ -753,7 +847,28 @@ class HostSession(
                     currentGame.bombUrgency
                 } else {
                     0.0
-                }
+                },
+                islandProtected = player.islandProtected,
+                islandProtectionLeft =
+                    player.islandProtectionLeft(currentGame.time),
+                islandCooldownLeft =
+                    player.islandCooldownLeft(currentGame.time),
+                turboLeft = player.turboLeft(currentGame.time),
+                doublePointsLeft =
+                    player.doublePointsLeft(currentGame.time),
+                hasShield = player.hasShield
+            )
+        },
+        modifiers = currentGame.modifiers,
+        baseFieldRadius = currentGame.baseFieldRadius,
+        safeIsland = currentGame.safeIsland,
+        obstacles = currentGame.obstacles,
+        powerUp = currentGame.powerUp?.let { star ->
+            Protocol.PowerUpSnapshot(
+                pos = star.pos,
+                kind = star.kind,
+                remainingSeconds =
+                    star.remainingSeconds(currentGame.time)
             )
         }
     )
@@ -763,7 +878,8 @@ class HostSession(
             state.roundSeconds, state.botCount, state.players,
             state.botSkill, state.mode,
             partyRound = state.partyRound,
-            roundMode = state.roundMode
+            roundMode = state.roundMode,
+            modifiers = state.modifiers
         )
 
     private fun broadcastLobby() {

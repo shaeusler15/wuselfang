@@ -129,7 +129,7 @@ class BotController(
     }
 
     private fun decide(game: Game, bot: PlayerState, brain: BotBrain): PlayerInput {
-        return when (bot.role) {
+        val base = when (bot.role) {
             // Versteinerte Bots stehen still und warten auf Rettung.
             Role.FROZEN -> PlayerInput()
             // Fänger und Infizierte jagen Läufer.
@@ -150,6 +150,215 @@ class BotController(
                 else -> rescueOrFlee(game, bot, brain)
             }
         }
+        return applyModifiers(game, bot, base)
+    }
+
+    /**
+     * Modifier-Verhalten der Bots (nur wenn aktiv, sonst bleibt
+     * die bisherige Entscheidung unverändert):
+     * - Freimal: bei naher Gefahr zur Insel, rechtzeitig wieder
+     *   runter (vor Schutz-Ende oder wenn die Gefahr weg ist),
+     *   Fänger/Bombenträger bleiben nicht drauf (bringt nichts).
+     * - Power-ups: Sternchen einsammeln, wenn es nah ist und
+     *   keine akute Flucht/Jagd läuft.
+     * - Hindernisse: Richtung tangential um Bäume/Steine lenken.
+     * - Schrumpfendes Feld: aktuellen Rand respektieren (die
+     *   Flucht-Logik nutzt schon den aktuellen Feldradius, hier
+     *   kommt noch ein sanfter Zug nach innen nahe am Rand dazu).
+     */
+    private fun applyModifiers(
+        game: Game,
+        bot: PlayerState,
+        base: PlayerInput
+    ): PlayerInput {
+        if (!game.modifiers.anyEnabled || bot.role == Role.FROZEN) {
+            return base
+        }
+        var move = base.move
+        var dash = base.dash
+        val islandInput = islandDecision(game, bot)
+        if (islandInput != null) {
+            move = islandInput.move
+            dash = islandInput.dash
+        } else {
+            val powerUpInput = powerUpDecision(game, bot)
+            if (powerUpInput != null) {
+                move = powerUpInput.move
+                dash = powerUpInput.dash
+            }
+        }
+        if (game.obstacles.isNotEmpty() && move.length > 1e-9) {
+            move = steerAroundObstacles(bot.pos, move, game.obstacles)
+        }
+        if (game.modifiers.shrinkingField) {
+            val distFromCenter = bot.pos.length
+            val edgeStart = game.fieldRadius * 0.82
+            if (distFromCenter > edgeStart && distFromCenter > 1e-9) {
+                val pull = ((distFromCenter - edgeStart) /
+                    (game.fieldRadius * 0.18).coerceAtLeast(1.0))
+                    .coerceIn(0.0, 1.0)
+                move += (Vec2.ZERO - bot.pos).normalized() * pull
+            }
+        }
+        if (move.length < 1e-9) return PlayerInput()
+        // Kleine Bewegungen (auf der Insel stehen bleiben) nicht
+        // auf volle Stärke normieren, sonst zappelt die Figur.
+        val finalMove = if (move.length < 0.25) {
+            move
+        } else {
+            move.normalized() * skill.moveStrength
+        }
+        return PlayerInput(move = finalMove, dash = dash)
+    }
+
+    /** Nächste Bedrohung für einen fliehenden Bot (null = Jäger). */
+    private fun threatFor(game: Game, bot: PlayerState): PlayerState? {
+        val predicate: (PlayerState) -> Boolean = when (bot.role) {
+            Role.CROWN -> { it: PlayerState -> it.role == Role.RUNNER }
+            Role.RUNNER -> when (game.modeType) {
+                GameModeType.BOMB -> { it: PlayerState ->
+                    it.role == Role.BOMB
+                }
+                GameModeType.CROWN -> return null
+                else -> { it: PlayerState -> it.role == Role.CATCHER }
+            }
+            else -> return null
+        }
+        return game.players
+            .filter { it.id != bot.id && predicate(it) }
+            .minByOrNull { it.pos.distanceTo(bot.pos) }
+    }
+
+    /**
+     * Freimal-Entscheidung oder null (normale Logik weiter).
+     * Siehe [applyModifiers].
+     */
+    private fun islandDecision(
+        game: Game,
+        bot: PlayerState
+    ): PlayerInput? {
+        val island = game.safeIsland ?: return null
+        val threat = threatFor(game, bot)
+        val threatDistance = threat?.pos?.distanceTo(bot.pos)
+            ?: Double.MAX_VALUE
+        if (bot.islandProtected) {
+            val leaveInTime =
+                bot.islandProtectionLeft(game.time) < 0.8
+            val dangerGone = threat == null || threatDistance > 34.0 ||
+                (bot.role == Role.CROWN && threatDistance > 20.0)
+            if (!leaveInTime && !dangerGone) {
+                // Sicher: nahe der Inselmitte bleiben, nicht zappeln.
+                val toCenter = island.pos - bot.pos
+                val strength = (toCenter.length / island.radius)
+                    .coerceIn(0.0, 0.35)
+                return PlayerInput(
+                    move = toCenter.normalized() * strength
+                )
+            }
+            // Rechtzeitig runter, weg von der Gefahr (ggf. über
+            // die Insel zur anderen Seite statt der Gefahr entgegen).
+            var direction = (bot.pos - island.pos).normalized() * 0.4
+            if (threat != null) {
+                direction += (bot.pos - threat.pos).normalized() * 1.2
+            }
+            if (direction.length < 1e-9) direction = Vec2(1.0, 0.0)
+            val dash = threatDistance < skill.fleeDashDistance &&
+                bot.dashReady(game.time) &&
+                random.nextDouble() < skill.fleeDashChance
+            return PlayerInput(
+                move = direction.normalized() * skill.moveStrength,
+                dash = dash
+            )
+        }
+        if (bot.onSafeIsland) {
+            // Ungeschützt auf der Insel (Abklingzeit oder Jäger):
+            // runter, hier gibt es nichts zu holen. Ausnahme:
+            // Versteinerter auf der Insel wird gerade befreit.
+            val rescuing = game.modeType == GameModeType.FREEZE &&
+                bot.role == Role.RUNNER && game.players.any {
+                    it.role == Role.FROZEN && it.onSafeIsland &&
+                        it.pos.distanceTo(bot.pos) <
+                        Balance.CATCH_DISTANCE + 6.0
+                }
+            if (rescuing) return null
+            var direction = (bot.pos - island.pos).normalized()
+            if (direction.length < 1e-9 && threat != null) {
+                direction = (bot.pos - threat.pos).normalized()
+            }
+            if (direction.length < 1e-9) direction = Vec2(1.0, 0.0)
+            return PlayerInput(
+                move = direction.normalized() * skill.moveStrength
+            )
+        }
+        // Nicht auf der Insel: nur Fliehende suchen Schutz, und
+        // nur bei naher Gefahr und erreichbarer Insel.
+        if (threat == null) return null
+        if (bot.islandCooldownLeft(game.time) > 0.0) return null
+        val islandDistance = bot.pos.distanceTo(island.pos)
+        val dangerNear = threatDistance < 30.0
+        val reachable = islandDistance < 44.0 &&
+            islandDistance < threatDistance * 1.7 + 12.0
+        if (!dangerNear || !reachable) return null
+        val dash = islandDistance > 16.0 && threatDistance < 18.0 &&
+            bot.dashReady(game.time) &&
+            random.nextDouble() < skill.fleeDashChance
+        return PlayerInput(
+            move = (island.pos - bot.pos).normalized() *
+                skill.moveStrength,
+            dash = dash
+        )
+    }
+
+    /**
+     * Power-up-Entscheidung oder null. Bots holen das Sternchen,
+     * wenn es nah ist, sie den Effekt noch brauchen und keine
+     * akute Flucht (Bedrohung nah) oder Jagd (Ziel nah, Bombe
+     * dringend) läuft.
+     */
+    private fun powerUpDecision(
+        game: Game,
+        bot: PlayerState
+    ): PlayerInput? {
+        val star = game.powerUp ?: return null
+        if (bot.islandProtected) return null
+        val distance = bot.pos.distanceTo(star.pos)
+        if (distance > 32.0) return null
+        val alreadyHas = when (star.kind) {
+            PowerUpKind.TURBO -> bot.turboLeft(game.time) > 2.0
+            PowerUpKind.SHIELD -> bot.hasShield
+            PowerUpKind.DOUBLE_POINTS ->
+                bot.doublePointsLeft(game.time) > 3.0
+        }
+        if (alreadyHas) return null
+        val threatDistance = threatFor(game, bot)
+            ?.pos?.distanceTo(bot.pos) ?: Double.MAX_VALUE
+        if (threatDistance < 22.0) return null
+        if (threatDistance < 30.0 && distance > 18.0) return null
+        if (bot.role == Role.BOMB && game.bombUrgency > 0.65) {
+            return null
+        }
+        // Akute Jagd nicht für ein Sternchen abbrechen.
+        val targetDistance = game.players
+            .filter { it.id != bot.id && !it.islandProtected }
+            .filter {
+                when (bot.role) {
+                    Role.CATCHER, Role.BOMB -> it.role == Role.RUNNER
+                    Role.RUNNER ->
+                        game.modeType == GameModeType.CROWN &&
+                            it.role == Role.CROWN
+                    else -> false
+                }
+            }
+            .minOfOrNull { it.pos.distanceTo(bot.pos) }
+            ?: Double.MAX_VALUE
+        if (targetDistance < 18.0) return null
+        val dash = distance > 20.0 && bot.dashReady(game.time) &&
+            random.nextDouble() < skill.chaseDashChance * 0.5
+        return PlayerInput(
+            move = (star.pos - bot.pos).normalized() *
+                skill.moveStrength,
+            dash = dash
+        )
     }
 
     /**
@@ -205,10 +414,34 @@ class BotController(
         urgency: Double = 0.0,
         predicate: (PlayerState) -> Boolean
     ): PlayerInput {
-        val target = game.players
+        val candidates = game.players
             .filter { it.id != bot.id && predicate(it) }
+        val target = candidates
+            .filter { !it.islandProtected }
             .minByOrNull { it.pos.distanceTo(bot.pos) }
-            ?: return PlayerInput()
+        if (target == null) {
+            // Alle Ziele sind auf dem Freimal geschützt: am
+            // Inselrand warten statt sinnlos draufzulaufen.
+            val island = game.safeIsland ?: return PlayerInput()
+            if (candidates.isEmpty()) return PlayerInput()
+            var outward = (bot.pos - island.pos).normalized()
+            if (outward.length < 1e-9) {
+                outward = (candidates.first().pos - island.pos)
+                    .normalized()
+            }
+            if (outward.length < 1e-9) outward = Vec2(1.0, 0.0)
+            val waitPos = island.pos + outward *
+                (island.radius + Balance.PLAYER_RADIUS + 3.0)
+            val toWait = waitPos - bot.pos
+            return if (toWait.length < 2.0) {
+                PlayerInput(move = toWait.normalized() * 0.2)
+            } else {
+                PlayerInput(
+                    move = toWait.normalized() *
+                        skill.moveStrength * 0.7
+                )
+            }
+        }
 
         // Ziel leicht vorhersagen, aber mit Fehler – sonst unschlagbar.
         val predicted = target.pos + target.vel * skill.predictionSeconds

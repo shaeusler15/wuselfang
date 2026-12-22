@@ -107,6 +107,13 @@ fun FeedbackPlayer.onNetEffect(
         NetEffectKind.CROWN -> GameEvent.CrownStolen(event.actorId, event.targetId)
         NetEffectKind.BOMB_PASS -> GameEvent.BombPassed(event.actorId, event.targetId)
         NetEffectKind.BOOM -> GameEvent.BombExploded(event.targetId)
+        NetEffectKind.POWERUP -> GameEvent.PowerUpCollected(
+            event.actorId,
+            event.powerUpKind
+                ?: com.github.shaeusler15.wuselfang.core.PowerUpKind.TURBO
+        )
+        NetEffectKind.SHIELD ->
+            GameEvent.ShieldBlocked(event.actorId, event.targetId)
     }
     onGameEvent(gameEvent, ownId, actorEffectIndex)
 }

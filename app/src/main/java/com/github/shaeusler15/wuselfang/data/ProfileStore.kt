@@ -6,6 +6,7 @@ import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.FeedbackSettings
 import com.github.shaeusler15.wuselfang.core.GameModeType
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
 
@@ -42,7 +43,12 @@ data class StoredProfile(
     /** Gewählter Spielmodus (Training + Startwert Host-Lobby). */
     val gameMode: GameModeType = GameModeType.CLASSIC,
     /** Sounds/Vibration an-aus (Sprint 5, Default an). */
-    val feedback: FeedbackSettings = FeedbackSettings()
+    val feedback: FeedbackSettings = FeedbackSettings(),
+    /**
+     * Gewählte Spiel-Modifier (Training + Startwert Host-Lobby).
+     * Einzeln schaltbar, Standard alles aus.
+     */
+    val modifiers: ModifierSettings = ModifierSettings.NONE
 ) {
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
     val effectiveProfile: PlayerProfile
@@ -55,7 +61,8 @@ data class StoredProfile(
  * Name und Figur werden bewusst NICHT gespeichert: Bei jedem App-Start
  * wird ein zufälliger Charakter gewürfelt (Simons Wunsch, 2026-12-20).
  * Joystick-Seite, Rundendauer, Bot-Stärke, Bot-Anzahl, Fang-Effekt,
- * Spielmodus und Sound/Vibration bleiben dagegen erhalten.
+ * Spielmodus, Sound/Vibration und Modifier-Auswahl bleiben dagegen
+ * erhalten.
  */
 class ProfileStore(context: Context) {
 
@@ -89,6 +96,10 @@ class ProfileStore(context: Context) {
         feedback = FeedbackSettings(
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
             vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true)
+        ),
+        // Modifier-Maske: fehlend/kaputt = keine Modifier.
+        modifiers = ModifierSettings.fromMask(
+            prefs.getInt(KEY_MODIFIER_MASK, 0)
         )
         )
     }
@@ -112,6 +123,7 @@ class ProfileStore(context: Context) {
             .putString(KEY_GAME_MODE, stored.gameMode.name)
             .putBoolean(KEY_SOUND_ENABLED, stored.feedback.soundEnabled)
             .putBoolean(KEY_VIBRATION_ENABLED, stored.feedback.vibrationEnabled)
+            .putInt(KEY_MODIFIER_MASK, stored.modifiers.toMask())
             .apply()
     }
 
@@ -137,5 +149,6 @@ class ProfileStore(context: Context) {
         const val KEY_GAME_MODE = "game_mode"
         const val KEY_SOUND_ENABLED = "sound_enabled"
         const val KEY_VIBRATION_ENABLED = "vibration_enabled"
+        const val KEY_MODIFIER_MASK = "modifier_mask"
     }
 }

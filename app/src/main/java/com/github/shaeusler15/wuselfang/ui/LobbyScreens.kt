@@ -48,6 +48,7 @@ import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.FREED_EFFECT_PARTICLES
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Haptics
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.liveRank
 import com.github.shaeusler15.wuselfang.core.partyLiveRank
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
@@ -61,6 +62,7 @@ import com.github.shaeusler15.wuselfang.net.GameAdvertiser
 import com.github.shaeusler15.wuselfang.net.GameBrowser
 import com.github.shaeusler15.wuselfang.net.HostSession
 import com.github.shaeusler15.wuselfang.net.NetEffectEvent
+import com.github.shaeusler15.wuselfang.net.NetEffectKind
 import com.github.shaeusler15.wuselfang.net.NetPhase
 import com.github.shaeusler15.wuselfang.net.NetUtil
 import com.github.shaeusler15.wuselfang.net.Protocol
@@ -82,6 +84,8 @@ fun HostScreen(
     onBotSkillChange: (BotSkill) -> Unit = {},
     initialMode: GameModeType = GameModeType.CLASSIC,
     onModeChange: (GameModeType) -> Unit = {},
+    initialModifiers: ModifierSettings = ModifierSettings.NONE,
+    onModifiersChange: (ModifierSettings) -> Unit = {},
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -89,14 +93,14 @@ fun HostScreen(
         HostSession(
             profile,
             initialBotSkill = initialBotSkill,
-            initialMode = initialMode
+            initialMode = initialMode,
+            initialModifiers = initialModifiers
         )
     }
     val advertiser = remember { GameAdvertiser(context.applicationContext) }
 
     DisposableEffect(Unit) {
         session.start()
-        advertiser.start(profile.name)
         onDispose {
             advertiser.stop()
             session.close()
@@ -104,6 +108,11 @@ fun HostScreen(
     }
 
     val state = session.state
+    // Spiel im WLAN ankündigen, inkl. gewählter Extras; bei
+    // Änderung in der Lobby wird die Ankündigung erneuert.
+    LaunchedEffect(state.modifiers) {
+        advertiser.start(profile.name, state.modifiers)
+    }
     when (state.phase) {
         NetPhase.LOBBY -> HostLobby(
             state = state,
@@ -116,6 +125,12 @@ fun HostScreen(
             onMode = { mode ->
                 session.setMode(mode)
                 onModeChange(mode)
+            },
+            onModifiers = { modifiers ->
+                // Wirkt ab der nächsten Runde, Clients sehen die
+                // Auswahl per Lobby-Update; Auswahl persistieren.
+                session.setModifiers(modifiers)
+                onModifiersChange(modifiers)
             },
             onStart = session::startRound,
             onExit = onExit
@@ -134,6 +149,7 @@ fun HostScreen(
             partyTotals = state.totalRanking,
             mode = state.roundMode,
             partyRound = state.partyRound,
+            modifiers = state.modifiers,
             lastEffect = state.lastEffect,
             message = state.message,
             joystickSide = joystickSide,
@@ -190,6 +206,7 @@ private fun HostLobby(
     onBotCount: (Int) -> Unit,
     onBotSkill: (BotSkill) -> Unit,
     onMode: (GameModeType) -> Unit,
+    onModifiers: (ModifierSettings) -> Unit,
     onStart: () -> Unit,
     onExit: () -> Unit
 ) {
@@ -282,8 +299,13 @@ private fun HostLobby(
                         "${state.mode.displayName} · " +
                             "${formatRoundDuration(state.roundSeconds)} · " +
                             "${state.botCount} Bots" +
-                            if (state.botCount > 0) {
+                            (if (state.botCount > 0) {
                                 " (${state.botSkill.label})"
+                            } else {
+                                ""
+                            }) +
+                            if (state.modifiers.anyEnabled) {
+                                " · ${state.modifiers.emojiSummary()}"
                             } else {
                                 ""
                             },
@@ -302,6 +324,18 @@ private fun HostLobby(
             if (settingsOpen) {
                 Text("Spielmodus 🎮", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
                 ModePicker(selected = state.mode, onSelect = onMode)
+
+                Text("Extras 🎁", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+                Text(
+                    "Einzeln schaltbar, mit jedem Modus kombinierbar. " +
+                        "Alle sehen deine Auswahl in ihrer Lobby.",
+                    fontSize = 14.sp,
+                    color = Color(0xFF5D5348)
+                )
+                ModifierPicker(
+                    modifiers = state.modifiers,
+                    onChange = onModifiers
+                )
 
                 Text("Rundendauer", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
                 RoundDurationPicker(
@@ -446,6 +480,7 @@ fun JoinScreen(
             partyTotals = state.totalRanking,
             mode = state.roundMode,
             partyRound = state.partyRound,
+            modifiers = state.modifiers,
             lastEffect = state.lastEffect,
             message = null,
             joystickSide = joystickSide,
@@ -554,7 +589,16 @@ private fun JoinSearch(
                             fontWeight = FontWeight.Bold,
                             color = INK
                         )
-                        Text(game.ip, fontSize = 14.sp, color = Color(0xFF5D5348))
+                        Text(
+                            game.ip +
+                                if (game.modifiers.anyEnabled) {
+                                    " · ${game.modifiers.emojiSummary()}"
+                                } else {
+                                    ""
+                                },
+                            fontSize = 14.sp,
+                            color = Color(0xFF5D5348)
+                        )
                     }
                     Text("Beitreten ›", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
                 }
@@ -644,6 +688,8 @@ private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
                     fontSize = 15.sp,
                     color = Color(0xFF5D5348)
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                ModifierSummary(modifiers = state.modifiers)
             }
         }
         Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
@@ -781,6 +827,8 @@ private fun NetGameView(
     partyTotals: List<Protocol.RankEntry> = emptyList(),
     mode: GameModeType = GameModeType.CLASSIC,
     partyRound: Int = 0,
+    /** Modifier der laufenden Runde (Snapshot ist die Wahrheit). */
+    modifiers: ModifierSettings = ModifierSettings.NONE,
     lastEffect: NetEffectEvent? = null,
     message: String?,
     joystickSide: JoystickSide,
@@ -795,10 +843,22 @@ private fun NetGameView(
     // Eigene Uhr für Emoji-Effekte (unabhängig von Snapshot-Zeit).
     var effectClock by remember { mutableStateOf(0.0) }
     var effects by remember { mutableStateOf<List<ActiveCatchEffect>>(emptyList()) }
+    // Laufende Modifier-Animationen (Sternchen/Schild-Abpraller).
+    var modifierBursts by remember {
+        mutableStateOf<List<ModifierBurst>>(emptyList())
+    }
+    // Zustandsübergänge für Freimal-/Schrumpf-Sounds (nur eigene
+    // Figur, dosiert): null/false = noch nicht beobachtet.
+    val islandProtectedBefore = remember { mutableStateOf<Boolean?>(null) }
+    val shrinkSeen = remember { mutableStateOf(false) }
+    val shrinkAnnounced = remember { mutableStateOf(false) }
     val playersState = rememberUpdatedState(players)
     val snapshotForEffect = rememberUpdatedState(snapshot)
 
-    // Neues Fang-/Befreiungs-Ereignis -> Effekt des Akteurs am Ziel.
+    // Neues Ereignis -> Animation + Sound/Haptik. Fang & Co.
+    // spielen den Effekt des Akteurs am Ziel; Power-up und
+    // Schild-Abpraller bekommen ihre eigene kleine Animation
+    // (Sternchen/Schild, nicht der Fang-Effekt des Akteurs).
     LaunchedEffect(lastEffect?.counter) {
         val event = lastEffect ?: return@LaunchedEffect
         val actor = playersState.value.firstOrNull { it.id == event.actorId }
@@ -806,25 +866,46 @@ private fun NetGameView(
             ?.firstOrNull { it.id == event.targetId }
             ?.let { Vec2(it.x, it.y) }
             ?: displayPositions[event.targetId]
-        if (actor != null) {
-            feedback?.onNetEffect(
-                event, ownId,
-                event.effectOverrideIndex ?: actor.catchEffect.emojiIndex
-            )
-        }
-        if (actor != null && targetPos != null) {
-            effects = effects + ActiveCatchEffect(
-                pos = targetPos,
-                effect = event.effectOverrideIndex
-                    ?.let { CatchEffect(it) } ?: actor.catchEffect,
-                startSeconds = effectClock,
-                particleCount = if (event.freed) {
-                    FREED_EFFECT_PARTICLES
-                } else {
-                    com.github.shaeusler15.wuselfang.core.CATCH_EFFECT_PARTICLES
-                },
-                targetId = event.targetId
-            )
+        feedback?.onNetEffect(
+            event, ownId,
+            event.effectOverrideIndex
+                ?: actor?.catchEffect?.emojiIndex ?: 0
+        )
+        when (event.kind) {
+            NetEffectKind.POWERUP, NetEffectKind.SHIELD -> {
+                if (targetPos != null) {
+                    modifierBursts = modifierBursts + ModifierBurst(
+                        pos = targetPos,
+                        emoji = if (event.kind == NetEffectKind.SHIELD) {
+                            "🛡️"
+                        } else {
+                            event.powerUpKind?.emoji ?: "⭐"
+                        },
+                        startSeconds = effectClock,
+                        targetId = event.targetId,
+                        shieldBlock =
+                            event.kind == NetEffectKind.SHIELD
+                    )
+                }
+            }
+
+            else -> {
+                if (actor != null && targetPos != null) {
+                    effects = effects + ActiveCatchEffect(
+                        pos = targetPos,
+                        effect = event.effectOverrideIndex
+                            ?.let { CatchEffect(it) } ?: actor.catchEffect,
+                        startSeconds = effectClock,
+                        particleCount = if (event.freed) {
+                            FREED_EFFECT_PARTICLES
+                        } else {
+                            com.github.shaeusler15.wuselfang.core
+                                .CATCH_EFFECT_PARTICLES
+                        },
+                        targetId = event.targetId
+                    )
+                }
+            }
         }
     }
 
@@ -840,6 +921,10 @@ private fun NetGameView(
         mutableStateOf(0.0)
     }
     LaunchedEffect(roundStartCounter) {
+        // Neue Runde: Übergangs-Sounds wieder scharf schalten.
+        islandProtectedBefore.value = null
+        shrinkSeen.value = false
+        shrinkAnnounced.value = false
         if (countdownSeconds > 0.0) {
             feedback?.play(SoundId.COUNTDOWN_TICK)
             feedback?.vibrate(Haptics.COUNTDOWN_TICK)
@@ -882,6 +967,9 @@ private fun NetGameView(
                 // Eingabe ~20×/s an den Host (bzw. in die Host-Simulation).
                 effectClock += dt
                 effects = effects.filter { !it.isDone(effectClock) }
+                modifierBursts = modifierBursts.filter {
+                    !it.isDone(effectClock)
+                }
                 if (countdownRemaining > -0.6) {
                     val oldCountdown = countdownRemaining
                     countdownRemaining =
@@ -910,6 +998,39 @@ private fun NetGameView(
                             lastBombTickAt = effectClock
                             feedback?.play(SoundId.BOMB_TICK)
                         }
+                    }
+                    // Freimal betreten/verlassen (eigene Figur):
+                    // Schutz an = Plätschern + Stups, Schutz aus =
+                    // kleines „Hopp!“. Erster Snapshot zählt nur
+                    // als Ausgangslage (Späteinsteiger).
+                    if (ownNow != null) {
+                        val protectedNow = ownNow.islandProtected
+                        val protectedBefore = islandProtectedBefore.value
+                        if (protectedBefore != null &&
+                            protectedNow != protectedBefore
+                        ) {
+                            if (protectedNow) {
+                                feedback?.play(SoundId.SAFE_ISLAND)
+                                feedback?.vibrate(Haptics.SAFE_ISLAND)
+                            } else {
+                                feedback?.play(SoundId.SAFE_ISLAND_END)
+                            }
+                        }
+                        islandProtectedBefore.value = protectedNow
+                    }
+                    // Schrumpf-Start einmal ansagen; wer spät
+                    // einsteigt und das Feld schon klein ist, hört
+                    // nichts nachträglich.
+                    val shrinkingNow = snapNow.modifiers.shrinkingField &&
+                        snapNow.baseFieldRadius > 0.0 &&
+                        snapNow.fieldRadius <
+                        snapNow.baseFieldRadius * 0.999
+                    if (!shrinkSeen.value) {
+                        shrinkSeen.value = true
+                        shrinkAnnounced.value = shrinkingNow
+                    } else if (shrinkingNow && !shrinkAnnounced.value) {
+                        shrinkAnnounced.value = true
+                        feedback?.play(SoundId.FIELD_SHRINK)
                     }
                 }
                 sinceSend += dt
@@ -973,8 +1094,13 @@ private fun NetGameView(
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onLeave) { Text("Verlassen") }
         }
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             ModePill(mode, partyRound)
+            ModifierPill(snap?.modifiers ?: modifiers)
         }
 
         val hint = when {
@@ -984,7 +1110,8 @@ private fun NetGameView(
                 mode = mode,
                 role = ownSnap.role,
                 immune = ownSnap.immune,
-                finished = false
+                finished = false,
+                islandProtected = ownSnap.islandProtected
             )
         }
         Box(
@@ -1030,7 +1157,27 @@ private fun NetGameView(
                     vel = Vec2(snapPlayer.vx, snapPlayer.vy),
                     role = snapPlayer.role,
                     immune = snapPlayer.immune,
-                    bombUrgency = snapPlayer.bombUrgency
+                    bombUrgency = snapPlayer.bombUrgency,
+                    // Auf der Insel? Aus Insel + Snapshot-Position
+                    // ableiten (Snapshot kennt nur den Schutz).
+                    onSafeIsland = snap.safeIsland?.contains(
+                        Vec2(snapPlayer.x, snapPlayer.y)
+                    ) ?: false,
+                    islandProtected = snapPlayer.islandProtected,
+                    // Restzeiten um die Übertragungszeit kürzen,
+                    // damit Badges/Ringe nicht nachhängen.
+                    islandProtectionLeft = (
+                        snapPlayer.islandProtectionLeft - ageSeconds
+                        ).coerceAtLeast(0.0),
+                    islandCooldownLeft = (
+                        snapPlayer.islandCooldownLeft - ageSeconds
+                        ).coerceAtLeast(0.0),
+                    hasShield = snapPlayer.hasShield,
+                    turboLeft = (snapPlayer.turboLeft - ageSeconds)
+                        .coerceAtLeast(0.0),
+                    doublePointsLeft = (
+                        snapPlayer.doublePointsLeft - ageSeconds
+                        ).coerceAtLeast(0.0)
                 )
             }
         }
@@ -1038,6 +1185,24 @@ private fun NetGameView(
         ArenaCanvas(
             players = renderPlayers,
             fieldRadius = snap?.fieldRadius ?: 55.0,
+            // Basisradius für die Skalierung (Schrumpfen sichtbar);
+            // alter Host ohne Basis = aktueller Radius wie früher.
+            baseFieldRadius = snap?.baseFieldRadius
+                ?.takeIf { it > 0.0 } ?: snap?.fieldRadius ?: 55.0,
+            modifiers = snap?.modifiers ?: modifiers,
+            safeIsland = snap?.safeIsland,
+            obstacles = snap?.obstacles ?: emptyList(),
+            powerUp = snap?.powerUp?.let { star ->
+                RenderPowerUp(
+                    pos = star.pos,
+                    kind = star.kind,
+                    remainingSeconds = (
+                        star.remainingSeconds - ageSeconds
+                        ).coerceAtLeast(0.0)
+                )
+            },
+            modifierBursts = modifierBursts,
+            burstTime = effectClock,
             time = (snap?.time ?: 0.0) + ageSeconds,
             mode = mode,
             effects = effects,
