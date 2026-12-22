@@ -6,9 +6,12 @@ import kotlin.random.Random
 
 /**
  * Die wählbaren Spielmodi (Sprint 3: Klassisch, Infektion,
- * Versteinern; Kronenklau/Bombenfangen/Party-Mix bleiben Sprint 4).
+ * Versteinern; Sprint 4: Kronenklau, Bombenfangen, Party-Mix).
  * Die Ordinalzahl wird im Protokoll und in den Einstellungen
  * gespeichert – Reihenfolge nicht ändern, neue Modi hinten anhängen.
+ * [PARTY] ist kein eigenes Regelwerk: Jede Runde läuft ein anderer
+ * der fünf Modi (siehe PartySession), [create] liefert dafür nur
+ * einen Klassisch-Fallback.
  */
 enum class GameModeType(
     val label: String,
@@ -33,6 +36,27 @@ enum class GameModeType(
         emoji = "🗿",
         description = "Gefangene erstarren zu Stein! Freunde können " +
             "sie durch Berührung befreien. Schafft der Fänger alle?"
+    ),
+    CROWN(
+        label = "Kronenklau",
+        emoji = "👑",
+        description = "Wer die Krone trägt, sammelt 2 Punkte pro " +
+            "Sekunde und ist ein bisschen schneller! Berührung " +
+            "klaut die Krone (+5), danach 1 Sekunde Klauschutz."
+    ),
+    BOMB(
+        label = "Bombenfangen",
+        emoji = "💣",
+        description = "Die Bombe tickt! Gib sie per Berührung weiter " +
+            "(+5), bevor sie explodiert (−20). Je schneller sie " +
+            "blinkt, desto knapper wird es!"
+    ),
+    PARTY(
+        label = "Party-Mix",
+        emoji = "🎉",
+        description = "Jede Runde ein anderer Modus! Die Punkte " +
+            "zählen zur Gesamtrangliste zusammen – wer führt " +
+            "nach vielen Runden?"
     );
 
     val displayName: String get() = "$label $emoji"
@@ -41,9 +65,18 @@ enum class GameModeType(
         CLASSIC -> ClassicMode()
         INFECTION -> InfectionMode()
         FREEZE -> FreezeMode()
+        CROWN -> CrownMode()
+        BOMB -> BombMode()
+        // Party-Mix wählt pro Runde einen echten Modus
+        // (PartySession); Fallback nur für Sicherheit.
+        PARTY -> ClassicMode()
     }
 
     companion object {
+        /** Die fünf echten Modi (ohne Party-Mix). */
+        val playableModes: List<GameModeType> =
+            listOf(CLASSIC, INFECTION, FREEZE, CROWN, BOMB)
+
         /** Kaputte/alte Werte fallen auf Klassisch zurück. */
         fun fromOrdinal(ordinal: Int?): GameModeType =
             entries.getOrElse(ordinal ?: 0) { CLASSIC }
@@ -51,9 +84,8 @@ enum class GameModeType(
 }
 
 /**
- * Regelwerk eines Spielmodus. Kronenklau und Bombenfangen kommen
- * in Sprint 4 als eigene Klassen dazu – Simulation, Bots und
- * Netzwerk bleiben gleich. Leitprinzip: Niemand scheidet aus.
+ * Regelwerk eines Spielmodus. Leitprinzip: Niemand scheidet aus
+ * und schaut zu.
  */
 interface GameMode {
     val id: String
@@ -327,4 +359,165 @@ class FreezeMode : GameMode {
 
     override fun speedFactor(game: Game, player: PlayerState): Double =
         if (player.role == Role.CATCHER) Balance.CATCHER_SPEED_FACTOR else 1.0
+}
+
+/** Gemeinsamer Start für Kronenklau/Bombenfangen: Träger in die Mitte. */
+internal fun setupCarrier(game: Game, random: Random, role: Role): PlayerState {
+    game.players.forEach { it.role = Role.RUNNER }
+    val carrier = game.players.random(random)
+    carrier.role = role
+    placePlayers(game, listOf(carrier))
+    return carrier
+}
+
+/**
+ * Kronenklau: Ein Spieler trägt die Krone (👑) und sammelt
+ * 2 Punkte/s, alle anderen 0/s – Jagen lohnt sich also.
+ * Berührung klaut die Krone (+5 für den Klauenden, sein
+ * Fang-Effekt spielt an der alten Träger-Figur), der neue
+ * Träger hat 1 s Klauschutz. Ausgleich (entschieden Sprint 4):
+ * Der Träger ist 4 % schneller. Geht der Träger, bekommt ein
+ * zufälliger anderer Spieler die Krone (mit Klauschutz).
+ */
+class CrownMode : GameMode {
+    override val id: String = "crown"
+    override val displayName: String = "Kronenklau"
+
+    override fun setup(game: Game, random: Random) {
+        setupCarrier(game, random, Role.CROWN)
+    }
+
+    override fun onTouch(game: Game, a: PlayerState, b: PlayerState): Boolean {
+        if (a.role != Role.RUNNER || b.role != Role.CROWN) return false
+        // Klauschutz des Trägers; ein selbst geschützter Spieler
+        // (z. B. Späteinsteiger) kann auch nicht klauen.
+        if (b.isImmune(game.time) || a.isImmune(game.time)) return false
+
+        a.score += Balance.POINTS_PER_CROWN_STEAL
+        a.crownSteals++
+        a.role = Role.CROWN
+        a.immuneUntil = game.time + Balance.CROWN_PROTECT_SECONDS
+        b.role = Role.RUNNER
+        game.emit(GameEvent.CrownStolen(thiefId = a.id, victimId = b.id))
+        return true
+    }
+
+    override fun onTick(game: Game, dt: Double) {
+        game.players.forEach { player ->
+            if (player.role == Role.CROWN) {
+                player.score += Balance.CROWN_POINTS_PER_SECOND * dt
+                player.crownSeconds += dt
+            }
+        }
+    }
+
+    override fun isRoundOver(game: Game): Boolean = false
+
+    override fun onPlayerRemoved(game: Game, leaving: PlayerState, random: Random) {
+        if (leaving.role == Role.CROWN &&
+            game.players.none { it.role == Role.CROWN }
+        ) {
+            val next = game.players.randomOrNull(random) ?: return
+            next.role = Role.CROWN
+            next.immuneUntil = game.time + Balance.CROWN_PROTECT_SECONDS
+        }
+    }
+
+    override fun speedFactor(game: Game, player: PlayerState): Double =
+        if (player.role == Role.CROWN) Balance.CROWN_SPEED_FACTOR else 1.0
+}
+
+/**
+ * Bombenfangen: Ein Spieler trägt die tickende Bombe (💣) und
+ * gibt sie per Berührung weiter (+5, Fang-Effekt des
+ * Weitergebenden am Empfänger, Empfänger 0,8 s vor Rückgabe
+ * geschützt). Der Countdown läuft pro Bombe zufällig 20–35 s
+ * und ist nur grob als Blinkfrequenz sichtbar ([urgency],
+ * 0 = entspannt, 1 = gleich knallt es) – keine Sekundenanzeige.
+ * Alle ohne Bombe bekommen 1/s, der Träger 0/s und ist wie ein
+ * Fänger 6 % schneller. Explosion: Träger −20 Punkte (nie
+ * unter 0), 💣-Animation, Schrecksekunde, neue Bombe mit neuem
+ * Countdown an einen zufälligen anderen Spieler. Niemand
+ * scheidet aus. Geht der Träger, wandert die Bombe mit
+ * weiterlaufendem Countdown an einen zufälligen anderen.
+ */
+class BombMode(
+    private val random: Random = Random.Default
+) : GameMode {
+    override val id: String = "bomb"
+    override val displayName: String = "Bombenfangen"
+
+    /** Restzeit der laufenden Bombe (nur intern, nie angezeigt). */
+    var fuseLeftSeconds: Double = Balance.BOMB_FUSE_MAX_SECONDS
+        private set
+
+    /** Wie dringend es ist: 0 entspannt … 1 Explosion steht bevor. */
+    val urgency: Double
+        get() = (1.0 - fuseLeftSeconds / Balance.BOMB_FUSE_MAX_SECONDS)
+            .coerceIn(0.0, 1.0)
+
+    private fun newFuse(): Double =
+        Balance.BOMB_FUSE_MIN_SECONDS + random.nextDouble() *
+            (Balance.BOMB_FUSE_MAX_SECONDS - Balance.BOMB_FUSE_MIN_SECONDS)
+
+    override fun setup(game: Game, random: Random) {
+        setupCarrier(game, random, Role.BOMB)
+        fuseLeftSeconds = newFuse()
+    }
+
+    override fun onTouch(game: Game, a: PlayerState, b: PlayerState): Boolean {
+        if (a.role != Role.BOMB || b.role != Role.RUNNER) return false
+        // Rückgabe-Schutz: geschützter Empfänger nimmt die Bombe
+        // nicht, geschützter Träger kann sie noch nicht abgeben.
+        if (a.isImmune(game.time) || b.isImmune(game.time)) return false
+
+        a.score += Balance.POINTS_PER_BOMB_PASS
+        a.bombPasses++
+        a.role = Role.RUNNER
+        b.role = Role.BOMB
+        b.immuneUntil = game.time + Balance.BOMB_PASS_PROTECT_SECONDS
+        game.emit(GameEvent.BombPassed(fromId = a.id, toId = b.id))
+        return true
+    }
+
+    override fun onTick(game: Game, dt: Double) {
+        game.players.forEach { player ->
+            if (player.role == Role.RUNNER) {
+                player.score += Balance.POINTS_PER_SURVIVAL_SECOND * dt
+            }
+        }
+        fuseLeftSeconds -= dt
+        // Nach Rundenende explodiert nichts mehr nachträglich.
+        if (fuseLeftSeconds > 0.0 || game.time >= game.roundSeconds) return
+        val carrier = game.players.firstOrNull { it.role == Role.BOMB }
+            ?: return
+        carrier.score = (carrier.score - Balance.BOMB_EXPLOSION_PENALTY)
+            .coerceAtLeast(0.0)
+        carrier.slowUntil = game.time + Balance.SLOW_SECONDS
+        carrier.role = Role.RUNNER
+        game.emit(GameEvent.BombExploded(playerId = carrier.id))
+        val next = game.players
+            .filter { it.id != carrier.id }
+            .randomOrNull(random)
+            ?: carrier
+        next.role = Role.BOMB
+        next.immuneUntil = game.time + Balance.BOMB_PASS_PROTECT_SECONDS
+        fuseLeftSeconds = newFuse()
+    }
+
+    override fun isRoundOver(game: Game): Boolean = false
+
+    override fun onPlayerRemoved(game: Game, leaving: PlayerState, random: Random) {
+        if (leaving.role == Role.BOMB &&
+            game.players.none { it.role == Role.BOMB }
+        ) {
+            // Countdown läuft unverändert weiter.
+            val next = game.players.randomOrNull(random) ?: return
+            next.role = Role.BOMB
+            next.immuneUntil = game.time + Balance.BOMB_PASS_PROTECT_SECONDS
+        }
+    }
+
+    override fun speedFactor(game: Game, player: PlayerState): Double =
+        if (player.role == Role.BOMB) Balance.BOMB_SPEED_FACTOR else 1.0
 }

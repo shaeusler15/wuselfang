@@ -5,7 +5,7 @@ Internet, Konto oder Server. Alle spielen im gleichen WLAN
 miteinander (wie auf dem Schulhof, nur digital), das Spielfeld ist
 eine runde Wiese, die mit der Spielerzahl wächst.
 
-## Was die App aktuell kann (Sprint 3, Version 0.3.2)
+## Was die App aktuell kann (Sprint 4, Version 0.4.0)
 
 - **Zufalls-Charakter + Figur-Editor:** Bei jedem App-Start würfelt
   Wuselfang einen neuen niedlichen Namen und eine zufällige Figur.
@@ -28,13 +28,25 @@ eine runde Wiese, die mit der Spielerzahl wächst.
   Fängers am Gefangenen – auch die Bots haben jeder ihren eigenen.
   Mit Vorschau-Button im Editor; der 🎲-Zufalls-Charakter ändert
   den Effekt nicht.
-- **Drei Spielmodi:** **Klassisch 🏃** (Rollenwechsel bei Fang),
+- **Sechs Spielmodi:** **Klassisch 🏃** (Rollenwechsel bei Fang),
   **Infektion 🦠** (Gefangene werden selbst Infizierte, letzter
-  Läufer bekommt +30) und **Versteinern 🗿** (Gefangene erstarren
+  Läufer bekommt +30), **Versteinern 🗿** (Gefangene erstarren
   grau, Freunde befreien sie durch Berührung für 10 Punkte; alle
-  versteinert = Fänger-Bonus +30). Modus wählst du auf dem
-  Startbildschirm (Bot-Training) bzw. als Host in der Lobby,
-  Mitspieler sehen ihn in Lobby, Spiel und auf dem Podium.
+  versteinert = Fänger-Bonus +30), **Kronenklau 👑** (Träger
+  sammelt 2 Punkte/s und ist 4 % schneller, Berührung klaut die
+  Krone für +5, danach 1 s Klauschutz; Podium zeigt Kronenzeit
+  und Klau-Aktionen), **Bombenfangen 💣** (Bombe per Berührung
+  weitergeben für +5, Countdown zufällig 20–35 s und nur als
+  immer schnelleres Blinken sichtbar, Explosion −20 Punkte,
+  nie unter 0, danach neue Bombe – niemand scheidet aus) und
+  **Party-Mix 🎉** (jede Runde ein anderer der fünf Modi,
+  zufällig ohne direkte Wiederholung, Punkte zählen zur
+  Gesamtrangliste zusammen, nächster Modus wird auf dem Podium
+  angekündigt; „Zur Lobby“ beendet die Party). Modus wählst du
+  auf dem Startbildschirm (Bot-Training) bzw. als Host in der
+  Lobby, Mitspieler sehen ihn in Lobby, Spiel und auf dem Podium.
+  Fang-Effekte spielen auch beim Kronenklau und bei der
+  Bomben-Weitergabe, die Explosion ist immer die 💣-Animation.
 - **Mit Freunden im WLAN:** Einer erstellt das Spiel,
   alle anderen treten bei – ganz ohne Internet, Konto oder Server.
   Siehe Anleitung unten.
@@ -60,8 +72,8 @@ eine runde Wiese, die mit der Spielerzahl wächst.
   gibt es ein Podium mit Rangliste und Endgrund („Alle
   infiziert! 🦠“, „Alle versteinert! 🗿“, „Zeit um! ⏰“), der
   Host kann direkt nochmal starten.
-- **Noch nicht dabei:** Kronenklau, Bombenfangen und Party-Mix
-  (Sprint 4) sowie Sounds/Release-Setup (Sprint 5). Die komplette
+- **Noch nicht dabei:** Sounds und Release-Setup (Sprint 5).
+  Die komplette
   Planung steht in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Zu zweit (oder mehr) spielen – so geht's

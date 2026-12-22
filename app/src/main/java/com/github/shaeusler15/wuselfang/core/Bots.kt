@@ -134,7 +134,21 @@ class BotController(
             Role.FROZEN -> PlayerInput()
             // Fänger und Infizierte jagen Läufer.
             Role.CATCHER -> chase(game, bot)
-            else -> rescueOrFlee(game, bot, brain)
+            // Kronenträger flieht vor den Jägern.
+            Role.CROWN -> flee(game, bot, brain) { it.role == Role.RUNNER }
+            // Bombenträger jagt den nächsten Läufer, um die Bombe
+            // loszuwerden – dringlicher, je schneller sie blinkt.
+            Role.BOMB -> chase(game, bot, urgency = game.bombUrgency)
+            else -> when (game.modeType) {
+                // Kronenklau: Alle jagen den Träger.
+                GameModeType.CROWN -> chaseTarget(game, bot) {
+                    it.role == Role.CROWN
+                }
+                // Bombenfangen: Alle fliehen vor dem Träger.
+                GameModeType.BOMB ->
+                    flee(game, bot, brain) { it.role == Role.BOMB }
+                else -> rescueOrFlee(game, bot, brain)
+            }
         }
     }
 
@@ -173,12 +187,26 @@ class BotController(
                 )
             }
         }
-        return flee(game, bot, brain)
+        return flee(game, bot, brain) { it.role == Role.CATCHER }
     }
 
-    private fun chase(game: Game, bot: PlayerState): PlayerInput {
+    private fun chase(
+        game: Game,
+        bot: PlayerState,
+        urgency: Double = 0.0
+    ): PlayerInput = chaseTarget(game, bot, urgency) {
+        it.role == Role.RUNNER && !it.isImmune(game.time)
+    }
+
+    /** Nächstes Ziel mit [predicate] jagen (mit Vorhersage + Fehler). */
+    private fun chaseTarget(
+        game: Game,
+        bot: PlayerState,
+        urgency: Double = 0.0,
+        predicate: (PlayerState) -> Boolean
+    ): PlayerInput {
         val target = game.players
-            .filter { it.id != bot.id && it.role == Role.RUNNER && !it.isImmune(game.time) }
+            .filter { it.id != bot.id && predicate(it) }
             .minByOrNull { it.pos.distanceTo(bot.pos) }
             ?: return PlayerInput()
 
@@ -186,14 +214,25 @@ class BotController(
         val predicted = target.pos + target.vel * skill.predictionSeconds
         val direction = rotate(predicted - bot.pos, noiseAngle(skill.chaseNoiseDegrees))
         val distance = target.pos.distanceTo(bot.pos)
-        val dash = distance in skill.chaseDashMinDistance..skill.chaseDashMaxDistance &&
-            bot.dashReady(game.time) && random.nextDouble() < skill.chaseDashChance
+        // Dringlichkeit (Bombe tickt): früher und öfter dashen.
+        val dashMax = skill.chaseDashMaxDistance + urgency * 14.0
+        val dashChance = (skill.chaseDashChance + urgency * 0.35)
+            .coerceAtMost(1.0)
+        val dash = distance >= skill.chaseDashMinDistance &&
+            distance <= dashMax &&
+            bot.dashReady(game.time) && random.nextDouble() < dashChance
         return PlayerInput(move = direction.normalized() * skill.moveStrength, dash = dash)
     }
 
-    private fun flee(game: Game, bot: PlayerState, brain: BotBrain): PlayerInput {
+    /** Vor der nächsten Bedrohung ([isThreat]) fliehen. */
+    private fun flee(
+        game: Game,
+        bot: PlayerState,
+        brain: BotBrain,
+        isThreat: (PlayerState) -> Boolean
+    ): PlayerInput {
         val catcher = game.players
-            .filter { it.role == Role.CATCHER }
+            .filter { it.id != bot.id && isThreat(it) }
             .minByOrNull { it.pos.distanceTo(bot.pos) }
 
         brain.wanderAngle += (random.nextDouble() - 0.5) * skill.wanderSwing

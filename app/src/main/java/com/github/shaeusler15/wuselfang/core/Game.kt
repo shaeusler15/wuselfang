@@ -29,8 +29,18 @@ class Game(
         get() = when (mode) {
             is InfectionMode -> GameModeType.INFECTION
             is FreezeMode -> GameModeType.FREEZE
+            is CrownMode -> GameModeType.CROWN
+            is BombMode -> GameModeType.BOMB
             else -> GameModeType.CLASSIC
         }
+
+    /**
+     * Bombenfangen: Wie dringend die Bombe tickt (0 entspannt …
+     * 1 Explosion steht bevor). Nur für Blinkfrequenz/Bot-Eile,
+     * nie als Sekundenanzeige. Andere Modi: 0.
+     */
+    val bombUrgency: Double
+        get() = (mode as? BombMode)?.urgency ?: 0.0
 
     // Veränderbar, damit im LAN Spieler mitten in der Runde dazukommen
     // oder gehen können. Nach außen nur als Liste sichtbar.

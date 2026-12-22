@@ -12,6 +12,7 @@ import com.github.shaeusler15.wuselfang.core.GameEvent
 import com.github.shaeusler15.wuselfang.core.GamePhase
 import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
+import com.github.shaeusler15.wuselfang.core.PartySession
 import com.github.shaeusler15.wuselfang.core.PlayerState
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.core.botRoster
@@ -44,7 +45,16 @@ class HostSession(
         val roundSeconds: Int = 90,
         val botCount: Int = 4,
         val botSkill: BotSkill = BotSkill.FLOTT,
+        /** Gewählter Modus (kann Party-Mix sein). */
         val mode: GameModeType = GameModeType.CLASSIC,
+        /** Modus der laufenden/letzten Runde. */
+        val roundMode: GameModeType = GameModeType.CLASSIC,
+        /** Party-Mix: Rundennummer (0 = keine Party). */
+        val partyRound: Int = 0,
+        /** Party-Mix: Gesamtrangliste. */
+        val totalRanking: List<Protocol.RankEntry> = emptyList(),
+        /** Party-Mix: angekündigter nächster Modus. */
+        val nextMode: GameModeType? = null,
         val endReason: EndReason = EndReason.TIME_UP,
         val ip: String? = null,
         val roomCode: String = "???",
@@ -77,6 +87,9 @@ class HostSession(
 
     private val botController = BotController(skill = initialBotSkill)
     private val random = Random.Default
+
+    /** Laufende Party (nur bei Modus Party-Mix), sonst null. */
+    private var party: PartySession? = null
 
     // Eingabe des Hosts selbst (aus der UI geschrieben).
     @Volatile
@@ -125,7 +138,16 @@ class HostSession(
 
     fun setMode(mode: GameModeType) {
         synchronized(lock) {
-            state = state.copy(mode = mode)
+            if (mode != state.mode) {
+                // Moduswechsel beendet eine laufende Party.
+                party = null
+                state = state.copy(
+                    mode = mode,
+                    partyRound = 0,
+                    totalRanking = emptyList(),
+                    nextMode = null
+                )
+            }
         }
         broadcastLobby()
     }
@@ -178,8 +200,23 @@ class HostSession(
                 )
                 return
             }
+            // Party-Mix: echte Modi rotieren, Gesamtpunkte laufen
+            // über die Runden. „Nochmal“ nach Rundenende wechselt
+            // den Modus, Start aus der Lobby beginnt eine Party.
+            val actualMode: GameModeType
+            if (state.mode == GameModeType.PARTY) {
+                val session = party ?: PartySession(random).also { party = it }
+                if (state.phase == NetPhase.ENDED) {
+                    session.advance()
+                }
+                all.forEach { session.ensurePlayer(it.id) }
+                actualMode = session.currentMode
+            } else {
+                party = null
+                actualMode = state.mode
+            }
             val newGame = Game(
-                all, state.mode.create(), state.roundSeconds.toDouble(), random
+                all, actualMode.create(), state.roundSeconds.toDouble(), random
             )
             game = newGame
             state = state.copy(
@@ -187,12 +224,17 @@ class HostSession(
                 players = all.map { it.toNetPlayer() },
                 snapshot = snapshotOf(newGame),
                 ranking = emptyList(),
+                roundMode = actualMode,
+                partyRound = party?.roundNumber ?: 0,
+                nextMode = null,
                 message = null
             )
             broadcastLocked(lobbyMessage())
             broadcastLocked(
                 Protocol.Message.Start(
-                    state.roundSeconds, newGame.fieldRadius, state.mode
+                    state.roundSeconds, newGame.fieldRadius, actualMode,
+                    partyRound = state.partyRound,
+                    selectedMode = state.mode
                 )
             )
             broadcastLocked(Protocol.Message.Snap(snapshotOf(newGame)))
@@ -203,11 +245,16 @@ class HostSession(
     fun backToLobby() {
         synchronized(lock) {
             game = null
+            // Zur Lobby beendet die Party (Gesamtpunkte zurücksetzen).
+            party = null
             state = state.copy(
                 phase = NetPhase.LOBBY,
                 players = lobbyPlayersLocked(),
                 snapshot = null,
-                ranking = emptyList()
+                ranking = emptyList(),
+                partyRound = 0,
+                totalRanking = emptyList(),
+                nextMode = null
             )
             broadcastLocked(Protocol.Message.ToLobby)
             broadcastLocked(lobbyMessage())
@@ -318,6 +365,8 @@ class HostSession(
                     isBot = false, catchEffect = hello.catchEffect
                 )
                 currentGame.addPlayerLate(player, random)
+                // Party-Späteeinsteiger: Median-Gesamtpunkte.
+                party?.ensurePlayer(client.id)
                 state = state.copy(
                     players = currentGame.players.map { it.toNetPlayer() },
                     message = "${player.name} ist dazugekommen! 👋"
@@ -327,7 +376,10 @@ class HostSession(
                 )
                 client.connection.send(
                     Protocol.Message.Start(
-                        state.roundSeconds, currentGame.fieldRadius, state.mode
+                        state.roundSeconds, currentGame.fieldRadius,
+                        state.roundMode,
+                        partyRound = state.partyRound,
+                        selectedMode = state.mode
                     )
                 )
                 client.connection.send(Protocol.Message.Snap(snapshotOf(currentGame)))
@@ -348,8 +400,12 @@ class HostSession(
                 broadcastLocked(
                     lobbyMessage()
                 )
+                party?.ensurePlayer(client.id)
                 client.connection.send(
-                    Protocol.Message.End(state.ranking, state.endReason, state.mode)
+                    Protocol.Message.End(
+                        state.ranking, state.endReason, state.roundMode,
+                        state.totalRanking, state.partyRound, state.nextMode
+                    )
                 )
             } else {
                 state = state.copy(players = lobbyPlayersLocked(), message = null)
@@ -366,6 +422,8 @@ class HostSession(
         synchronized(lock) {
             val wasKnown = clients.remove(client.id) != null
             if (!wasKnown) return
+            // Aus der Party-Gesamtrangliste fallen.
+            party?.removePlayer(client.id)
             val name = client.profile?.name
             val currentGame = game
             if (state.phase == NetPhase.RUNNING && currentGame != null) {
@@ -492,6 +550,69 @@ class HostSession(
                     )
                 }
 
+                is GameEvent.CrownStolen -> {
+                    broadcastLocked(
+                        Protocol.Message.CrownStolen(event.thiefId, event.victimId)
+                    )
+                    state = state.copy(
+                        catchCounter = if (
+                            event.thiefId == HOST_ID || event.victimId == HOST_ID
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.thiefId,
+                            targetId = event.victimId,
+                            freed = false
+                        )
+                    )
+                }
+
+                is GameEvent.BombPassed -> {
+                    broadcastLocked(
+                        Protocol.Message.BombPassed(event.fromId, event.toId)
+                    )
+                    state = state.copy(
+                        catchCounter = if (
+                            event.fromId == HOST_ID || event.toId == HOST_ID
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.fromId,
+                            targetId = event.toId,
+                            freed = false
+                        )
+                    )
+                }
+
+                is GameEvent.BombExploded -> {
+                    broadcastLocked(
+                        Protocol.Message.BombExploded(event.playerId)
+                    )
+                    state = state.copy(
+                        catchCounter = if (event.playerId == HOST_ID) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.playerId,
+                            targetId = event.playerId,
+                            freed = false,
+                            // Explosion immer als 💣-Signatur.
+                            effectOverrideIndex = BOMB_EFFECT_INDEX
+                        )
+                    )
+                }
+
                 GameEvent.RoundOver -> Unit
             }
         }
@@ -499,19 +620,37 @@ class HostSession(
 
     private fun finishRoundLocked(currentGame: Game) {
         val ranking = currentGame.ranking().map {
-            Protocol.RankEntry(it.id, it.score)
+            Protocol.RankEntry(it.id, it.score, it.crownSeconds, it.crownSteals)
         }
         val snapshot = snapshotOf(currentGame)
         val reason = currentGame.endReason ?: EndReason.TIME_UP
+        // Party-Mix: Punkte kumulieren, nächsten Modus ankündigen.
+        var totalRanking = emptyList<Protocol.RankEntry>()
+        var nextMode: GameModeType? = null
+        party?.let { session ->
+            nextMode = session.recordRound(
+                currentGame.players.associate { it.id to it.score }
+            )
+            totalRanking = session.totalRanking().map { (id, total) ->
+                Protocol.RankEntry(id, total)
+            }
+        }
         state = state.copy(
             phase = NetPhase.ENDED,
             snapshot = snapshot,
             ranking = ranking,
             endReason = reason,
+            totalRanking = totalRanking,
+            nextMode = nextMode,
             players = currentGame.players.map { it.toNetPlayer() }
         )
         broadcastLocked(Protocol.Message.Snap(snapshot))
-        broadcastLocked(Protocol.Message.End(ranking, reason, state.mode))
+        broadcastLocked(
+            Protocol.Message.End(
+                ranking, reason, state.roundMode,
+                totalRanking, state.partyRound, nextMode
+            )
+        )
     }
 
     // ---------- Helfer ----------
@@ -565,7 +704,14 @@ class HostSession(
                 score = player.score,
                 immune = player.isImmune(currentGame.time),
                 slowed = player.isSlowed(currentGame.time),
-                dashReadyIn = (player.dashReadyAt - currentGame.time).coerceAtLeast(0.0)
+                dashReadyIn = (player.dashReadyAt - currentGame.time).coerceAtLeast(0.0),
+                bombUrgency = if (player.role ==
+                    com.github.shaeusler15.wuselfang.core.Role.BOMB
+                ) {
+                    currentGame.bombUrgency
+                } else {
+                    0.0
+                }
             )
         }
     )
@@ -573,7 +719,9 @@ class HostSession(
     private fun lobbyMessage(): Protocol.Message.Lobby =
         Protocol.Message.Lobby(
             state.roundSeconds, state.botCount, state.players,
-            state.botSkill, state.mode
+            state.botSkill, state.mode,
+            partyRound = state.partyRound,
+            roundMode = state.roundMode
         )
 
     private fun broadcastLobby() {
@@ -603,6 +751,8 @@ class HostSession(
         playerProfile.name.ifBlank { "Wusel" }.take(16)
 
     companion object {
+        /** Effekt-Index der 💣-Signatur (Explosion). */
+        const val BOMB_EFFECT_INDEX = 11
         const val HOST_ID = 0
         const val BOT_ID_BASE = 1000
         const val MAX_PLAYERS = 12

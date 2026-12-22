@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.BotSkill
+import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.FREED_EFFECT_PARTICLES
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
@@ -123,7 +124,8 @@ fun HostScreen(
             ownId = session.ownId,
             roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
-            mode = state.mode,
+            mode = state.roundMode,
+            partyRound = state.partyRound,
             lastEffect = state.lastEffect,
             message = state.message,
             joystickSide = joystickSide,
@@ -133,9 +135,21 @@ fun HostScreen(
         )
 
         NetPhase.ENDED -> ResultScreen(
-            entries = resultEntries(state.ranking, state.players, session.ownId),
-            mode = state.mode,
+            entries = resultEntries(
+                state.ranking, state.players, session.ownId, state.roundMode
+            ),
+            mode = state.roundMode,
             endReason = state.endReason,
+            totalEntries = resultEntries(
+                state.totalRanking, state.players, session.ownId
+            ),
+            partyRound = state.partyRound,
+            nextMode = state.nextMode,
+            againLabel = if (state.partyRound > 0) {
+                "Nächste Party-Runde 🎉"
+            } else {
+                "Nochmal! 🐾"
+            },
             onAgain = session::startRound,
             onSecondary = session::backToLobby,
             secondaryLabel = "Zur Lobby",
@@ -360,7 +374,8 @@ fun JoinScreen(
             ownId = state.ownId,
             roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
-            mode = state.mode,
+            mode = state.roundMode,
+            partyRound = state.partyRound,
             lastEffect = state.lastEffect,
             message = null,
             joystickSide = joystickSide,
@@ -370,9 +385,16 @@ fun JoinScreen(
         )
 
         NetPhase.ENDED -> ResultScreen(
-            entries = resultEntries(state.ranking, state.players, state.ownId),
-            mode = state.mode,
+            entries = resultEntries(
+                state.ranking, state.players, state.ownId, state.roundMode
+            ),
+            mode = state.roundMode,
             endReason = state.endReason,
+            totalEntries = resultEntries(
+                state.totalRanking, state.players, state.ownId
+            ),
+            partyRound = state.partyRound,
+            nextMode = state.nextMode,
             onAgain = null,
             waitingText = "Warte, ob der Host nochmal startet … ⏳",
             onHome = onExit,
@@ -535,7 +557,13 @@ private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    "Spielmodus: ${state.mode.displayName}",
+                    "Spielmodus: ${state.mode.displayName}" +
+                        if (state.partyRound > 0) {
+                            " · Runde ${state.partyRound}: " +
+                                state.roundMode.displayName
+                        } else {
+                            ""
+                        },
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = INK
@@ -650,14 +678,16 @@ private fun MessageScreen(
 private fun resultEntries(
     ranking: List<Protocol.RankEntry>,
     players: List<Protocol.NetPlayer>,
-    ownId: Int
+    ownId: Int,
+    mode: GameModeType = GameModeType.CLASSIC
 ): List<ResultEntry> = ranking.map { entry ->
     val player = players.firstOrNull { it.id == entry.id }
     ResultEntry(
         name = player?.name ?: "Wusel",
         figure = player?.figure ?: com.github.shaeusler15.wuselfang.core.FigureConfig(),
         score = entry.score,
-        isOwn = entry.id == ownId
+        isOwn = entry.id == ownId,
+        detail = crownDetail(mode, entry.crownSeconds, entry.crownSteals)
     )
 }
 
@@ -674,6 +704,7 @@ private fun NetGameView(
     roundSeconds: Int,
     catchCounter: Int,
     mode: GameModeType = GameModeType.CLASSIC,
+    partyRound: Int = 0,
     lastEffect: NetEffectEvent? = null,
     message: String?,
     joystickSide: JoystickSide,
@@ -702,7 +733,8 @@ private fun NetGameView(
         if (actor != null && targetPos != null) {
             effects = effects + ActiveCatchEffect(
                 pos = targetPos,
-                effect = actor.catchEffect,
+                effect = event.effectOverrideIndex
+                    ?.let { CatchEffect(it) } ?: actor.catchEffect,
                 startSeconds = effectClock,
                 particleCount = if (event.freed) {
                     FREED_EFFECT_PARTICLES
@@ -802,7 +834,7 @@ private fun NetGameView(
             Spacer(modifier = Modifier.width(16.dp))
             Text("⭐ ${ownSnap?.score?.toInt() ?: 0}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = INK)
             Spacer(modifier = Modifier.weight(1f))
-            ModePill(mode)
+            ModePill(mode, partyRound)
             TextButton(onClick = onLeave) { Text("Verlassen") }
         }
 
@@ -821,7 +853,13 @@ private fun NetGameView(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(
-                    if (ownSnap?.role == Role.CATCHER) Color(0xFFFFE0E0) else GREEN_BG
+                    if (ownSnap?.role == Role.CATCHER ||
+                        ownSnap?.role == Role.BOMB
+                    ) {
+                        Color(0xFFFFE0E0)
+                    } else {
+                        GREEN_BG
+                    }
                 )
                 .padding(vertical = 8.dp),
             contentAlignment = Alignment.Center
@@ -852,7 +890,8 @@ private fun NetGameView(
                         ?: Vec2(snapPlayer.x, snapPlayer.y),
                     vel = Vec2(snapPlayer.vx, snapPlayer.vy),
                     role = snapPlayer.role,
-                    immune = snapPlayer.immune
+                    immune = snapPlayer.immune,
+                    bombUrgency = snapPlayer.bombUrgency
                 )
             }
         }

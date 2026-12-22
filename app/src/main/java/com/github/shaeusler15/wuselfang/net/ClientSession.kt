@@ -26,7 +26,16 @@ class ClientSession(private val profile: PlayerProfile) {
         val roundSeconds: Int = 90,
         val botCount: Int = 0,
         val botSkill: BotSkill = BotSkill.FLOTT,
+        /** Gewählter Modus des Hosts (kann Party-Mix sein). */
         val mode: GameModeType = GameModeType.CLASSIC,
+        /** Modus der laufenden/letzten Runde. */
+        val roundMode: GameModeType = GameModeType.CLASSIC,
+        /** Party-Mix: Rundennummer (0 = keine Party). */
+        val partyRound: Int = 0,
+        /** Party-Mix: Gesamtrangliste. */
+        val totalRanking: List<Protocol.RankEntry> = emptyList(),
+        /** Party-Mix: angekündigter nächster Modus. */
+        val nextMode: GameModeType? = null,
         val endReason: EndReason = EndReason.TIME_UP,
         val snapshot: Protocol.Snapshot? = null,
         /** Ankunftszeit des letzten Snapshots (System.nanoTime). */
@@ -126,7 +135,9 @@ class ClientSession(private val profile: PlayerProfile) {
                         roundSeconds = message.roundSeconds,
                         botCount = message.botCount,
                         botSkill = message.botSkill,
-                        mode = message.mode
+                        mode = message.mode,
+                        partyRound = message.partyRound,
+                        roundMode = message.roundMode
                     )
                 }
 
@@ -134,8 +145,12 @@ class ClientSession(private val profile: PlayerProfile) {
                     state = state.copy(
                         phase = NetPhase.RUNNING,
                         roundSeconds = message.roundSeconds,
-                        mode = message.mode,
+                        mode = message.selectedMode,
+                        roundMode = message.mode,
+                        partyRound = message.partyRound,
                         ranking = emptyList(),
+                        totalRanking = emptyList(),
+                        nextMode = null,
                         message = null
                     )
                 }
@@ -185,12 +200,70 @@ class ClientSession(private val profile: PlayerProfile) {
                     )
                 }
 
+                is Protocol.Message.CrownStolen -> {
+                    state = state.copy(
+                        catchCounter = if (
+                            message.thiefId == state.ownId ||
+                            message.victimId == state.ownId
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.thiefId,
+                            targetId = message.victimId,
+                            freed = false
+                        )
+                    )
+                }
+
+                is Protocol.Message.BombPassed -> {
+                    state = state.copy(
+                        catchCounter = if (
+                            message.fromId == state.ownId ||
+                            message.toId == state.ownId
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.fromId,
+                            targetId = message.toId,
+                            freed = false
+                        )
+                    )
+                }
+
+                is Protocol.Message.BombExploded -> {
+                    state = state.copy(
+                        catchCounter = if (message.playerId == state.ownId) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.playerId,
+                            targetId = message.playerId,
+                            freed = false,
+                            effectOverrideIndex = HostSession.BOMB_EFFECT_INDEX
+                        )
+                    )
+                }
+
                 is Protocol.Message.End -> {
                     state = state.copy(
                         phase = NetPhase.ENDED,
                         ranking = message.ranking,
                         endReason = message.endReason,
-                        mode = message.mode
+                        roundMode = message.mode,
+                        totalRanking = message.totalRanking,
+                        partyRound = message.partyRound,
+                        nextMode = message.nextMode
                     )
                 }
 
@@ -198,7 +271,10 @@ class ClientSession(private val profile: PlayerProfile) {
                     state = state.copy(
                         phase = NetPhase.LOBBY,
                         snapshot = null,
-                        ranking = emptyList()
+                        ranking = emptyList(),
+                        partyRound = 0,
+                        totalRanking = emptyList(),
+                        nextMode = null
                     )
                 }
 

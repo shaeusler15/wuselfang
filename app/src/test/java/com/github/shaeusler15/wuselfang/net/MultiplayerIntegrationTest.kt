@@ -430,4 +430,102 @@ class MultiplayerIntegrationTest {
         val finalPlayers = client.state.snapshot!!.players
         assertTrue(finalPlayers.all { it.role == Role.CATCHER })
     }
+
+    @Test
+    fun `Kronenklau ueber TCP Krone wechselt und Effekt kommt an`() {
+        val (host, port) = startHost(initialMode = GameModeType.CROWN)
+        host.setBotCount(0)
+        host.setRoundSeconds(60)
+        val client = connectClient(port, "Kira")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+        assertEquals(GameModeType.CROWN, client.state.mode)
+
+        host.startRound()
+        waitUntil("Snapshot mit Krone") {
+            client.state.snapshot?.players?.any { it.role == Role.CROWN } == true
+        }
+        assertEquals(GameModeType.CROWN, client.state.roundMode)
+        val initialHolder = client.state.snapshot!!.players
+            .first { it.role == Role.CROWN }.id
+
+        // Aufeinander zu steuern, bis die Krone geklaut ist.
+        val deadline = System.currentTimeMillis() + 12_000
+        while (client.state.lastEffect == null &&
+            System.currentTimeMillis() < deadline
+        ) {
+            val snap = client.state.snapshot
+            if (snap != null) {
+                val own = snap.players.firstOrNull { it.id == client.state.ownId }
+                val other = snap.players.firstOrNull { it.id != client.state.ownId }
+                if (own != null && other != null) {
+                    val dir = Vec2(other.x - own.x, other.y - own.y).normalized()
+                    client.sendInput(dir)
+                    host.setLocalInput(Vec2(-dir.x, -dir.y))
+                }
+            }
+            Thread.sleep(50)
+        }
+        val effect = client.state.lastEffect
+        assertTrue("Klau-Ereignis kam an", effect != null)
+        assertTrue(effect!!.actorId != effect.targetId)
+        // Krone hat den Besitzer gewechselt (Klauender trägt sie jetzt).
+        waitUntil("Krone beim Klauenden") {
+            client.state.snapshot?.players
+                ?.firstOrNull { it.role == Role.CROWN }?.id == effect.actorId
+        }
+        assertTrue(effect.actorId != initialHolder)
+        assertTrue(host.state.lastEffect != null)
+    }
+
+    @Test
+    fun `Party-Mix ueber TCP Gesamtliste und Moduswechsel`() {
+        val (host, port) = startHost(
+            minRoundSeconds = 1,
+            initialMode = GameModeType.PARTY
+        )
+        host.setBotCount(2)
+        host.setRoundSeconds(2)
+        val client = connectClient(port, "Pia")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+        assertEquals(GameModeType.PARTY, client.state.mode)
+
+        host.startRound()
+        waitUntil("Party-Runde 1 läuft") {
+            client.state.phase == NetPhase.RUNNING &&
+                client.state.partyRound == 1
+        }
+        val firstMode = client.state.roundMode
+        assertTrue(firstMode in GameModeType.playableModes)
+
+        waitUntil("Party-Runde 1 vorbei", timeoutMs = 20_000) {
+            client.state.phase == NetPhase.ENDED
+        }
+        assertEquals(1, client.state.partyRound)
+        assertTrue(
+            "Gesamtrangliste kam an",
+            client.state.totalRanking.isNotEmpty()
+        )
+        val nextMode = client.state.nextMode
+        assertTrue("Nächster Modus angekündigt", nextMode != null)
+        assertTrue("Kein Modus zweimal hintereinander", nextMode != firstMode)
+        assertTrue(host.state.totalRanking.isNotEmpty())
+
+        // Host startet nächste Party-Runde mit dem angekündigten Modus.
+        host.startRound()
+        waitUntil("Party-Runde 2 läuft") {
+            client.state.phase == NetPhase.RUNNING &&
+                client.state.partyRound == 2
+        }
+        assertEquals(nextMode, client.state.roundMode)
+
+        // Zur Lobby beendet die Party.
+        waitUntil("Party-Runde 2 vorbei", timeoutMs = 20_000) {
+            client.state.phase == NetPhase.ENDED
+        }
+        host.backToLobby()
+        waitUntil("Client zurück in Lobby ohne Party") {
+            client.state.phase == NetPhase.LOBBY &&
+                client.state.partyRound == 0
+        }
+    }
 }

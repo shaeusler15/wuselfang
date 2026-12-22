@@ -187,6 +187,13 @@ class PlayerState(
 
     var connected: Boolean = true
 
+    /** Kronenklau-Statistik: Sekunden mit Krone / Klau-Aktionen. */
+    var crownSeconds: Double = 0.0
+    var crownSteals: Int = 0
+
+    /** Bombenfangen-Statistik: erfolgreiche Weitergaben. */
+    var bombPasses: Int = 0
+
     fun isImmune(now: Double): Boolean = now < immuneUntil
     fun isSlowed(now: Double): Boolean = now < slowUntil
     fun isDashing(now: Double): Boolean = now < dashUntil
@@ -206,6 +213,15 @@ sealed interface GameEvent {
 
     /** Versteinerter wurde durch Berührung befreit. */
     data class Freed(val rescuerId: Int, val freedId: Int) : GameEvent
+
+    /** Krone geklaut: Effekt des Klauenden an der alten Träger-Figur. */
+    data class CrownStolen(val thiefId: Int, val victimId: Int) : GameEvent
+
+    /** Bombe weitergegeben: Effekt des Weitergebenden am Empfänger. */
+    data class BombPassed(val fromId: Int, val toId: Int) : GameEvent
+
+    /** Bombe explodiert: immer die 💣-Signatur-Animation. */
+    data class BombExploded(val playerId: Int) : GameEvent
 
     data object RoundOver : GameEvent
 }
@@ -263,6 +279,34 @@ object Balance {
 
     /** Schutzzeit nach dem Befreien (Versteinern). */
     const val FREED_IMMUNE_SECONDS = 2.0
+
+    /** Kronenklau: Träger sammelt 2/s, alle anderen 0/s. */
+    const val CROWN_POINTS_PER_SECOND = 2.0
+
+    /** Kronenklau: Bonus fürs Klauen der Krone. */
+    const val POINTS_PER_CROWN_STEAL = 5.0
+
+    /** Kronenklau: Klauschutz für den neuen Träger. */
+    const val CROWN_PROTECT_SECONDS = 1.0
+
+    /** Kronenklau-Ausgleich: Träger ist 4 % schneller. */
+    const val CROWN_SPEED_FACTOR = 1.04
+
+    /** Bombenfangen: Bonus fürs Weitergeben der Bombe. */
+    const val POINTS_PER_BOMB_PASS = 5.0
+
+    /** Bombenfangen: Punktabzug bei Explosion (nie unter 0). */
+    const val BOMB_EXPLOSION_PENALTY = 20.0
+
+    /** Bombenfangen: Countdown pro Bombe zufällig in diesem Bereich. */
+    const val BOMB_FUSE_MIN_SECONDS = 20.0
+    const val BOMB_FUSE_MAX_SECONDS = 35.0
+
+    /** Bombenfangen: Schutz vor sofortiger Rückgabe. */
+    const val BOMB_PASS_PROTECT_SECONDS = 0.8
+
+    /** Bombenfangen: Träger ist wie ein Fänger 6 % schneller. */
+    const val BOMB_SPEED_FACTOR = CATCHER_SPEED_FACTOR
 
     const val DEFAULT_ROUND_SECONDS = 90.0
 

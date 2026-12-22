@@ -27,7 +27,12 @@ data class NetEffectEvent(
     val counter: Int,
     val actorId: Int,
     val targetId: Int,
-    val freed: Boolean
+    val freed: Boolean,
+    /**
+     * Fester Effekt statt des Spieler-Effekts (Bomben-Explosion
+     * ist immer die 💣-Signatur, Index 11).
+     */
+    val effectOverrideIndex: Int? = null
 )
 
 /**

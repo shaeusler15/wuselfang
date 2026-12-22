@@ -22,10 +22,12 @@ import java.util.Locale
  * Eintrags-Felder durch ','. Freitext (Namen) wird Base64-URL-kodiert,
  * damit Sonderzeichen (| ; , Umlaute, Emojis) nie das Format sprengen.
  *
- * Abwärtskompatibilität (v0.3.0): Fang-Effekt, Spielmodus und
- * Endgrund stehen als Zusatzfelder hinten dran. Alte Clients/Hosts
- * ignorieren sie (Standard: ⭐, Klassisch, Zeit um),
- * neue tolerieren fehlende/kaputte Werte.
+ * Abwärtskompatibilität (v0.3.0/v0.4.0): Fang-Effekt, Spielmodus,
+ * Endgrund, Party-Felder (Rundennummer, Gesamtrangliste, nächster
+ * Modus) und Bomben-Dringlichkeit stehen als Zusatzfelder hinten
+ * dran. Alte Clients/Hosts ignorieren sie (Standard: ⭐,
+ * Klassisch, Zeit um, keine Party), neue tolerieren fehlende/
+ * kaputte Werte. Unbekannte EVENT-Arten werden ignoriert (null).
  *
  * Client -> Host: HELLO, INPUT, BYE
  * Host -> Client: WELCOME, LOBBY, START, SNAP, EVENT, END, TOLOBBY,
@@ -59,7 +61,12 @@ object Protocol {
         val immune: Boolean,
         val slowed: Boolean,
         /** Sekunden, bis der Dash wieder bereit ist (0 = bereit). */
-        val dashReadyIn: Double
+        val dashReadyIn: Double,
+        /**
+         * Bombenfangen: Dringlichkeit der Bombe 0..1 (nur für die
+         * Blinkfrequenz am Träger, keine Sekundenanzeige).
+         */
+        val bombUrgency: Double = 0.0
     )
 
     data class Snapshot(
@@ -69,7 +76,13 @@ object Protocol {
         val players: List<SnapPlayer>
     )
 
-    data class RankEntry(val id: Int, val score: Double)
+    data class RankEntry(
+        val id: Int,
+        val score: Double,
+        /** Kronenklau-Statistik fürs Podium (optional). */
+        val crownSeconds: Double = 0.0,
+        val crownSteals: Int = 0
+    )
 
     sealed interface Message {
         data class Hello(
@@ -87,14 +100,23 @@ object Protocol {
             val players: List<NetPlayer>,
             /** Bot-Stärke des Hosts (nur Anzeige für Clients). */
             val botSkill: BotSkill = BotSkill.FLOTT,
-            /** Spielmodus des Hosts. */
-            val mode: GameModeType = GameModeType.CLASSIC
+            /** Gewählter Spielmodus des Hosts (kann Party-Mix sein). */
+            val mode: GameModeType = GameModeType.CLASSIC,
+            /** Party-Mix: laufende Rundennummer (0 = keine Party). */
+            val partyRound: Int = 0,
+            /** Party-Mix: Modus der laufenden Runde. */
+            val roundMode: GameModeType = GameModeType.CLASSIC
         ) : Message
 
         data class Start(
             val roundSeconds: Int,
             val fieldRadius: Double,
-            val mode: GameModeType = GameModeType.CLASSIC
+            /** Modus dieser Runde (bei Party-Mix der echte Modus). */
+            val mode: GameModeType = GameModeType.CLASSIC,
+            /** Party-Mix: Rundennummer (0 = keine Party). */
+            val partyRound: Int = 0,
+            /** Gewählter Modus (Party-Mix erkennen). */
+            val selectedMode: GameModeType = GameModeType.CLASSIC
         ) : Message
 
         data class Snap(val snapshot: Snapshot) : Message
@@ -105,10 +127,26 @@ object Protocol {
         /** Versteinerter befreit (alter Client ignoriert die Zeile). */
         data class Freed(val rescuerId: Int, val freedId: Int) : Message
 
+        /** Krone geklaut (alter Client ignoriert die Zeile). */
+        data class CrownStolen(val thiefId: Int, val victimId: Int) : Message
+
+        /** Bombe weitergegeben (alter Client ignoriert die Zeile). */
+        data class BombPassed(val fromId: Int, val toId: Int) : Message
+
+        /** Bombe explodiert: 💣-Animation am Träger. */
+        data class BombExploded(val playerId: Int) : Message
+
         data class End(
             val ranking: List<RankEntry>,
             val endReason: EndReason = EndReason.TIME_UP,
-            val mode: GameModeType = GameModeType.CLASSIC
+            /** Modus dieser Runde. */
+            val mode: GameModeType = GameModeType.CLASSIC,
+            /** Party-Mix: Gesamtrangliste (leer = keine Party). */
+            val totalRanking: List<RankEntry> = emptyList(),
+            /** Party-Mix: Rundennummer (0 = keine Party). */
+            val partyRound: Int = 0,
+            /** Party-Mix: angekündigter nächster Modus. */
+            val nextMode: GameModeType? = null
         ) : Message
         data object ToLobby : Message
         data class Error(val text: String) : Message
@@ -134,11 +172,14 @@ object Protocol {
             append('|').append(message.players.joinToString(";") { encodeNetPlayer(it) })
             append('|').append(message.botSkill.ordinal)
             append('|').append(message.mode.ordinal)
+            append('|').append(message.partyRound)
+            append('|').append(message.roundMode.ordinal)
         }
 
         is Message.Start ->
             "START|${message.roundSeconds}|${fmt(message.fieldRadius)}" +
-                "|${message.mode.ordinal}"
+                "|${message.mode.ordinal}|${message.partyRound}" +
+                "|${message.selectedMode.ordinal}"
 
         is Message.Snap -> buildString {
             val s = message.snapshot
@@ -150,7 +191,8 @@ object Protocol {
                     p.role.ordinal.toString(), fmt(p.score),
                     if (p.immune) "1" else "0",
                     if (p.slowed) "1" else "0",
-                    fmt(p.dashReadyIn)
+                    fmt(p.dashReadyIn),
+                    fmt(p.bombUrgency.coerceIn(0.0, 1.0))
                 ).joinToString(",")
             })
         }
@@ -159,11 +201,25 @@ object Protocol {
 
         is Message.Freed -> "EVENT|FREED|${message.rescuerId}|${message.freedId}"
 
+        is Message.CrownStolen ->
+            "EVENT|CROWN|${message.thiefId}|${message.victimId}"
+
+        is Message.BombPassed ->
+            "EVENT|BOMB|${message.fromId}|${message.toId}"
+
+        is Message.BombExploded ->
+            "EVENT|BOOM|${message.playerId}|${message.playerId}"
+
         is Message.End -> buildString {
             append("END|")
-            append(message.ranking.joinToString(";") { "${it.id},${fmt(it.score)}" })
+            append(message.ranking.joinToString(";") { encodeRankEntry(it) })
             append('|').append(message.endReason.ordinal)
             append('|').append(message.mode.ordinal)
+            append('|').append(
+                message.totalRanking.joinToString(";") { encodeRankEntry(it) }
+            )
+            append('|').append(message.partyRound)
+            append('|').append(message.nextMode?.ordinal ?: -1)
         }
 
         Message.ToLobby -> "TOLOBBY"
@@ -222,17 +278,34 @@ object Protocol {
                     val mode = GameModeType.fromOrdinal(
                         parts.getOrNull(5)?.toIntOrNull()
                     )
+                    // Felder 6/7 (Party) optional.
+                    val partyRound = parts.getOrNull(6)?.toIntOrNull()
+                        ?.coerceAtLeast(0) ?: 0
+                    val roundMode = GameModeType.fromOrdinal(
+                        parts.getOrNull(7)?.toIntOrNull()
+                    )
                     Message.Lobby(
-                        parts[1].toInt(), parts[2].toInt(), players, botSkill, mode
+                        parts[1].toInt(), parts[2].toInt(), players,
+                        botSkill, mode, partyRound, roundMode
                     )
                 }
 
                 "START" -> {
                     if (parts.size < 3) return null
+                    val startMode = GameModeType.fromOrdinal(
+                        parts.getOrNull(3)?.toIntOrNull()
+                    )
                     Message.Start(
                         parts[1].toInt(),
                         parts[2].toDouble(),
-                        GameModeType.fromOrdinal(parts.getOrNull(3)?.toIntOrNull())
+                        startMode,
+                        partyRound = parts.getOrNull(4)?.toIntOrNull()
+                            ?.coerceAtLeast(0) ?: 0,
+                        selectedMode = if (parts.getOrNull(5) != null) {
+                            GameModeType.fromOrdinal(parts[5].toIntOrNull())
+                        } else {
+                            startMode
+                        }
                     )
                 }
 
@@ -254,7 +327,12 @@ object Protocol {
                                 score = f[6].toDouble(),
                                 immune = f[7] == "1",
                                 slowed = f[8] == "1",
-                                dashReadyIn = f[9].toDouble()
+                                dashReadyIn = f[9].toDouble(),
+                                // Feld 10 (Bomben-Dringlichkeit)
+                                // optional: alter Host = 0.
+                                bombUrgency = f.getOrNull(10)
+                                    ?.toDoubleOrNull()
+                                    ?.coerceIn(0.0, 1.0) ?: 0.0
                             )
                         }
                     }
@@ -273,21 +351,17 @@ object Protocol {
                     when (parts[1]) {
                         "CAUGHT" -> Message.Caught(parts[2].toInt(), parts[3].toInt())
                         "FREED" -> Message.Freed(parts[2].toInt(), parts[3].toInt())
+                        "CROWN" -> Message.CrownStolen(parts[2].toInt(), parts[3].toInt())
+                        "BOMB" -> Message.BombPassed(parts[2].toInt(), parts[3].toInt())
+                        "BOOM" -> Message.BombExploded(parts[2].toInt())
+                        // Unbekannte Events ignorieren (neuerer Host).
                         else -> null
                     }
                 }
 
                 "END" -> {
                     if (parts.size < 2) return null
-                    val ranking = if (parts[1].isEmpty()) {
-                        emptyList()
-                    } else {
-                        parts[1].split(";").map { entry ->
-                            val f = entry.split(",")
-                            if (f.size < 2) return null
-                            RankEntry(f[0].toInt(), f[1].toDouble())
-                        }
-                    }
+                    val ranking = decodeRanking(parts[1]) ?: return null
                     // Felder 2/3 (Endgrund/Modus) optional: alter
                     // Host = „Zeit um“, Klassisch.
                     val endReason = parts.getOrNull(2)?.toIntOrNull()
@@ -296,7 +370,18 @@ object Protocol {
                     val mode = GameModeType.fromOrdinal(
                         parts.getOrNull(3)?.toIntOrNull()
                     )
-                    Message.End(ranking, endReason, mode)
+                    // Felder 4-6 (Party) optional.
+                    val totalRanking = parts.getOrNull(4)
+                        ?.let { decodeRanking(it) } ?: emptyList()
+                    val partyRound = parts.getOrNull(5)?.toIntOrNull()
+                        ?.coerceAtLeast(0) ?: 0
+                    val nextMode = parts.getOrNull(6)?.toIntOrNull()
+                        ?.takeIf { it >= 0 }
+                        ?.let { GameModeType.entries.getOrNull(it) }
+                    Message.End(
+                        ranking, endReason, mode,
+                        totalRanking, partyRound, nextMode
+                    )
                 }
 
                 "TOLOBBY" -> Message.ToLobby
@@ -310,6 +395,27 @@ object Protocol {
     }
 
     // ---------- Helfer ----------
+
+    private fun encodeRankEntry(entry: RankEntry): String = listOf(
+        entry.id.toString(),
+        fmt(entry.score),
+        fmt(entry.crownSeconds),
+        entry.crownSteals.toString()
+    ).joinToString(",")
+
+    private fun decodeRanking(text: String): List<RankEntry>? {
+        if (text.isEmpty()) return emptyList()
+        return text.split(";").map { entry ->
+            val f = entry.split(",")
+            if (f.size < 2) return null
+            RankEntry(
+                id = f[0].toInt(),
+                score = f[1].toDouble(),
+                crownSeconds = f.getOrNull(2)?.toDoubleOrNull() ?: 0.0,
+                crownSteals = f.getOrNull(3)?.toIntOrNull() ?: 0
+            )
+        }
+    }
 
     private fun encodeNetPlayer(p: NetPlayer): String = listOf(
         p.id.toString(),

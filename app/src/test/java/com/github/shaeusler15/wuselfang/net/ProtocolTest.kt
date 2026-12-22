@@ -351,4 +351,117 @@ class ProtocolTest {
         val decoded = Protocol.decodeFigure(text)
         assertEquals(emptySet<Accessory>(), decoded!!.accessories)
     }
+
+    @Test
+    fun `Krone Bombe Explosion Events Roundtrip und unbekannte ignoriert`() {
+        assertEquals(
+            Protocol.Message.CrownStolen(2, 5),
+            Protocol.decode(Protocol.encode(Protocol.Message.CrownStolen(2, 5)))
+        )
+        assertEquals(
+            Protocol.Message.BombPassed(3, 4),
+            Protocol.decode(Protocol.encode(Protocol.Message.BombPassed(3, 4)))
+        )
+        assertEquals(
+            Protocol.Message.BombExploded(7),
+            Protocol.decode(Protocol.encode(Protocol.Message.BombExploded(7)))
+        )
+        // Unbekannte Event-Art (neuerer Host) wird ignoriert.
+        assertNull(Protocol.decode("EVENT|FUTURE|1|2"))
+    }
+
+    @Test
+    fun `Party Felder in Lobby Start und End Roundtrip`() {
+        val lobby = Protocol.Message.Lobby(
+            roundSeconds = 90,
+            botCount = 2,
+            players = emptyList(),
+            botSkill = BotSkill.FLOTT,
+            mode = GameModeType.PARTY,
+            partyRound = 3,
+            roundMode = GameModeType.CROWN
+        )
+        assertEquals(lobby, Protocol.decode(Protocol.encode(lobby)))
+
+        val start = Protocol.Message.Start(
+            roundSeconds = 90,
+            fieldRadius = 55.0,
+            mode = GameModeType.BOMB,
+            partyRound = 3,
+            selectedMode = GameModeType.PARTY
+        )
+        assertEquals(start, Protocol.decode(Protocol.encode(start)))
+
+        val end = Protocol.Message.End(
+            ranking = listOf(
+                Protocol.RankEntry(1, 99.0, crownSeconds = 12.5, crownSteals = 3),
+                Protocol.RankEntry(0, 50.0)
+            ),
+            endReason = EndReason.TIME_UP,
+            mode = GameModeType.CROWN,
+            totalRanking = listOf(
+                Protocol.RankEntry(0, 200.0),
+                Protocol.RankEntry(1, 180.0)
+            ),
+            partyRound = 3,
+            nextMode = GameModeType.BOMB
+        )
+        assertEquals(end, Protocol.decode(Protocol.encode(end)))
+    }
+
+    @Test
+    fun `Snapshot uebertraegt Krone Bombe und Dringlichkeit`() {
+        val snapshot = Protocol.Snapshot(
+            time = 10.0, timeLeft = 80.0, fieldRadius = 55.0,
+            players = listOf(
+                Protocol.SnapPlayer(
+                    id = 1, x = 1.0, y = 2.0, vx = 0.0, vy = 0.0,
+                    role = Role.CROWN, score = 12.0,
+                    immune = true, slowed = false, dashReadyIn = 0.0
+                ),
+                Protocol.SnapPlayer(
+                    id = 2, x = 3.0, y = 4.0, vx = 0.0, vy = 0.0,
+                    role = Role.BOMB, score = 5.0,
+                    immune = false, slowed = false, dashReadyIn = 1.0,
+                    bombUrgency = 0.75
+                )
+            )
+        )
+        val decoded = Protocol.decode(
+            Protocol.encode(Protocol.Message.Snap(snapshot))
+        ) as Protocol.Message.Snap
+        assertEquals(Role.CROWN, decoded.snapshot.players[0].role)
+        assertEquals(Role.BOMB, decoded.snapshot.players[1].role)
+        assertEquals(0.75, decoded.snapshot.players[1].bombUrgency, 0.001)
+
+        // Alter Snapshot ohne Dringlichkeits-Feld bleibt lesbar.
+        val old = Protocol.decode(
+            "SNAP|1.000|89.000|55.000|1,0.000,0.000,0.000,0.000,0,0.000,0,0,0.000"
+        ) as Protocol.Message.Snap
+        assertEquals(0.0, old.snapshot.players[0].bombUrgency, 0.001)
+    }
+
+    @Test
+    fun `Alte Lobby Start End ohne Party Felder bleiben lesbar`() {
+        val lobby = Protocol.decode("LOBBY|90|2||1|0")
+            as Protocol.Message.Lobby
+        assertEquals(0, lobby.partyRound)
+        assertEquals(GameModeType.CLASSIC, lobby.roundMode)
+
+        val start = Protocol.decode("START|90|55.000|3")
+            as Protocol.Message.Start
+        assertEquals(GameModeType.CROWN, start.mode)
+        assertEquals(0, start.partyRound)
+        assertEquals(GameModeType.CROWN, start.selectedMode)
+
+        val end = Protocol.decode("END|0,42.000;1,10.000|0|4")
+            as Protocol.Message.End
+        assertEquals(GameModeType.BOMB, end.mode)
+        assertTrue(end.totalRanking.isEmpty())
+        assertEquals(0, end.partyRound)
+        assertNull(end.nextMode)
+        // Alte Ranking-Einträge ohne Kronen-Statistik.
+        assertEquals(0.0, end.ranking[0].crownSeconds, 0.001)
+        assertEquals(0, end.ranking[0].crownSteals)
+    }
 }

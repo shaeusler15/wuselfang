@@ -19,11 +19,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.github.shaeusler15.wuselfang.core.Game
+import com.github.shaeusler15.wuselfang.core.GameModeType
+import com.github.shaeusler15.wuselfang.core.PartySession
 import com.github.shaeusler15.wuselfang.data.ProfileStore
 import com.github.shaeusler15.wuselfang.ui.GameScreen
 import com.github.shaeusler15.wuselfang.ui.HostScreen
 import com.github.shaeusler15.wuselfang.ui.JoinScreen
 import com.github.shaeusler15.wuselfang.ui.ProfileScreen
+import com.github.shaeusler15.wuselfang.core.FigureConfig
+import com.github.shaeusler15.wuselfang.ui.ResultEntry
+import com.github.shaeusler15.wuselfang.ui.crownDetail
 import com.github.shaeusler15.wuselfang.ui.ResultScreen
 
 private enum class Screen { PROFILE, GAME, RESULT, HOST, JOIN }
@@ -45,6 +50,12 @@ private fun WuselfangApp() {
     var screen by remember { mutableStateOf(Screen.PROFILE) }
     var lastGame by remember { mutableStateOf<Game?>(null) }
     var gameKey by remember { mutableIntStateOf(0) }
+    // Party-Mix im Training: Rotation + Gesamtrangliste.
+    var party by remember { mutableStateOf<PartySession?>(null) }
+    var partyTotals by remember {
+        mutableStateOf<List<Pair<Int, Double>>>(emptyList())
+    }
+    var partyNextMode by remember { mutableStateOf<GameModeType?>(null) }
 
     val colors = lightColorScheme(
         primary = Color(0xFF57A773),
@@ -73,6 +84,13 @@ private fun WuselfangApp() {
                         store.save(newStored)
                     },
                     onPlay = {
+                        party = if (stored.gameMode == GameModeType.PARTY) {
+                            PartySession()
+                        } else {
+                            null
+                        }
+                        partyTotals = emptyList()
+                        partyNextMode = null
                         gameKey++
                         screen = Screen.GAME
                     },
@@ -111,26 +129,82 @@ private fun WuselfangApp() {
                         roundSeconds = stored.roundSeconds,
                         botSkill = stored.botSkill,
                         botCount = stored.botCount,
-                        mode = stored.gameMode,
+                        mode = party?.currentMode ?: stored.gameMode,
+                        partyRound = party?.roundNumber ?: 0,
                         onRoundEnd = { finishedGame ->
                             lastGame = finishedGame
+                            party?.let { session ->
+                                finishedGame.players.forEach {
+                                    session.ensurePlayer(it.id)
+                                }
+                                partyNextMode = session.recordRound(
+                                    finishedGame.players.associate {
+                                        it.id to it.score
+                                    }
+                                )
+                                partyTotals = session.totalRanking()
+                            }
                             screen = Screen.RESULT
                         },
-                        onExit = { screen = Screen.PROFILE }
+                        onExit = {
+                            party = null
+                            screen = Screen.PROFILE
+                        }
                     )
                 }
 
                 Screen.RESULT -> {
                     val finishedGame = lastGame
                     if (finishedGame != null) {
-                        ResultScreen(
-                            game = finishedGame,
-                            onAgain = {
-                                gameKey++
-                                screen = Screen.GAME
-                            },
-                            onHome = { screen = Screen.PROFILE }
-                        )
+                        val session = party
+                        if (session != null) {
+                            ResultScreen(
+                                entries = finishedGame.ranking().map { player ->
+                                    ResultEntry(
+                                        player.name, player.figure,
+                                        player.score, player.id == 0,
+                                        detail = crownDetail(
+                                                finishedGame.modeType,
+                                                player.crownSeconds,
+                                                player.crownSteals
+                                            )
+                                    )
+                                },
+                                mode = finishedGame.modeType,
+                                endReason = finishedGame.endReason,
+                                totalEntries = partyTotals.map { (id, total) ->
+                                    val player = finishedGame.playerById(id)
+                                    ResultEntry(
+                                        player?.name ?: "Wusel",
+                                        player?.figure ?: FigureConfig(),
+                                        total,
+                                        id == 0
+                                    )
+                                },
+                                partyRound = session.roundNumber,
+                                nextMode = partyNextMode,
+                                againLabel = "Nächste Party-Runde 🎉",
+                                onAgain = {
+                                    session.advance()
+                                    partyNextMode = null
+                                    gameKey++
+                                    screen = Screen.GAME
+                                },
+                                onHome = {
+                                    party = null
+                                    screen = Screen.PROFILE
+                                }
+                            )
+                        } else {
+                            ResultScreen(
+                                game = finishedGame,
+                                onAgain = {
+                                    gameKey++
+                                    screen = Screen.GAME
+                                },
+                                onHome = { screen = Screen.PROFILE }
+                            )
+                        }
                     } else {
                         screen = Screen.PROFILE
                     }

@@ -84,10 +84,21 @@ Ton: niedlich-kindlich (Simon, 2026-12-18) · SDLC Phase 1–3
 4. **Kronenklau:** Kronenträger sammelt Punkte pro Sekunde, Berührung
    klaut die Krone (kurze Klauschutz-Immunität 1 s). Träger minimal
    schneller oder Extra-Dash als Ausgleich.
+   ✅ Sprint 4 (v0.4.0): Träger 2/s, andere 0/s, Klau +5 mit
+   Fang-Effekt des Klauenden, Ausgleich = Träger 4 % schneller
+   (entschieden), Podium mit Kronenzeit/Klau-Aktionen.
 5. **Bombenfangen:** Bombenträger gibt die Bombe per Berührung weiter;
    Countdown (zufällig 20–35 s, nur grob sichtbar als Blinkfrequenz).
    Bei Explosion: Punktabzug für Träger, neue Bombe, niemand scheidet aus.
+   ✅ Sprint 4 (v0.4.0): Weitergabe +5 mit Fang-Effekt, 0,8 s
+   Rückgabe-Schutz, ohne Bombe 1/s, Träger 0/s und 6 % schneller,
+   Explosion −20 (nie unter 0, entschieden), 💣-Animation,
+   Schrecksekunde, neue Bombe an zufälligen anderen Spieler.
 6. **Party-Mix:** Modus wechselt jede Runde automatisch, Gesamtrangliste.
+   ✅ Sprint 4 (v0.4.0): Zufallsrotation der fünf Modi ohne
+   direkte Wiederholung (entschieden), Runden- + Gesamtrangliste
+   auf dem Podium, nächster Modus angekündigt, Späteinsteiger
+   mit Median-Gesamtpunkten, „Zur Lobby“ setzt die Party zurück.
 
 ### Modifier (nach V1-Kern, einzeln zuschaltbar)
 
@@ -187,6 +198,10 @@ globale Ranglisten.
    freie Läufer bei Zeitablauf +10. Befreiung zeigt den Effekt
    des Befreiers dezenter (weniger Partikel).
 4. **Sprint 4:** Kronenklau + Bombenfangen, Party-Mix + Gesamtrangliste.
+   ✅ Erledigt in v0.4.0 (2026-12-22), inkl. Modusauswahl für alle
+   sechs Einträge, Fang-Effekten bei Klau/Weitergabe und
+   abwärtskompatiblen Protokoll-Zusatzfeldern (Party-Felder,
+   Bomben-Dringlichkeit, neue Events).
 5. **Sprint 5:** Sounds/Haptik, Feinschliff, Release-Setup (signierte APK,
    README für Nicht-ITler, MIT).
 

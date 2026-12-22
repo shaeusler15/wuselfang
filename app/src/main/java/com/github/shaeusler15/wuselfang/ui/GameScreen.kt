@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Balance
+import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.BotController
 import com.github.shaeusler15.wuselfang.core.BotSkill
@@ -82,6 +85,9 @@ import kotlin.random.Random
 
 private const val HUMAN_ID = 0
 
+/** Effekt-Index der 💣-Signatur (Explosion). */
+const val BOMB_EFFECT_INDEX = 11
+
 private fun botPlayers(count: Int): List<PlayerState> =
     botRoster().take(Balance.clampTrainingBots(count))
         .mapIndexed { index, botProfile ->
@@ -99,7 +105,9 @@ data class RenderPlayer(
     val pos: Vec2,
     val vel: Vec2,
     val role: Role,
-    val immune: Boolean
+    val immune: Boolean,
+    /** Bombenfangen: Dringlichkeit 0..1 für die Blinkfrequenz. */
+    val bombUrgency: Double = 0.0
 )
 
 @Composable
@@ -110,6 +118,8 @@ fun GameScreen(
     botSkill: BotSkill = BotSkill.FLOTT,
     botCount: Int = Balance.DEFAULT_TRAINING_BOTS,
     mode: GameModeType = GameModeType.CLASSIC,
+    /** Party-Mix: Rundennummer (0 = keine Party). */
+    partyRound: Int = 0,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -218,6 +228,66 @@ fun GameScreen(
                                 }
                             }
 
+                            is GameEvent.CrownStolen -> {
+                                // Effekt des Klauenden am alten Träger.
+                                val thief = game.playerById(event.thiefId)
+                                val victim = game.playerById(event.victimId)
+                                if (thief != null && victim != null) {
+                                    effects = effects + ActiveCatchEffect(
+                                        pos = victim.pos,
+                                        effect = thief.catchEffect,
+                                        startSeconds = game.time,
+                                        targetId = victim.id
+                                    )
+                                }
+                                if (event.thiefId == HUMAN_ID ||
+                                    event.victimId == HUMAN_ID
+                                ) {
+                                    haptic.performHapticFeedback(
+                                        HapticFeedbackType.LongPress
+                                    )
+                                }
+                            }
+
+                            is GameEvent.BombPassed -> {
+                                // Effekt des Weitergebenden am Empfänger.
+                                val from = game.playerById(event.fromId)
+                                val to = game.playerById(event.toId)
+                                if (from != null && to != null) {
+                                    effects = effects + ActiveCatchEffect(
+                                        pos = to.pos,
+                                        effect = from.catchEffect,
+                                        startSeconds = game.time,
+                                        targetId = to.id
+                                    )
+                                }
+                                if (event.fromId == HUMAN_ID ||
+                                    event.toId == HUMAN_ID
+                                ) {
+                                    haptic.performHapticFeedback(
+                                        HapticFeedbackType.LongPress
+                                    )
+                                }
+                            }
+
+                            is GameEvent.BombExploded -> {
+                                // Explosion immer als 💣-Signatur.
+                                val carrier = game.playerById(event.playerId)
+                                if (carrier != null) {
+                                    effects = effects + ActiveCatchEffect(
+                                        pos = carrier.pos,
+                                        effect = CatchEffect(BOMB_EFFECT_INDEX),
+                                        startSeconds = game.time,
+                                        targetId = carrier.id
+                                    )
+                                }
+                                if (event.playerId == HUMAN_ID) {
+                                    haptic.performHapticFeedback(
+                                        HapticFeedbackType.LongPress
+                                    )
+                                }
+                            }
+
                             GameEvent.RoundOver -> Unit
                         }
                     }
@@ -258,7 +328,7 @@ fun GameScreen(
             Spacer(modifier = Modifier.width(16.dp))
             Text("⭐ ${human.score.toInt()}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.weight(1f))
-            ModePill(mode)
+            ModePill(mode, partyRound)
             TextButton(onClick = onExit) { Text("Abbrechen") }
         }
 
@@ -273,7 +343,11 @@ fun GameScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(
-                    if (human.role == Role.CATCHER) Color(0xFFFFE0E0) else Color(0xFFEAF7E3)
+                    if (human.role == Role.CATCHER || human.role == Role.BOMB) {
+                    Color(0xFFFFE0E0)
+                } else {
+                    Color(0xFFEAF7E3)
+                }
                 )
                 .padding(vertical = 8.dp),
             contentAlignment = Alignment.Center
@@ -290,7 +364,12 @@ fun GameScreen(
                     pos = player.pos,
                     vel = player.vel,
                     role = player.role,
-                    immune = player.isImmune(game.time)
+                    immune = player.isImmune(game.time),
+                    bombUrgency = if (player.role == Role.BOMB) {
+                        game.bombUrgency
+                    } else {
+                        0.0
+                    }
                 )
             },
             fieldRadius = game.fieldRadius,
@@ -369,9 +448,9 @@ fun DashButton(ready: Boolean, remainingSeconds: Double, onDash: () -> Unit) {
     }
 }
 
-/** Kleine Modus-Pille oben im Spiel. */
+/** Kleine Modus-Pille oben im Spiel (bei Party mit Rundennummer). */
 @Composable
-fun ModePill(mode: GameModeType) {
+fun ModePill(mode: GameModeType, partyRound: Int = 0) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
@@ -379,7 +458,15 @@ fun ModePill(mode: GameModeType) {
             .border(1.5.dp, Color(0xFFE8DFCF), RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
-        Text(mode.displayName, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(
+            if (partyRound > 0) {
+                "🎉 Runde $partyRound · ${mode.displayName}"
+            } else {
+                mode.displayName
+            },
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -404,6 +491,15 @@ fun modeHint(
     mode == GameModeType.FREEZE ->
         "Lauf weg – und befreie Versteinerte durch Berührung! 🗿"
 
+    mode == GameModeType.CROWN && role == Role.CROWN ->
+        "Du hast die Krone! 👑 Lauf weg und sammle Punkte!"
+
+    mode == GameModeType.CROWN && immune -> "Klauschutz! ✨ Die Krone ist kurz sicher."
+    mode == GameModeType.CROWN -> "Klau die Krone durch Berührung! 👑"
+    mode == GameModeType.BOMB && role == Role.BOMB ->
+        "Du hast die Bombe! 💣 Gib sie schnell weiter!"
+
+    mode == GameModeType.BOMB -> "Lauf weg von der Bombe! 💣"
     role == Role.CATCHER -> "Du bist der Fänger! Fang die anderen! 🏃"
     immune -> "Du bist kurz geschützt ✨"
     else -> "Lauf weg vom roten Schal!"
@@ -567,6 +663,38 @@ fun ArenaCanvas(
                 )
             }
 
+            // Goldener Ring für den Kronenträger.
+            if (player.role == Role.CROWN) {
+                val pulse = 1f + (sin(time * 5.0) * 0.06).toFloat()
+                drawCircle(
+                    color = Color(0xFFFFC300),
+                    radius = playerPx * 1.28f * pulse,
+                    center = px,
+                    style = Stroke(width = 5f)
+                )
+                drawCircle(
+                    color = Color(0xFFFFE082).copy(alpha = 0.35f),
+                    radius = playerPx * 1.28f * pulse,
+                    center = px
+                )
+            }
+
+            // Roter Warnring für den Bombenträger, blinkt mit der
+            // Dringlichkeit immer schneller (keine Sekundenanzeige).
+            if (player.role == Role.BOMB) {
+                val urgency = player.bombUrgency.coerceIn(0.0, 1.0)
+                val blinkHz = 1.0 + urgency * 7.0
+                val blink = 0.5 + 0.5 * sin(time * blinkHz * 2.0 * Math.PI)
+                drawCircle(
+                    color = Color(0xFFE63946).copy(
+                        alpha = (0.25 + 0.65 * blink).toFloat()
+                    ),
+                    radius = playerPx * (1.22f + (blink * 0.14).toFloat()),
+                    center = px,
+                    style = Stroke(width = 5f)
+                )
+            }
+
             // Eingabe-Richtung anzeigen (sichtbares Feedback zur Steuerung)
             if (player.id == ownId && inputVector.length > 0.05) {
                 val dir = inputVector.normalized()
@@ -629,6 +757,8 @@ fun ArenaCanvas(
             // „!“ Fänger, 🦠 Infizierte, 🗿 Versteinerte.
             val marker = when {
                 player.role == Role.FROZEN -> "🗿"
+                player.role == Role.CROWN -> "👑"
+                player.role == Role.BOMB -> "💣"
                 player.role == Role.CATCHER &&
                     mode == GameModeType.INFECTION -> "🦠"
 
@@ -643,12 +773,23 @@ fun ArenaCanvas(
                 } else {
                     (sin(time * 6.0) * 4.0).toFloat()
                 }
+                // Bombe blinkt immer schneller, je dringender es wird.
+                val markerAlpha = if (player.role == Role.BOMB) {
+                    val urgency = player.bombUrgency.coerceIn(0.0, 1.0)
+                    val blinkHz = 1.0 + urgency * 7.0
+                    (0.35 + 0.65 *
+                        (0.5 + 0.5 * sin(time * blinkHz * 2.0 * Math.PI)))
+                        .toFloat()
+                } else {
+                    1f
+                }
                 drawText(
                     markerLayout,
                     topLeft = Offset(
                         px.x - markerLayout.size.width / 2f,
                         nameTopLeft.y - markerLayout.size.height - 4f + bounce
-                    )
+                    ),
+                    alpha = markerAlpha
                 )
             }
         }
@@ -670,7 +811,9 @@ data class ResultEntry(
     val name: String,
     val figure: FigureConfig,
     val score: Double,
-    val isOwn: Boolean
+    val isOwn: Boolean,
+    /** Zusatzinfo, z. B. Kronenzeit/Klau-Aktionen. */
+    val detail: String? = null
 )
 
 @Composable
@@ -681,7 +824,13 @@ fun ResultScreen(
 ) {
     ResultScreen(
         entries = game.ranking().map { player ->
-            ResultEntry(player.name, player.figure, player.score, player.id == HUMAN_ID)
+            ResultEntry(
+                player.name, player.figure, player.score,
+                player.id == HUMAN_ID,
+                detail = crownDetail(
+                    game.modeType, player.crownSeconds, player.crownSteals
+                )
+            )
         },
         mode = game.modeType,
         endReason = game.endReason,
@@ -701,7 +850,13 @@ fun ResultScreen(
     homeLabel: String = "Zum Start",
     waitingText: String? = null,
     onSecondary: (() -> Unit)? = null,
-    secondaryLabel: String = ""
+    secondaryLabel: String = "",
+    /** Party-Mix: Gesamtrangliste (leer = keine Party). */
+    totalEntries: List<ResultEntry> = emptyList(),
+    /** Party-Mix: Rundennummer (0 = keine Party). */
+    partyRound: Int = 0,
+    /** Party-Mix: angekündigter nächster Modus. */
+    nextMode: GameModeType? = null
 ) {
     val ranking = entries
     val humanRank = ranking.indexOfFirst { it.isOwn } + 1
@@ -715,14 +870,18 @@ fun ResultScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(headline, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2E7D4F))
         Text(
-            text = mode.displayName +
-                if (endReason != null) " · ${endReason.label}" else "",
+            text = (if (partyRound > 0) {
+                "Party-Mix 🎉 Runde $partyRound · ${mode.displayName}"
+            } else {
+                mode.displayName
+            }) + if (endReason != null) " · ${endReason.label}" else "",
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF5D5348)
@@ -740,45 +899,37 @@ fun ResultScreen(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        ranking.forEachIndexed { index, player ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(
-                        if (player.isOwn) Color(0xFFEAF7E3) else Color.White
-                    )
-                    .border(
-                        1.5.dp,
-                        if (player.isOwn) Color(0xFF8FD694) else Color(0xFFE8DFCF),
-                        RoundedCornerShape(18.dp)
-                    )
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = when (index) {
-                        0 -> "🥇"
-                        1 -> "🥈"
-                        2 -> "🥉"
-                        else -> "${index + 1}."
-                    },
-                    fontSize = 20.sp,
-                    modifier = Modifier.width(40.dp)
-                )
-                FigurePreview(figure = player.figure, modifier = Modifier.size(46.dp))
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = player.name + if (player.isOwn) " (du)" else "",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Text("⭐ ${player.score.toInt()}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            }
+        if (partyRound > 0) {
+            Text(
+                "Rundenpunkte",
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF2E7D4F)
+            )
+        }
+        RankingRows(ranking)
+
+        if (totalEntries.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                "Gesamtrangliste 🎉",
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF2E7D4F)
+            )
+            RankingRows(totalEntries)
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        if (nextMode != null) {
+            Text(
+                "Nächste Runde: ${nextMode.displayName}",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF5D5348)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         if (waitingText != null) {
             Text(
@@ -820,4 +971,71 @@ fun ResultScreen(
             Text(homeLabel, fontSize = 17.sp)
         }
     }
+}
+
+/** Ranglisten-Zeilen fürs Podium (Runde wie Party-Gesamt). */
+@Composable
+private fun RankingRows(ranking: List<ResultEntry>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ranking.forEachIndexed { index, player ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        if (player.isOwn) Color(0xFFEAF7E3) else Color.White
+                    )
+                    .border(
+                        1.5.dp,
+                        if (player.isOwn) Color(0xFF8FD694) else Color(0xFFE8DFCF),
+                        RoundedCornerShape(18.dp)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when (index) {
+                        0 -> "🥇"
+                        1 -> "🥈"
+                        2 -> "🥉"
+                        else -> "${index + 1}."
+                    },
+                    fontSize = 20.sp,
+                    modifier = Modifier.width(40.dp)
+                )
+                FigurePreview(figure = player.figure, modifier = Modifier.size(46.dp))
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = player.name + if (player.isOwn) " (du)" else "",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (player.detail != null) {
+                        Text(
+                            text = player.detail,
+                            fontSize = 14.sp,
+                            color = Color(0xFF5D5348)
+                        )
+                    }
+                }
+                Text(
+                    "⭐ ${player.score.toInt()}",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+/** Kronenklau-Statistik fürs Podium (nur in diesem Modus). */
+fun crownDetail(
+    mode: GameModeType,
+    crownSeconds: Double,
+    crownSteals: Int
+): String? = if (mode == GameModeType.CROWN) {
+    "👑 ${crownSeconds.toInt()} s Krone · $crownSteals× geklaut"
+} else {
+    null
 }
