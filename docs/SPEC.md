@@ -234,8 +234,12 @@ globale Ranglisten.
    Pulsieren bei Wechsel, Gleichstand = gleicher Platz,
    Party-Mix zusätzlich Gesamt-Platz aus bisherigen
    Gesamt- + Rundenpunkten, Späteinsteiger Median).
-   ⏳ Release-Setup bleibt offen (nicht freigegeben):
-   signierte APK, README für Nicht-ITler, MIT.
+   ✅ Release-Setup erledigt (Simon, 2026-12-23):
+   signierte Release-APK über GitHub Releases mit festem
+   Download-Link (`wuselfang.apk` + `wuselfang-<version>.apk`),
+   laienfreundliche README mit Download-Button/QR-Code,
+   MIT-Lizenz. Erstes Release v0.5.0; Wechsel von Debug auf
+   Release erfordert einmaliges Deinstallieren.
 
 ### Risiken / offene Punkte
 
