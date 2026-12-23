@@ -177,20 +177,18 @@ Entscheidungen stehen in [`docs/ELTERN-MODUS.md`](docs/ELTERN-MODUS.md).
 
 ## 📱 Foldable, Tablet & Querformat
 
-Wuselfang läuft hoch und quer und passt sich ans Fenster an:
-aufgeklapptes Foldable/Tablet mit zwei Spalten (Figur links,
-Aktionen rechts) und begrenzter, zentrierter Inhaltsbreite statt
-endlos breit gezogener Karten; zugeklappt/schmales Display und
-Handy quer mit einer scrollbaren Spalte. Im Spiel nutzt die
-Arena im Querformat die volle Höhe, Joystick und „Flitz!“ liegen
-als Overlay in den unteren Ecken, das HUD bleibt kompakt oben.
-Drehen während Runde oder Lobby setzt nichts zurück. Auf dem
-aufgeklappten Display ist der Inhalt über die ganze Höhe verteilt
-(Figur mittig, Spiel-Knöpfe unten beim Daumen) statt oben klebend.
-Einstellungen sind als ruhige Gruppen-Karten organisiert
-(Icon + Titel + aktueller Wert, Details in der Karte), und die
-Navigation sitzt in Unterbereichen unten in der Daumenzone statt
-mit einem Zurück-Knopf oben.
+Wuselfang ist **Mobile First** gebaut: Auf dem Handy (hoch
+wie quer) eine Spalte, Inhalt scrollt, alle Aktionen unten
+in der Daumenzone, oben nur Titel und Info. Auf Tablet und
+aufgeklapptem Foldable gilt Zwei-Daumen-Bedienung: Zurück
+unten links, Hauptaktion unten rechts in den Ecken, Inhalt
+zentriert mit begrenzter Breite, zwei Spalten nur wo
+natürlich (Start, Figur gestalten). Im Spiel nutzt die
+Arena im Querformat die volle Höhe, Joystick und „Flitz!“
+liegen in den unteren Ecken, das HUD bleibt kompakt oben
+und zeigt nur an. Drehen während Runde oder Lobby setzt
+nichts zurück. Die wenigen Regeln stehen in
+[`docs/LAYOUT.md`](docs/LAYOUT.md).
 
 ## 🛠️ Für Entwickler
 

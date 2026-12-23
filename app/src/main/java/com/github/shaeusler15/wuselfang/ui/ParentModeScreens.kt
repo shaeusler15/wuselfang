@@ -72,10 +72,10 @@ private val AMBER_BG = Color(0xFFFFF3D6)
 private fun nowEpochSec(): Long = System.currentTimeMillis() / 1000
 
 /**
- * Seiten-Gerüst Eltern-Modus: Inhalt zentriert/begrenzt
- * (Foldable/Tablet/Querformat), kurze Inhalte vertikal
- * verteilt statt oben klebend (v0.7.2), Navigation unten in
- * der Daumenzone ([ThumbNavBar]) statt Zurück oben.
+ * Seiten-Gerüst Eltern-Modus, Mobile First (docs/LAYOUT.md):
+ * eine Spalte, Inhalt zentriert/begrenzt und scrollbar,
+ * Navigation in der bottomBar unten in der Daumenzone –
+ * auf Tablet/Foldable offen in den unteren Ecken.
  */
 @Composable
 private fun ScreenColumn(
@@ -84,7 +84,19 @@ private fun ScreenColumn(
     onPrimary: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    AdaptiveContent {
+    AdaptiveContent(
+        bottomBar = if (onBack != null || onPrimary != null) {
+            {
+                ThumbNavBar(
+                    onBack = onBack,
+                    primaryLabel = primaryLabel,
+                    onPrimary = onPrimary
+                )
+            }
+        } else {
+            null
+        }
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -96,13 +108,6 @@ private fun ScreenColumn(
                     .weight(1f)
                     .fillMaxWidth()
             ) { content() }
-            if (onBack != null || onPrimary != null) {
-                ThumbNavBar(
-                    onBack = onBack,
-                    primaryLabel = primaryLabel,
-                    onPrimary = onPrimary
-                )
-            }
         }
     }
 }

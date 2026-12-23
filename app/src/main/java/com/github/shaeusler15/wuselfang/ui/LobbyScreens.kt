@@ -24,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -223,7 +222,25 @@ private fun HostLobby(
     // Einstellungen kompakt in einer aufklappbaren Karte (v0.5.0):
     // Zusammenfassung immer sichtbar, Details einen Tipp entfernt.
     var settingsOpen by remember { mutableStateOf(false) }
-    AdaptiveContent {
+    AdaptiveContent(
+        bottomBar = {
+            // Start unten rechts, Verlassen unten links
+            // (Daumen-Ecken auf LARGE, Leiste auf dem Handy).
+            ThumbNavBar(
+                onBack = onExit,
+                backLabel = "Lobby verlassen",
+                primaryLabel = when {
+                    !startEnabled ->
+                        "Spielzeit leer ⏰ – Aufgaben warten! ⭐"
+                    participants >= 2 ->
+                        "Los geht's! ($participants Teilnehmer) 🐾"
+                    else -> "Warte auf Mitspieler …"
+                },
+                onPrimary = onStart,
+                primaryEnabled = participants >= 2 && startEnabled
+            )
+        }
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -391,32 +408,6 @@ private fun HostLobby(
         }
         }
 
-        // Start immer unten erreichbar (Daumen-Zone).
-        Button(
-            onClick = onStart,
-            enabled = participants >= 2 && startEnabled,
-            modifier = Modifier.fillMaxWidth().height(62.dp),
-            shape = RoundedCornerShape(31.dp)
-        ) {
-            Text(
-                when {
-                    !startEnabled ->
-                        "Spielzeit leer ⏰ – Aufgaben warten! ⭐"
-                    participants >= 2 ->
-                        "Los geht's! ($participants Teilnehmer) 🐾"
-                    else -> "Warte auf Mitspieler …"
-                },
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        OutlinedButton(
-            onClick = onExit,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(27.dp)
-        ) {
-            Text("Lobby verlassen", fontSize = 17.sp)
-        }
     }
     }
 }
@@ -568,7 +559,11 @@ private fun JoinSearch(
     var manualError by remember { mutableStateOf<String?>(null) }
     val ownIp = remember { NetUtil.localIpv4() }
 
-    AdaptiveContent {
+    AdaptiveContent(
+        bottomBar = {
+            ThumbNavBar(onBack = onExit, backLabel = "‹ Zum Start")
+        }
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -669,20 +664,19 @@ private fun JoinSearch(
         ) {
             Text("Verbinden 📡", fontSize = 19.sp, fontWeight = FontWeight.Bold)
         }
-        OutlinedButton(
-            onClick = onExit,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(27.dp)
-        ) {
-            Text("Zum Start", fontSize = 17.sp)
-        }
     }
     }
 }
 
 @Composable
 private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
-    AdaptiveContent {
+    AdaptiveContent(
+        bottomBar = {
+            ThumbNavBar(
+                onBack = onLeave, backLabel = "Lobby verlassen"
+            )
+        }
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -743,13 +737,6 @@ private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
                 color = INK
             )
         }
-        OutlinedButton(
-            onClick = onLeave,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(27.dp)
-        ) {
-            Text("Lobby verlassen", fontSize = 17.sp)
-        }
     }
     }
 }
@@ -799,7 +786,16 @@ private fun MessageScreen(
     secondaryLabel: String? = null,
     onSecondary: (() -> Unit)? = null
 ) {
-    AdaptiveContent {
+    AdaptiveContent(
+        bottomBar = {
+            ThumbNavBar(
+                onBack = onSecondary,
+                backLabel = secondaryLabel ?: "‹ Zurück",
+                primaryLabel = buttonLabel,
+                onPrimary = onButton
+            )
+        }
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -811,23 +807,6 @@ private fun MessageScreen(
         Spacer(modifier = Modifier.height(40.dp))
         Text(title, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
         Text(text, fontSize = 18.sp, color = INK)
-        Spacer(modifier = Modifier.height(10.dp))
-        Button(
-            onClick = onButton,
-            modifier = Modifier.fillMaxWidth().height(58.dp),
-            shape = RoundedCornerShape(29.dp)
-        ) {
-            Text(buttonLabel, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        }
-        if (secondaryLabel != null && onSecondary != null) {
-            OutlinedButton(
-                onClick = onSecondary,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(27.dp)
-            ) {
-                Text(secondaryLabel, fontSize = 17.sp)
-            }
-        }
     }
     }
 }
@@ -1161,6 +1140,8 @@ private fun NetGameView(
     }
     GameLayout(
         roundKey = partyRound to mode,
+        exitLabel = "Verlassen",
+        onExit = onLeave,
         joystickSide = joystickSide,
         joystickValue = joystickValue,
         dashReady = dashRemaining <= 0.0,
@@ -1191,7 +1172,6 @@ private fun NetGameView(
                         null
                     }
                 )
-                TextButton(onClick = onLeave) { Text("Verlassen") }
             }
         },
         pills = {

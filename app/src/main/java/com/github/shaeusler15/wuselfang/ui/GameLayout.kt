@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
@@ -31,15 +32,16 @@ import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 
 /**
- * Spiel-Layout für Hoch-/Querformat und Foldables (v0.7.1).
+ * Spiel-Layout, Mobile First (v0.7.3, docs/LAYOUT.md).
  *
- * Hochformat (wie bisher): HUD oben, Arena in der Mitte,
- * Joystick/Dash unten in den Daumenzonen.
- * Querformat / knappe Höhe: Arena nutzt die volle Höhe,
- * HUD kompakt als Overlay oben, Joystick/Dash als Overlay in
- * den unteren Ecken (Daumenzonen links/rechts), Hinweis als
- * Pille unter dem HUD – nichts wird abgeschnitten, die Arena
- * bleibt größtmöglich.
+ * MOBILE (Handy hoch): HUD oben nur Anzeige, Arena in der
+ * Mitte, Joystick/Dash unten in den Daumenzonen.
+ * LANDSCAPE (Handy quer) und LARGE quer: Arena volle Höhe,
+ * HUD kompakt als Overlay oben (nur Anzeige), Joystick/
+ * Flitz als Overlay in den unteren Ecken – links und rechts
+ * unten sind die Daumen. Abbrechen/Verlassen sitzt als
+ * kleine Pille unten in der Mitte zwischen den Daumen,
+ * nicht oben im HUD.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,6 +59,9 @@ fun GameLayout(
     onSwipeDash: (Vec2) -> Unit = {},
     /** Neue Runde = neuer Schlüssel (Joystick-Hinweis, v0.7.2). */
     roundKey: Any = Unit,
+    /** Abbrechen/Verlassen: kleine Pille unten in der Mitte. */
+    exitLabel: String? = null,
+    onExit: (() -> Unit)? = null,
     arena: @Composable BoxScope.() -> Unit
 ) {
     val floating = controls.mode == ControlMode.FLOATING
@@ -121,6 +126,7 @@ fun GameLayout(
                     )
                 }
             }
+            ExitPill(exitLabel, onExit)
           }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -197,7 +203,27 @@ fun GameLayout(
                         )
                     }
                 }
+                ExitPill(exitLabel, onExit)
             }
+        }
+    }
+}
+
+/** Abbrechen/Verlassen unten in der Mitte zwischen den Daumen. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ExitPill(
+    exitLabel: String?,
+    onExit: (() -> Unit)?
+) {
+    if (exitLabel != null && onExit != null) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 6.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.85f))
+        ) {
+            TextButton(onClick = onExit) { Text(exitLabel) }
         }
     }
 }

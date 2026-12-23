@@ -1,28 +1,29 @@
 package com.github.shaeusler15.wuselfang.core
 
 /**
- * Responsive Layouts für Foldables, Tablets und Querformat
- * (v0.7.1). Reine Logik, damit Breakpoints unit-testbar sind.
+ * Responsive Layout, Mobile First (v0.7.3, Regeln in
+ * docs/LAYOUT.md). Reine Logik, damit die wenigen Breakpoints
+ * unit-testbar sind. Es gibt genau drei Modi:
  *
- * Fenstergrößen-Klassen (Material-Standard):
- * - COMPACT  < 600 dp: normales Handy hoch, Foldable zugeklappt
- *   (schmales Außendisplay)
- * - MEDIUM   600–839 dp: Foldable aufgeklappt (fast quadratisch),
- *   kleines Tablet, Handy quer
- * - EXPANDED >= 840 dp: großes Tablet / aufgeklappt quer
- *
- * Zwei Spalten lohnen sich ab 720 dp Breite (aufgeklapptes
- * Foldable, Tablet, Handy quer mit genug Breite). Inhalte werden
- * sonst zentriert und auf eine lesbare Maximalbreite begrenzt,
- * statt endlos breit gezogen zu werden.
+ * - MOBILE: Handy hoch / Foldable zugeklappt. Referenzfall:
+ *   eine Spalte, Inhalt scrollt, Aktionen unten beim Daumen.
+ * - LANDSCAPE: Handy quer (breiter als hoch, aber schmal in
+ *   der Höhe). Gleiche Logik wie MOBILE, Arena volle Höhe,
+ *   Steuerung unten links/rechts, HUD oben nur Anzeige.
+ * - LARGE: Tablet / Foldable aufgeklappt (beide Seiten
+ *   >= 600 dp). Zwei-Daumen-Bedienung: Aktionen unten links
+ *   und unten rechts in den Ecken, Inhalt zentriert mit
+ *   Maximalbreite, zwei Spalten nur wo natürlich.
  */
-enum class WidthClass { COMPACT, MEDIUM, EXPANDED }
+enum class LayoutMode { MOBILE, LANDSCAPE, LARGE }
 
 object ResponsiveLogic {
 
-    const val MEDIUM_MIN_DP = 600
-    const val EXPANDED_MIN_DP = 840
-    const val TWO_COLUMN_MIN_DP = 720
+    /** Beide Fensterseiten ab hier = Tablet/Foldable offen. */
+    const val LARGE_MIN_DP = 600
+
+    /** Zwei Spalten im Handy-Querformat erst ab dieser Breite. */
+    const val LANDSCAPE_TWO_COLUMN_MIN_DP = 720
 
     /** Maximale Inhaltsbreite einspaltig (lesbar, zentriert). */
     const val SINGLE_COLUMN_MAX_DP = 720
@@ -30,39 +31,41 @@ object ResponsiveLogic {
     /** Maximale Inhaltsbreite zweispaltig. */
     const val TWO_COLUMN_MAX_DP = 1040
 
-    fun widthClassForWidthDp(widthDp: Int): WidthClass = when {
-        widthDp < MEDIUM_MIN_DP -> WidthClass.COMPACT
-        widthDp < EXPANDED_MIN_DP -> WidthClass.MEDIUM
-        else -> WidthClass.EXPANDED
-    }
+    fun layoutMode(widthDp: Int, heightDp: Int): LayoutMode =
+        when {
+            minOf(widthDp, heightDp) >= LARGE_MIN_DP ->
+                LayoutMode.LARGE
+            widthDp > heightDp -> LayoutMode.LANDSCAPE
+            else -> LayoutMode.MOBILE
+        }
 
     fun isLandscape(widthDp: Int, heightDp: Int): Boolean =
         widthDp > heightDp
 
     /**
-     * Zwei-Spalten-Layout (z. B. Figur links, Aktionen rechts),
-     * sobald genug Breite da ist – aufgeklapptes Foldable,
-     * Tablet oder breites Handy-Querformat.
+     * Zwei Spalten (z. B. Figur links, Aktionen rechts) nur,
+     * wo es natürlich ist: auf LARGE immer, im Handy-
+     * Querformat nur mit genug Breite, sonst eine Spalte.
      */
     fun useTwoColumns(widthDp: Int, heightDp: Int): Boolean =
-        widthDp >= TWO_COLUMN_MIN_DP
+        when (layoutMode(widthDp, heightDp)) {
+            LayoutMode.LARGE -> true
+            LayoutMode.LANDSCAPE ->
+                widthDp >= LANDSCAPE_TWO_COLUMN_MIN_DP
+            LayoutMode.MOBILE -> false
+        }
 
     /**
-     * Inhaltsbreite in dp: nie breiter als das Fenster, einspaltig
-     * max. 720 dp, zweispaltig max. 1040 dp (Rest wird zentriert
-     * mit Rand gefüllt statt gestreckt).
+     * Inhaltsbreite in dp: nie breiter als das Fenster,
+     * einspaltig max. 720 dp, zweispaltig max. 1040 dp
+     * (Rest wird zentriert mit Rand gefüllt statt gestreckt).
+     * Die untere Aktionsleiste ist davon ausgenommen, sie
+     * spannt immer die volle Breite (Daumen-Ecken auf LARGE).
      */
     fun contentMaxWidthDp(widthDp: Int, twoColumn: Boolean): Int =
         minOf(
             widthDp,
-            if (twoColumn) TWO_COLUMN_MAX_DP else SINGLE_COLUMN_MAX_DP
+            if (twoColumn) TWO_COLUMN_MAX_DP
+            else SINGLE_COLUMN_MAX_DP
         )
-
-    /**
-     * Kompakte Spiel-HUD (eine Zeile, Pillen dürfen umbrechen),
-     * wenn die Höhe knapp ist (Handy quer) oder die Breite schmal
-     * (Foldable-Außendisplay).
-     */
-    fun compactGameHud(widthDp: Int, heightDp: Int): Boolean =
-        heightDp < 500 || widthDp < 400
 }

@@ -20,10 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -489,6 +487,8 @@ fun GameScreen(
     }
     GameLayout(
         roundKey = System.identityHashCode(game),
+        exitLabel = "Abbrechen",
+        onExit = onExit,
         joystickSide = joystickSide,
         joystickValue = joystickValue,
         dashReady = human.dashReady(game.time),
@@ -520,7 +520,6 @@ fun GameScreen(
                         null
                     }
                 )
-                TextButton(onClick = onExit) { Text("Abbrechen") }
             }
         },
         pills = {
@@ -1984,7 +1983,26 @@ fun ResultScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-    AdaptiveContent {
+    AdaptiveContent(
+        bottomBar = {
+            // Nochmal unten rechts, Zum Start unten links.
+            ThumbNavBar(
+                onBack = onHome,
+                backLabel = homeLabel,
+                primaryLabel = if (onAgain != null) {
+                    if (againEnabled) {
+                        againLabel
+                    } else {
+                        "Spielzeit leer ⏰ – Aufgaben warten! ⭐"
+                    }
+                } else {
+                    null
+                },
+                onPrimary = onAgain,
+                primaryEnabled = againEnabled
+            )
+        }
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -2057,25 +2075,6 @@ fun ResultScreen(
                 color = Color(0xFF5D5348)
             )
         }
-        if (onAgain != null) {
-            Button(
-                onClick = onAgain,
-                enabled = againEnabled,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp),
-                shape = RoundedCornerShape(30.dp)
-            ) {
-                Text(
-                    if (againEnabled) {
-                        againLabel
-                    } else {
-                        "Spielzeit leer ⏰ – Aufgaben warten! ⭐"
-                    },
-                    fontSize = 20.sp, fontWeight = FontWeight.Bold
-                )
-            }
-        }
         if (onSecondary != null) {
             OutlinedButton(
                 onClick = onSecondary,
@@ -2086,15 +2085,6 @@ fun ResultScreen(
             ) {
                 Text(secondaryLabel, fontSize = 17.sp)
             }
-        }
-        OutlinedButton(
-            onClick = onHome,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(27.dp)
-        ) {
-            Text(homeLabel, fontSize = 17.sp)
         }
     }
     }

@@ -6,7 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 
 /**
  * Ruhiges Einstellungs-Design (v0.7.1), Muster von Material-3-
@@ -169,54 +173,114 @@ fun SubScreenTitle(title: String) {
 }
 
 /**
- * Daumen-nahe Navigationsleiste unten in Unterbereichen
- * (v0.7.2): großer Zurück-Knopf links unten, optional eine
- * Hauptaktion rechts daneben. Bleibt beim Scrollen stehen,
- * weil sie außerhalb des Scrollbereichs liegt.
+ * Daumen-nahe Navigationsleiste unten (Mobile First,
+ * docs/LAYOUT.md): Auf dem Handy (hoch wie quer) eine Leiste
+ * unten mit Zurück links und Hauptaktion rechts. Auf
+ * Tablet/Foldable aufgeklappt (LARGE) Zwei-Daumen-Bedienung:
+ * Zurück unten links in der Ecke, Hauptaktion unten rechts
+ * in der Ecke, dazwischen Luft – nichts Wichtiges oben oder
+ * unerreichbar in der Mitte. Liegt in der bottomBar von
+ * AdaptiveContent (volle Breite) und bleibt beim Scrollen
+ * stehen.
  */
 @Composable
 fun ThumbNavBar(
     onBack: (() -> Unit)?,
     backLabel: String = "‹ Zurück",
     primaryLabel: String? = null,
-    onPrimary: (() -> Unit)? = null
+    onPrimary: (() -> Unit)? = null,
+    primaryEnabled: Boolean = true
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White.copy(alpha = 0.92f))
-            .border(1.5.dp, CARD_BORDER, RoundedCornerShape(24.dp))
-            .padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (onBack != null) {
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(56.dp),
-                shape = RoundedCornerShape(20.dp)
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // Die Leiste spannt die volle Fensterbreite: ab
+        // 600 dp (Tablet/Foldable offen, Handy quer) sitzen
+        // die Knöpfe in den unteren Ecken bei den Daumen,
+        // darunter als kompakte Leiste (Handy hoch).
+        val corners = maxWidth.value.toInt() >=
+            ResponsiveLogic.LARGE_MIN_DP
+        if (corners) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    backLabel, fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (onBack != null) {
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .widthIn(min = 180.dp, max = 300.dp)
+                            .height(60.dp),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(
+                            backLabel, fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (primaryLabel != null && onPrimary != null) {
+                    Button(
+                        onClick = onPrimary,
+                        enabled = primaryEnabled,
+                        modifier = Modifier
+                            .widthIn(min = 200.dp, max = 340.dp)
+                            .height(60.dp),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(
+                            primaryLabel, fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                    }
+                }
             }
-        }
-        if (primaryLabel != null && onPrimary != null) {
-            Button(
-                onClick = onPrimary,
+        } else {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(56.dp),
-                shape = RoundedCornerShape(20.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color.White.copy(alpha = 0.92f))
+                    .border(
+                        1.5.dp, CARD_BORDER,
+                        RoundedCornerShape(24.dp)
+                    )
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    primaryLabel, fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (onBack != null) {
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(
+                            backLabel, fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                    }
+                }
+                if (primaryLabel != null && onPrimary != null) {
+                    Button(
+                        onClick = onPrimary,
+                        enabled = primaryEnabled,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(
+                            primaryLabel, fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                    }
+                }
             }
         }
     }

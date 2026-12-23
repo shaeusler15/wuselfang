@@ -133,10 +133,11 @@ fun ProfileScreen(
 }
 
 /**
- * Ruhiger Start: Figur + Name, drei Einstiege, große Buttons.
- * Foldable/Tablet/Querformat (ab 720 dp): zwei Spalten –
- * Figur/Name links, Einstiege + Aktionen rechts. Sonst eine
- * scrollbare Spalte (auch Handy quer / Außendisplay).
+ * Ruhiger Start, Mobile First (docs/LAYOUT.md): Handy hoch
+ * eine scrollbare Spalte, Spiel-Buttons fest unten in der
+ * Daumenzone. Tablet/Foldable offen (LARGE) und breites
+ * Handy quer: zwei Spalten – Figur/Name links, Einstiege
+ * und Aktionen rechts unten bei den Daumen.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -167,7 +168,7 @@ private fun ProfileHome(
                 color = Color(0xFF2E7D4F)
             )
             Text(
-                text = "v0.7.2",
+                text = "v0.7.3",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF5D5348),
@@ -356,10 +357,9 @@ private fun ProfileHome(
 
     WithWindowSize { widthDp, heightDp ->
         if (ResponsiveLogic.useTwoColumns(widthDp, heightDp)) {
-            // Aufgeklapptes Foldable/Tablet (v0.7.2): Inhalt über
-            // die ganze Höhe verteilt statt oben klebend – Figur
-            // großzügig mittig links, Einstiege rechts oben,
-            // Spiel-Buttons unten in der Daumenzone.
+            // LARGE / breites Querformat: Figur links mittig,
+            // Einstiege + Spiel-Buttons rechts unten in der
+            // Daumenzone (Zwei-Daumen-Bedienung).
             AdaptiveContent(twoColumn = true) {
                 Row(
                     modifier = Modifier
@@ -384,34 +384,23 @@ private fun ProfileHome(
                             .fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Spacer(modifier = Modifier.weight(0.6f))
-                        entries()
                         Spacer(modifier = Modifier.weight(1f))
+                        entries()
                         actions()
                     }
                 }
             }
-        } else if (heightDp >= 900) {
-            // Hohes Display (Foldable hoch): verteilt statt oben
-            // klebend, Aktionen unten beim Daumen.
-            AdaptiveContent {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    header()
-                    Spacer(modifier = Modifier.weight(0.7f))
-                    figureAndName()
-                    Spacer(modifier = Modifier.weight(0.7f))
-                    entries()
-                    Spacer(modifier = Modifier.weight(1f))
-                    actions()
-                }
-            }
         } else {
-            AdaptiveContent {
+            // MOBILE (Referenzfall): eine Spalte, Inhalt
+            // scrollt, Spiel-Buttons fest unten beim Daumen.
+            AdaptiveContent(
+                bottomBar = {
+                    Column(
+                        verticalArrangement =
+                            Arrangement.spacedBy(10.dp)
+                    ) { actions() }
+                }
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -422,13 +411,11 @@ private fun ProfileHome(
                     header()
                     figureAndName()
                     entries()
-                    actions()
                 }
             }
         }
     }
 }
-
 /** Einstiegs-Karte auf dem Startbildschirm mit aktueller Auswahl. */
 @Composable
 private fun EntryRow(
@@ -615,7 +602,16 @@ Spacer(modifier = Modifier.height(4.dp))
     WithWindowSize { widthDp, heightDp ->
         if (ResponsiveLogic.useTwoColumns(widthDp, heightDp)) {
             // Foldable/Tablet/quer: Vorschau links, Optionen rechts.
-            AdaptiveContent(twoColumn = true) {
+            AdaptiveContent(
+                twoColumn = true,
+                bottomBar = {
+                    ThumbNavBar(
+                        onBack = onBack,
+                        primaryLabel = "Fertig ✓",
+                        onPrimary = onBack
+                    )
+                }
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -647,15 +643,18 @@ Spacer(modifier = Modifier.height(4.dp))
                                 .fillMaxHeight()
                         ) { options() }
                     }
+                }
+            }
+        } else {
+            AdaptiveContent(
+                bottomBar = {
                     ThumbNavBar(
                         onBack = onBack,
                         primaryLabel = "Fertig ✓",
                         onPrimary = onBack
                     )
                 }
-            }
-        } else {
-            AdaptiveContent {
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -672,11 +671,6 @@ Spacer(modifier = Modifier.height(4.dp))
                             .weight(1f)
                             .fillMaxWidth()
                     ) { options() }
-                    ThumbNavBar(
-                        onBack = onBack,
-                        primaryLabel = "Fertig ✓",
-                        onPrimary = onBack
-                    )
                 }
             }
         }
@@ -690,7 +684,15 @@ private fun GameSettingsScreen(
     onChange: (StoredProfile) -> Unit,
     onBack: () -> Unit
 ) {
-    AdaptiveContent {
+    AdaptiveContent(
+        bottomBar = {
+            ThumbNavBar(
+                onBack = onBack,
+                primaryLabel = "Fertig ✓",
+                onPrimary = onBack
+            )
+        }
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -776,11 +778,6 @@ private fun GameSettingsScreen(
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
-        ThumbNavBar(
-            onBack = onBack,
-            primaryLabel = "Fertig ✓",
-            onPrimary = onBack
-        )
     }
     }
 }
@@ -795,7 +792,15 @@ private fun SettingsScreen(
     onOpenParentMode: () -> Unit = {},
     onBack: () -> Unit
 ) {
-    AdaptiveContent {
+    AdaptiveContent(
+        bottomBar = {
+            ThumbNavBar(
+                onBack = onBack,
+                primaryLabel = "Fertig ✓",
+                onPrimary = onBack
+            )
+        }
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -965,16 +970,11 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Wuselfang v0.7.2 🐾",
+            "Wuselfang v0.7.3 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )
         }
-        ThumbNavBar(
-            onBack = onBack,
-            primaryLabel = "Fertig ✓",
-            onPrimary = onBack
-        )
     }
     }
 }

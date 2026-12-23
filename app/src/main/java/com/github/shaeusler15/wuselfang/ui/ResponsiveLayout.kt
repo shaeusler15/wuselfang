@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,35 +20,58 @@ import androidx.compose.ui.unit.dp
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 
 /**
- * Zentriert Inhalte und begrenzt ihre Breite (Foldable/Tablet/
- * Querformat, v0.7.1): Auf schmalen Displays volle Breite, auf
- * aufgeklapptem Foldable/Tablet max. 720 dp einspaltig bzw.
- * 1040 dp zweispaltig statt endlos breit gezogen.
+ * Seiten-Gerüst, Mobile First (v0.7.3, docs/LAYOUT.md):
+ * Inhalt zentriert und in der Breite begrenzt (Handy volle
+ * Breite, Tablet/Foldable offen max. 720 dp einspaltig bzw.
+ * 1040 dp zweispaltig statt endlos breit gezogen). Die
+ * optionale [bottomBar] (Navigation/Hauptaktion) liegt
+ * dagegen immer unten in voller Breite in der Daumenzone –
+ * auf LARGE damit in den unteren Ecken (links/rechts die
+ * Daumen), auf dem Handy als Leiste unten.
  */
 @Composable
 fun AdaptiveContent(
     twoColumn: Boolean = false,
+    bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val cap = ResponsiveLogic.contentMaxWidthDp(
             maxWidth.value.toInt(), twoColumn
         )
-        Box(
-            modifier = Modifier
-                .widthIn(max = cap.dp)
-                .fillMaxWidth()
-                .fillMaxHeight()
-        ) {
-            content()
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = cap.dp)
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                ) {
+                    content()
+                }
+            }
+            if (bottomBar != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 20.dp, end = 20.dp,
+                            top = 8.dp, bottom = 16.dp
+                        )
+                ) {
+                    bottomBar()
+                }
+            }
         }
     }
 }
 
-/** Fenstergröße in dp für Layout-Entscheidungen (Zwei-Spalten etc.). */
+/** Fenstergröße in dp für Layout-Entscheidungen (Modus etc.). */
 @Composable
 fun WithWindowSize(
     content: @Composable (widthDp: Int, heightDp: Int) -> Unit
@@ -57,11 +81,10 @@ fun WithWindowSize(
     }
 }
 
-
 /**
- * Scroll-Spalte, die kurze Inhalte vertikal zentriert statt oben
- * kleben zu lassen (v0.7.2, Foldable-Feedback). Lange Inhalte
- * scrollen wie gewohnt von oben.
+ * Scroll-Spalte, die kurze Inhalte vertikal zentriert statt
+ * oben kleben zu lassen. Lange Inhalte scrollen wie gewohnt
+ * von oben. (Mobile First: eine Spalte, Inhalt scrollt.)
  */
 @Composable
 fun CenteredScrollColumn(
