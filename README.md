@@ -87,8 +87,15 @@ die normale Installation ist das nicht nötig.
 Alleine geht auch: „Mit Bots üben 🤖“ – 1 bis 8 Bots, Stärke
 **Gemütlich 🐢**, **Flott 🐾** oder **Turbo 🚀**.
 
-Gesteuert wird mit dem Joystick (Seite einstellbar, Standard rechts)
-oder indem du den Finger aufs Feld hältst, dazu der „Flitz!“-Dash.
+Gesteuert wird mit dem **Floating Joystick**: Daumen irgendwo auf die
+untere Bildschirmhälfte legen – der Joystick entsteht dort, Ziehen
+bewegt die Figur (leicht = schleichen, voll = rennen), Loslassen =
+stehen. Ein **schneller Wisch** mit dem Steuer-Daumen löst den
+„Flitz!“-Dash in Wischrichtung aus (4 s Abklingzeit, kleiner Stups,
+wenn er wieder bereit ist); der Flitz!-Knopf geht zusätzlich.
+Wer lieber den **festen Joystick** mag (Seite einstellbar, Standard
+rechts, Finger aufs Feld geht dann auch), stellt das unter
+Einstellungen → Steuerung um; dort gibt es auch die Empfindlichkeit.
 Oben im Spiel siehst du immer Restzeit und deinen aktuellen Platz.
 
 ## ✨ Die Spielmodi

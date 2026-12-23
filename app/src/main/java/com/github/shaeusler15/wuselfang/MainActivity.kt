@@ -429,6 +429,7 @@ private fun WuselfangApp() {
                     profile = stored.effectiveProfile,
                     feedback = feedback,
                     joystickSide = stored.joystickSide,
+                    controls = stored.controls,
                     initialBotSkill = stored.botSkill,
                     onBotSkillChange = { skill ->
                         val newStored = stored.copy(botSkill = skill)
@@ -455,6 +456,7 @@ private fun WuselfangApp() {
                     profile = stored.effectiveProfile,
                     feedback = feedback,
                     joystickSide = stored.joystickSide,
+                    controls = stored.controls,
                     canStartRound = { canStartNewRound() },
                     onExit = { screen = Screen.PROFILE }
                 )
@@ -464,6 +466,7 @@ private fun WuselfangApp() {
                         profile = stored.effectiveProfile,
                         feedback = feedback,
                         joystickSide = stored.joystickSide,
+                        controls = stored.controls,
                         roundSeconds = stored.roundSeconds,
                         botSkill = stored.botSkill,
                         botCount = stored.botCount,

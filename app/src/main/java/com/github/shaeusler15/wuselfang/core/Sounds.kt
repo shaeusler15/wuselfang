@@ -456,6 +456,11 @@ object Haptics {
         "Flitz", longArrayOf(0, 25), strength = 0.4
     )
 
+    /** Dash wieder bereit: kaum spürbarer Stups (v0.7.1). */
+    val DASH_READY = HapticPattern(
+        "Flitz bereit", longArrayOf(0, 18), strength = 0.3
+    )
+
     /** Countdown-Zahl: Mini-Tick, „Los!“ etwas mehr. */
     val COUNTDOWN_TICK = HapticPattern(
         "Countdown", longArrayOf(0, 30), strength = 0.45
@@ -486,7 +491,7 @@ object Haptics {
 
     val ALL: List<HapticPattern> = listOf(
         CAUGHT_OTHER, CAUGHT_SELF, FREED, CROWN, BOMB, EXPLOSION,
-        DASH, COUNTDOWN_TICK, COUNTDOWN_GO, ROUND_END,
+        DASH, DASH_READY, COUNTDOWN_TICK, COUNTDOWN_GO, ROUND_END,
         POWERUP, SHIELD_BLOCK, SAFE_ISLAND
     )
 }

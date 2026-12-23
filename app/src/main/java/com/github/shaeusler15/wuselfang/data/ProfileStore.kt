@@ -4,6 +4,7 @@ import android.content.Context
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.FeedbackSettings
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
@@ -48,7 +49,12 @@ data class StoredProfile(
      * Gewählte Spiel-Modifier (Training + Startwert Host-Lobby).
      * Einzeln schaltbar, Standard alles aus.
      */
-    val modifiers: ModifierSettings = ModifierSettings.NONE
+    val modifiers: ModifierSettings = ModifierSettings.NONE,
+    /**
+     * Steuerung (v0.7.1): Floating Joystick (Standard) oder
+     * fester Joystick, plus Empfindlichkeit.
+     */
+    val controls: ControlSettings = ControlSettings()
 ) {
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
     val effectiveProfile: PlayerProfile
@@ -100,6 +106,10 @@ class ProfileStore(context: Context) {
         // Modifier-Maske: fehlend/kaputt = keine Modifier.
         modifiers = ModifierSettings.fromMask(
             prefs.getInt(KEY_MODIFIER_MASK, 0)
+        ),
+        controls = ControlSettings.fromStored(
+            prefs.getString(KEY_CONTROL_MODE, null),
+            prefs.getFloat(KEY_CONTROL_SENSITIVITY, 1.0f)
         )
         )
     }
@@ -124,6 +134,11 @@ class ProfileStore(context: Context) {
             .putBoolean(KEY_SOUND_ENABLED, stored.feedback.soundEnabled)
             .putBoolean(KEY_VIBRATION_ENABLED, stored.feedback.vibrationEnabled)
             .putInt(KEY_MODIFIER_MASK, stored.modifiers.toMask())
+            .putString(KEY_CONTROL_MODE, stored.controls.mode.name)
+            .putFloat(
+                KEY_CONTROL_SENSITIVITY,
+                stored.controls.sanitized().sensitivity
+            )
             .apply()
     }
 
@@ -150,5 +165,7 @@ class ProfileStore(context: Context) {
         const val KEY_SOUND_ENABLED = "sound_enabled"
         const val KEY_VIBRATION_ENABLED = "vibration_enabled"
         const val KEY_MODIFIER_MASK = "modifier_mask"
+        const val KEY_CONTROL_MODE = "control_mode"
+        const val KEY_CONTROL_SENSITIVITY = "control_sensitivity"
     }
 }

@@ -16,6 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberUpdatedState
+import com.github.shaeusler15.wuselfang.core.ControlLogic
+import com.github.shaeusler15.wuselfang.core.TouchSample
 import com.github.shaeusler15.wuselfang.core.Vec2
 import kotlin.math.min
 
@@ -28,9 +31,16 @@ import kotlin.math.min
  * sofort auf Berührung, auch bei Tippen + Halten in eine Richtung.
  */
 @Composable
-fun Joystick(value: MutableState<Vec2>, modifier: Modifier = Modifier) {
+fun Joystick(
+    value: MutableState<Vec2>,
+    modifier: Modifier = Modifier,
+    sensitivity: Float = 1.0f,
+    onSwipeDash: ((Vec2) -> Unit)? = null
+) {
     var knob by remember { mutableStateOf(Offset.Zero) }
     var touched by remember { mutableStateOf(false) }
+    val sensitivityState = rememberUpdatedState(sensitivity)
+    val onSwipeDashState = rememberUpdatedState(onSwipeDash)
 
     Box(
         modifier = modifier
@@ -48,9 +58,13 @@ fun Joystick(value: MutableState<Vec2>, modifier: Modifier = Modifier) {
                         delta
                     }
                     knob = clamped
-                    value.value = Vec2(
-                        (clamped.x / maxOffset).toDouble(),
-                        (clamped.y / maxOffset).toDouble()
+                    // Totzone + sanfte Kurve + Empfindlichkeit
+                    // wie beim Floating Joystick (v0.7.1).
+                    value.value = ControlLogic.joystickVector(
+                        delta.x.toDouble(),
+                        delta.y.toDouble(),
+                        maxOffset.toDouble(),
+                        sensitivityState.value
                     )
                 }
 
@@ -66,6 +80,15 @@ fun Joystick(value: MutableState<Vec2>, modifier: Modifier = Modifier) {
                         down.consume()
                         touched = true
                         update(down.position)
+                        // Wisch-Dash auch am festen Joystick:
+                        // schneller Wisch = Flitz in Wischrichtung.
+                        val samples = mutableListOf(
+                            TouchSample(
+                                down.uptimeMillis,
+                                down.position.x, down.position.y
+                            )
+                        )
+                        var swipeFired = false
                         var pressed = true
                         while (pressed) {
                             val event = awaitPointerEvent()
@@ -75,6 +98,27 @@ fun Joystick(value: MutableState<Vec2>, modifier: Modifier = Modifier) {
                             } else {
                                 change.consume()
                                 update(change.position)
+                                samples += TouchSample(
+                                    change.uptimeMillis,
+                                    change.position.x,
+                                    change.position.y
+                                )
+                                samples.removeAll {
+                                    change.uptimeMillis - it.timeMs > 300
+                                }
+                                if (!swipeFired) {
+                                    val swipe = ControlLogic
+                                        .detectSwipe(
+                                            samples,
+                                            64.dp.toPx(),
+                                            750.dp.toPx()
+                                        )
+                                    if (swipe != null) {
+                                        swipeFired = true
+                                        onSwipeDashState.value
+                                            ?.invoke(swipe)
+                                    }
+                                }
                             }
                         }
                         reset()

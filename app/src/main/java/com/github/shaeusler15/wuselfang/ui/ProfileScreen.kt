@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.ControlMode
+import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.CATCH_EFFECT_EMOJIS
 import com.github.shaeusler15.wuselfang.core.CatchEffect
@@ -282,12 +285,15 @@ private fun ProfileHome(
         EntryRow(
             icon = "🔧",
             title = "Einstellungen",
-            subtitle = "Joystick " +
-                (if (stored.joystickSide == JoystickSide.RIGHT) {
-                    "rechts"
-                } else {
-                    "links"
-                }) +
+            subtitle = (if (stored.controls.mode ==
+                ControlMode.FLOATING
+            ) {
+                "Joystick folgt dem Daumen"
+            } else if (stored.joystickSide == JoystickSide.RIGHT) {
+                "Joystick rechts"
+            } else {
+                "Joystick links"
+            }) +
                 " · Sounds " +
                 (if (stored.feedback.soundEnabled) "an" else "aus") +
                 " · Vibration " +
@@ -714,32 +720,108 @@ private fun SettingsScreen(
 
         SettingsGroup(
             icon = "🕹️", title = "Steuerung",
-            subtitle = "Joystick " +
-                if (stored.joystickSide == JoystickSide.RIGHT) {
-                    "rechts, Flitz!-Knopf links"
-                } else {
-                    "links, Flitz!-Knopf rechts"
-                }
+            subtitle = if (stored.controls.mode ==
+                ControlMode.FLOATING
+            ) {
+                "Joystick folgt dem Daumen · Wisch = Flitz 💨"
+            } else {
+                "Fester Joystick " +
+                    if (stored.joystickSide == JoystickSide.RIGHT) {
+                        "rechts, Flitz!-Knopf links"
+                    } else {
+                        "links, Flitz!-Knopf rechts"
+                    }
+            }
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
-                    selected = stored.joystickSide == JoystickSide.LEFT,
+                    selected = stored.controls.mode ==
+                        ControlMode.FLOATING,
                     onClick = {
                         onChange(
-                            stored.copy(joystickSide = JoystickSide.LEFT)
+                            stored.copy(
+                                controls = stored.controls.copy(
+                                    mode = ControlMode.FLOATING
+                                )
+                            )
                         )
                     },
-                    label = { Text("Links") }
+                    label = { Text("Folgt dem Daumen") }
                 )
                 FilterChip(
-                    selected = stored.joystickSide == JoystickSide.RIGHT,
+                    selected = stored.controls.mode ==
+                        ControlMode.FIXED,
                     onClick = {
                         onChange(
-                            stored.copy(joystickSide = JoystickSide.RIGHT)
+                            stored.copy(
+                                controls = stored.controls.copy(
+                                    mode = ControlMode.FIXED
+                                )
+                            )
                         )
                     },
-                    label = { Text("Rechts (Standard)") }
+                    label = { Text("Fester Joystick") }
                 )
+            }
+            Text(
+                "Empfindlichkeit",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF3B2F2F)
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("🐢", fontSize = 18.sp)
+                Slider(
+                    value = stored.controls.sensitivity,
+                    onValueChange = { value ->
+                        onChange(
+                            stored.copy(
+                                controls = stored.controls.copy(
+                                    sensitivity = value
+                                ).sanitized()
+                            )
+                        )
+                    },
+                    valueRange = ControlSettings.MIN_SENSITIVITY..
+                        ControlSettings.MAX_SENSITIVITY,
+                    modifier = Modifier.weight(1f)
+                )
+                Text("🐆", fontSize = 18.sp)
+            }
+            if (stored.controls.mode == ControlMode.FIXED) {
+                Row(
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = stored.joystickSide ==
+                            JoystickSide.LEFT,
+                        onClick = {
+                            onChange(
+                                stored.copy(
+                                    joystickSide = JoystickSide.LEFT
+                                )
+                            )
+                        },
+                        label = { Text("Links") }
+                    )
+                    FilterChip(
+                        selected = stored.joystickSide ==
+                            JoystickSide.RIGHT,
+                        onClick = {
+                            onChange(
+                                stored.copy(
+                                    joystickSide =
+                                        JoystickSide.RIGHT
+                                )
+                            )
+                        },
+                        label = { Text("Rechts (Standard)") }
+                    )
+                }
             }
         }
 

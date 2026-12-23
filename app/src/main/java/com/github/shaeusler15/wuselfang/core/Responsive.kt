@@ -64,5 +64,5 @@ object ResponsiveLogic {
      * (Foldable-Außendisplay).
      */
     fun compactGameHud(widthDp: Int, heightDp: Int): Boolean =
-        heightDp < 500 || widthDp < 480
+        heightDp < 500 || widthDp < 400
 }

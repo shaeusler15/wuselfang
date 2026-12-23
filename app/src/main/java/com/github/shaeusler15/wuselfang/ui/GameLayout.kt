@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.ControlMode
+import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
@@ -51,14 +53,18 @@ fun GameLayout(
     pills: @Composable () -> Unit,
     hintText: String,
     hintAlert: Boolean,
+    controls: ControlSettings = ControlSettings(),
+    onSwipeDash: (Vec2) -> Unit = {},
     arena: @Composable BoxScope.() -> Unit
 ) {
+    val floating = controls.mode == ControlMode.FLOATING
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val widthDp = maxWidth.value.toInt()
         val heightDp = maxHeight.value.toInt()
         val landscape = ResponsiveLogic.isLandscape(widthDp, heightDp)
 
         if (!landscape) {
+          Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -74,14 +80,67 @@ fun GameLayout(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     arena()
                 }
-                ControlsRow(
-                    joystickSide, joystickValue,
-                    dashReady, dashRemainingSeconds, onDash
-                )
+                if (!floating) {
+                    ControlsRow(
+                        joystickSide, joystickValue,
+                        dashReady, dashRemainingSeconds, onDash,
+                        controls.sensitivity, onSwipeDash
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "Daumen aufs Feld = Joystick · " +
+                                "Wisch = Flitz 💨",
+                            fontSize = 14.sp,
+                            color = Color(0xFF6B5B4F)
+                        )
+                    }
+                }
             }
+            if (floating) {
+                FloatingJoystickLayer(
+                    value = joystickValue,
+                    sensitivity = controls.sensitivity,
+                    onSwipeDash = onSwipeDash
+                )
+                // Dash-Button über der Steuer-Ebene, Ecke
+                // gegenüber der gespeicherten Joystick-Seite.
+                Box(
+                    modifier = Modifier
+                        .align(
+                            if (joystickSide == JoystickSide.LEFT) {
+                                Alignment.BottomEnd
+                            } else {
+                                Alignment.BottomStart
+                            }
+                        )
+                        .padding(
+                            start = 14.dp, end = 14.dp,
+                            bottom = 34.dp
+                        )
+                ) {
+                    DashButton(
+                        ready = dashReady,
+                        remainingSeconds = dashRemainingSeconds,
+                        onDash = onDash
+                    )
+                }
+            }
+          }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
                 arena()
+                if (floating) {
+                    FloatingJoystickLayer(
+                        value = joystickValue,
+                        sensitivity = controls.sensitivity,
+                        onSwipeDash = onSwipeDash
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -107,9 +166,17 @@ fun GameLayout(
                         .align(Alignment.BottomStart)
                         .padding(start = 14.dp, bottom = 10.dp)
                 ) {
-                    if (joystickSide == JoystickSide.LEFT) {
-                        Joystick(value = joystickValue)
-                    } else {
+                    if (!floating &&
+                        joystickSide == JoystickSide.LEFT
+                    ) {
+                        Joystick(
+                            value = joystickValue,
+                            sensitivity = controls.sensitivity,
+                            onSwipeDash = onSwipeDash
+                        )
+                    } else if (joystickSide ==
+                        JoystickSide.RIGHT
+                    ) {
                         DashButton(
                             ready = dashReady,
                             remainingSeconds = dashRemainingSeconds,
@@ -128,8 +195,12 @@ fun GameLayout(
                             remainingSeconds = dashRemainingSeconds,
                             onDash = onDash
                         )
-                    } else {
-                        Joystick(value = joystickValue)
+                    } else if (!floating) {
+                        Joystick(
+                            value = joystickValue,
+                            sensitivity = controls.sensitivity,
+                            onSwipeDash = onSwipeDash
+                        )
                     }
                 }
             }
@@ -179,7 +250,9 @@ private fun ControlsRow(
     joystickValue: MutableState<Vec2>,
     dashReady: Boolean,
     dashRemainingSeconds: Double,
-    onDash: () -> Unit
+    onDash: () -> Unit,
+    sensitivity: Float,
+    onSwipeDash: (Vec2) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -188,7 +261,11 @@ private fun ControlsRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (joystickSide == JoystickSide.LEFT) {
-            Joystick(value = joystickValue)
+            Joystick(
+                value = joystickValue,
+                sensitivity = sensitivity,
+                onSwipeDash = onSwipeDash
+            )
             Spacer(modifier = Modifier.weight(1f))
             DashButton(
                 ready = dashReady,
@@ -202,7 +279,11 @@ private fun ControlsRow(
                 onDash = onDash
             )
             Spacer(modifier = Modifier.weight(1f))
-            Joystick(value = joystickValue)
+            Joystick(
+                value = joystickValue,
+                sensitivity = sensitivity,
+                onSwipeDash = onSwipeDash
+            )
         }
     }
 }

@@ -62,7 +62,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Balance
+import com.github.shaeusler15.wuselfang.core.preferredInput
 import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.BotController
 import com.github.shaeusler15.wuselfang.core.BotSkill
@@ -155,6 +157,7 @@ fun GameScreen(
     profile: PlayerProfile,
     feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
+    controls: ControlSettings = ControlSettings(),
     roundSeconds: Int = Balance.DEFAULT_ROUND_SECONDS.toInt(),
     botSkill: BotSkill = BotSkill.FLOTT,
     botCount: Int = Balance.DEFAULT_TRAINING_BOTS,
@@ -250,11 +253,10 @@ fun GameScreen(
                         }
                     }
                     val inputs = HashMap(botController.inputsFor(game, dt))
-                    val moveInput = if (joystickValue.value.length > 0.05) {
-                        joystickValue.value
-                    } else {
+                    val moveInput = preferredInput(
+                        joystickValue.value,
                         arenaTouchValue.value
-                    }
+                    )
                     inputs[HUMAN_ID] = PlayerInput(
                         move = moveInput,
                         dash = dashRequested.value
@@ -476,6 +478,15 @@ fun GameScreen(
         finished = game.phase == GamePhase.FINISHED,
         islandProtected = human.islandProtected
     )
+    // Haptik, wenn der Dash wieder bereit ist (v0.7.1).
+    var dashWasReady by remember { mutableStateOf(true) }
+    val dashReadyNow = human.dashReady(game.time)
+    LaunchedEffect(dashReadyNow) {
+        if (dashReadyNow && !dashWasReady) {
+            feedback?.vibrate(Haptics.DASH_READY)
+        }
+        dashWasReady = dashReadyNow
+    }
     GameLayout(
         joystickSide = joystickSide,
         joystickValue = joystickValue,
@@ -518,6 +529,15 @@ fun GameScreen(
         hintText = hint,
         hintAlert = human.role == Role.CATCHER ||
             human.role == Role.BOMB,
+        controls = controls,
+        onSwipeDash = { direction ->
+            // Wisch-Dash: Richtung als Input setzen, dann Dash –
+            // die Simulation nutzt beides im nächsten Tick.
+            joystickValue.value = direction
+            dashRequested.value = true
+            feedback?.play(SoundId.DASH)
+            feedback?.vibrate(Haptics.DASH)
+        },
         arena = {
     ArenaCanvas(
         players = game.players.map { player ->
@@ -563,11 +583,10 @@ fun GameScreen(
         effects = effects,
         effectTime = game.time,
         ownId = HUMAN_ID,
-        inputVector = if (joystickValue.value.length > 0.05) {
-            joystickValue.value
-        } else {
-            arenaTouchValue.value
-        },
+        inputVector = preferredInput(
+                        joystickValue.value,
+                        arenaTouchValue.value
+                    ),
         onTouchInput = { arenaTouchValue.value = it },
         modifier = Modifier.fillMaxSize()
     )

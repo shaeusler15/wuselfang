@@ -44,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.BotSkill
+import com.github.shaeusler15.wuselfang.core.preferredInput
+import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.FREED_EFFECT_PARTICLES
 import com.github.shaeusler15.wuselfang.core.GameModeType
@@ -80,6 +82,7 @@ fun HostScreen(
     profile: PlayerProfile,
     feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
+    controls: ControlSettings = ControlSettings(),
     initialBotSkill: BotSkill = BotSkill.FLOTT,
     onBotSkillChange: (BotSkill) -> Unit = {},
     initialMode: GameModeType = GameModeType.CLASSIC,
@@ -156,6 +159,7 @@ fun HostScreen(
             lastEffect = state.lastEffect,
             message = state.message,
             joystickSide = joystickSide,
+            controls = controls,
             onSendInput = session::setLocalInput,
             onDash = session::requestLocalDash,
             onLeave = onExit
@@ -424,6 +428,7 @@ fun JoinScreen(
     profile: PlayerProfile,
     feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
+    controls: ControlSettings = ControlSettings(),
     /** Eltern-Modus: neue Runde nur mit Restspielzeit. */
     canStartRound: () -> Boolean = { true },
     onExit: () -> Unit
@@ -507,6 +512,7 @@ fun JoinScreen(
             lastEffect = state.lastEffect,
             message = null,
             joystickSide = joystickSide,
+            controls = controls,
             onSendInput = currentSession::sendInput,
             onDash = currentSession::requestDash,
             onLeave = onExit
@@ -866,6 +872,7 @@ private fun NetGameView(
     lastEffect: NetEffectEvent? = null,
     message: String?,
     joystickSide: JoystickSide,
+    controls: ControlSettings = ControlSettings(),
     onSendInput: (Vec2) -> Unit,
     onDash: () -> Unit,
     onLeave: () -> Unit
@@ -1070,11 +1077,10 @@ private fun NetGameView(
                 sinceSend += dt
                 if (sinceSend >= 0.05) {
                     sinceSend = 0.0
-                    val move = if (joystickValue.value.length > 0.05) {
-                        joystickValue.value
-                    } else {
+                    val move = preferredInput(
+                        joystickValue.value,
                         arenaTouchValue.value
-                    }
+                    )
                     sendInputState.value(move)
                 }
                 tick++
@@ -1144,6 +1150,15 @@ private fun NetGameView(
             )
         }
     }
+    // Haptik, wenn der Dash wieder bereit ist (v0.7.1).
+    var dashWasReady by remember { mutableStateOf(true) }
+    val dashReadyNow = dashRemaining <= 0.0
+    LaunchedEffect(dashReadyNow) {
+        if (dashReadyNow && !dashWasReady) {
+            feedback?.vibrate(Haptics.DASH_READY)
+        }
+        dashWasReady = dashReadyNow
+    }
     GameLayout(
         joystickSide = joystickSide,
         joystickValue = joystickValue,
@@ -1185,6 +1200,14 @@ private fun NetGameView(
         hintText = if (message != null) "$hint · $message" else hint,
         hintAlert = ownSnap?.role == Role.CATCHER ||
             ownSnap?.role == Role.BOMB,
+        controls = controls,
+        onSwipeDash = { direction ->
+            joystickValue.value = direction
+            onSendInput(direction)
+            onDash()
+            feedback?.play(SoundId.DASH)
+            feedback?.vibrate(Haptics.DASH)
+        },
         arena = {
     ArenaCanvas(
         players = renderPlayers,
@@ -1212,11 +1235,10 @@ private fun NetGameView(
         effects = effects,
         effectTime = effectClock,
         ownId = ownId,
-        inputVector = if (joystickValue.value.length > 0.05) {
-            joystickValue.value
-        } else {
-            arenaTouchValue.value
-        },
+        inputVector = preferredInput(
+                        joystickValue.value,
+                        arenaTouchValue.value
+                    ),
         onTouchInput = { arenaTouchValue.value = it },
         modifier = Modifier.fillMaxSize()
     )
