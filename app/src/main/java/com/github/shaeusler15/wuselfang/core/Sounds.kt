@@ -458,7 +458,7 @@ object Haptics {
 
     /** Dash wieder bereit: kaum spürbarer Stups (v0.7.1). */
     val DASH_READY = HapticPattern(
-        "Flitz bereit", longArrayOf(0, 18), strength = 0.3
+        "Flitz bereit", longArrayOf(0, 22), strength = 0.3
     )
 
     /** Countdown-Zahl: Mini-Tick, „Los!“ etwas mehr. */
