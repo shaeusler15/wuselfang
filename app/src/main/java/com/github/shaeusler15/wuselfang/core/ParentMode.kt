@@ -74,7 +74,9 @@ data class ParentModeState(
     val parentPinFailCount: Int = 0,
     val parentPinLockedUntilEpochSec: Long = 0,
     val children: List<ChildProfile> = emptyList(),
-    val tasks: List<ChoreTask> = emptyList()
+    val tasks: List<ChoreTask> = emptyList(),
+    /** Wann die Zeit läuft (global, Eltern-Einstellung v0.7.1). */
+    val timeCountMode: TimeCountMode = TimeCountMode.PLAYING_ONLY
 ) {
     val hasParentPin: Boolean get() = parentPinHash.isNotEmpty()
     fun child(id: String?): ChildProfile? = children.firstOrNull { it.id == id }
@@ -105,6 +107,30 @@ val CHORE_TEMPLATES: List<ChoreTemplate> = listOf(
 )
 
 enum class TimeWarning { NONE, FIVE_MINUTES, ONE_MINUTE, EMPTY }
+
+/**
+ * Wann läuft die Spielzeit? (Eltern-Einstellung, v0.7.1, global
+ * für die Familie.) Default ist das bisherige Verhalten.
+ */
+enum class TimeCountMode(val label: String) {
+    PLAYING_ONLY("Nur beim Spielen 🎮"),
+    APP_OPEN("Solange die App offen ist 📱")
+}
+
+/** Wo befindet sich die App gerade? Für die Timer-Regel. */
+enum class TimerScreenKind {
+    /** Spiel-Screens: Erstellen, Beitreten, Training/Arena, Podium. */
+    SESSION,
+    /** Menüs, Figur-Editor, Aufgaben-Ansicht (Kind aktiv). */
+    APP,
+    /** Eltern-Bereich inkl. PIN-Gate (zählt nie). */
+    PARENT,
+    /** Profilauswahl, kein Kind aktiv (zählt nie). */
+    PICKER
+}
+
+/** Welche PIN ein Profilwechsel verlangt. */
+enum class SwitchPinKind { CHILD, PARENT }
 
 object ParentModeLogic {
 
@@ -465,7 +491,88 @@ object ParentModeLogic {
         )
     }
 
+    // ---------- Kind wechseln nur mit PIN (v0.7.1) ----------
+
+    /**
+     * Jeder Profilwechsel (auch die Erstauswahl nach App-Start)
+     * verlangt eine PIN, damit kein Kind einfach das Geschwister-
+     * Profil mit mehr Guthaben nimmt: Hat das Ziel-Kind eine
+     * Kind-PIN, gilt diese; sonst gilt die Eltern-PIN. Die
+     * Eltern-PIN funktioniert immer als Override.
+     */
+    fun requiredSwitchPinKind(child: ChildProfile): SwitchPinKind =
+        if (child.hasPin) SwitchPinKind.CHILD else SwitchPinKind.PARENT
+
+    /**
+     * Sperrzeit für die Wechsel-PIN: Eingabe ist möglich, sobald
+     * eine der akzeptierten PINs nicht gesperrt ist (Kind-PIN
+     * oder Eltern-Override), daher das Minimum.
+     */
+    fun switchPinLockedSeconds(
+        state: ParentModeState, child: ChildProfile, nowEpochSec: Long
+    ): Long {
+        val parentLocked = parentPinLockedSeconds(state, nowEpochSec)
+        if (!child.hasPin) return parentLocked
+        val childLocked =
+            (child.pinLockedUntilEpochSec - nowEpochSec).coerceAtLeast(0)
+        return minOf(childLocked, parentLocked)
+    }
+
+    /**
+     * Wechsel-PIN prüfen. Gibt den neuen Zustand (Fehlversuche /
+     * Reset) und Erfolg zurück. Gesperrte PINs werden nicht
+     * akzeptiert; ein Fehlversuch zählt gegen die verlangte PIN.
+     */
+    fun attemptSwitchPin(
+        state: ParentModeState, childId: String, pin: String,
+        nowEpochSec: Long
+    ): Pair<ParentModeState, Boolean> {
+        val child = state.child(childId) ?: return state to false
+        val parentLocked = parentPinLockedSeconds(state, nowEpochSec) > 0
+        if (!parentLocked && verifyPin(
+                pin, state.parentPinSalt, state.parentPinHash
+            )
+        ) {
+            return registerParentPinSuccess(state) to true
+        }
+        val childLocked = child.pinLockedUntilEpochSec > nowEpochSec
+        if (child.hasPin && !childLocked && verifyPin(
+                pin, child.pinSalt, child.pinHash
+            )
+        ) {
+            return registerChildPinSuccess(state, childId) to true
+        }
+        val failed = if (child.hasPin) {
+            registerChildPinFailure(state, childId, nowEpochSec)
+        } else {
+            registerParentPinFailure(state, nowEpochSec)
+        }
+        return failed to false
+    }
+
     // ---------- Spielzeit / Timer ----------
+
+    /**
+     * Läuft die Zeit gerade? PLAYING_ONLY (bisheriges Verhalten):
+     * nur in den Spiel-Screens (Erstellen, Beitreten, Arena/
+     * Training, Podium). APP_OPEN: sobald ein Kind aktiv ist und
+     * die App im Vordergrund ist – auch in Menüs, Figur-Editor
+     * und Aufgaben-Ansicht. Nie in Profilauswahl oder Eltern-
+     * Bereich, nie im Hintergrund.
+     */
+    fun shouldCountTime(
+        mode: TimeCountMode, childActive: Boolean,
+        screenKind: TimerScreenKind, foreground: Boolean
+    ): Boolean {
+        if (!foreground || !childActive) return false
+        return when (mode) {
+            TimeCountMode.PLAYING_ONLY ->
+                screenKind == TimerScreenKind.SESSION
+            TimeCountMode.APP_OPEN ->
+                screenKind == TimerScreenKind.SESSION ||
+                    screenKind == TimerScreenKind.APP
+        }
+    }
 
     /**
      * Effektive Restspielzeit: Guthaben, gedeckelt durch den
@@ -557,7 +664,8 @@ object ParentModeCodec {
             if (state.enabled) "1" else "0",
             state.parentPinSalt, state.parentPinHash,
             state.parentPinFailCount.toString(),
-            state.parentPinLockedUntilEpochSec.toString()
+            state.parentPinLockedUntilEpochSec.toString(),
+            state.timeCountMode.name
         ).joinToString("|")
         state.children.forEach { c ->
             lines += listOf(
@@ -602,7 +710,12 @@ object ParentModeCodec {
                         parentPinFailCount =
                             parts.getOrNull(4)?.toIntOrNull() ?: 0,
                         parentPinLockedUntilEpochSec =
-                            parts.getOrNull(5)?.toLongOrNull() ?: 0
+                            parts.getOrNull(5)?.toLongOrNull() ?: 0,
+                        // Alte Daten ohne Feld: bisheriges Verhalten.
+                        timeCountMode = enumOr(
+                            parts.getOrNull(6) ?: "",
+                            TimeCountMode.PLAYING_ONLY
+                        )
                     )
                     "C" -> {
                         if (parts.size < 19) return@forEach

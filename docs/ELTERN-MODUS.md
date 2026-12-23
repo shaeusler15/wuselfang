@@ -1,6 +1,6 @@
-# Wuselfang Eltern-/Kinder-Modus – Konzept (MVP v0.7.0)
+# Wuselfang Eltern-/Kinder-Modus – Konzept (MVP v0.7.0, erweitert v0.7.1)
 
-Stand: 2026-12-23 · Status: MVP implementiert · Keine Monetarisierung ·
+Stand: 2026-12-23 · Status: MVP + v0.7.1-Erweiterungen implementiert · Keine Monetarisierung ·
 Normalspiel ohne Eltern-Modus bleibt unverändert (opt-in)
 
 ## Markt-Kurzüberblick
@@ -212,3 +212,49 @@ Google Family Link.
 Aufgaben mehreren Kindern gleichzeitig zuweisen, Verlauf-Export,
 Eltern-Benachrichtigung auf demselben Gerät, iOS (siehe
 `docs/IOS.md`).
+
+## Erweiterung v0.7.1 (Simons Rückmeldung, 2026-12-23)
+
+### Kind wechseln nur mit PIN
+
+**Problem:** Ohne Kind-PIN konnte jedes Kind einfach das
+Geschwister-Profil mit mehr Guthaben antippen – bei der
+Erstauswahl nach App-Start und beim Wechsel.
+
+**Entscheidung:** Jeder Profilwechsel und jede Erstauswahl
+verlangt eine PIN. Hat das Ziel-Kind eine Kind-PIN, gilt diese;
+sonst gilt die Eltern-PIN. Die Eltern-PIN funktioniert immer
+als Override (auch wenn die Kind-PIN gerade fehlversuch-
+gesperrt ist). Die UI beschriftet klar, wessen PIN gefragt ist
+(„PIN von <Name> – oder Eltern-PIN“ bzw. „Eltern-PIN eingeben,
+um <Name> zu wählen“), Fehlversuch-Verzögerung wie bisher,
+Abbrechen bleibt beim aktuellen Kind. Das aktuell aktive Kind
+erneut anzutippen ist kein Wechsel und braucht keine PIN.
+
+**Begründung:** Eine Regel ohne Ausnahmen ist für Kinder
+verständlich („Wechseln geht nur mit PIN“) und schließt das
+Guthaben-Shopping, ohne Eltern auszusperren.
+
+### Eltern-Einstellung: Wann läuft die Zeit?
+
+**Problem:** Manche Eltern wollen, dass die Zeit nur beim
+eigentlichen Spielen läuft, andere, dass die ganze App-Zeit
+des Kindes zählt (Menüs, Figur gestalten, Aufgaben ansehen).
+
+**Entscheidung:** Globale Einstellung im Eltern-Bereich
+(„Zeit läuft“, gilt für alle Kinder, wirkt sofort, persistiert):
+**Nur beim Spielen 🎮** (Default, bisheriges Verhalten: Timer
+nur in den Spiel-Screens Erstellen/Beitreten/Arena/Podium) oder
+**Solange die App offen ist 📱** (Timer ab Profilwahl, auch in
+Menüs, Figur-Editor und Aufgaben-Ansicht). Nie zählen:
+Profilauswahl (kein Kind aktiv), Eltern-Bereich und App im
+Hintergrund. Warnungen (5/1 Minute), Timer-Pille überall, wo
+Zeit läuft, und sanftes Ende wie bisher; wird die Zeit in den
+Menüs leer, geht es freundlich zum Aufgaben-Bildschirm, eine
+laufende Runde wird immer zu Ende gespielt.
+
+**Begründung:** Zwei klar benannte Modi statt Feinregler pro
+Screen – Eltern entscheiden die Familienregel, Kinder können
+sie vorhersagen. Global statt pro Kind hält die Einstellung
+einfach; pro Kind kann später kommen, wenn der Alltag es
+verlangt.

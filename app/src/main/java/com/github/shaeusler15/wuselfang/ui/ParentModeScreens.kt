@@ -51,6 +51,8 @@ import com.github.shaeusler15.wuselfang.core.FIGURE_BODY_COLORS
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.ParentModeLogic
 import com.github.shaeusler15.wuselfang.core.ParentModeState
+import com.github.shaeusler15.wuselfang.core.SwitchPinKind
+import com.github.shaeusler15.wuselfang.core.TimeCountMode
 import com.github.shaeusler15.wuselfang.data.newLocalId
 import com.github.shaeusler15.wuselfang.data.newPinSalt
 import kotlinx.coroutines.delay
@@ -316,57 +318,85 @@ fun ParentGateScreen(
     }
 }
 
-/** Profilauswahl beim Start (Eltern-Modus aktiv). */
+/**
+ * Profilauswahl beim Start / Kind wechseln (Eltern-Modus aktiv).
+ * Jeder Wechsel verlangt eine PIN (v0.7.1): die Kind-PIN des
+ * Ziel-Kindes, falls gesetzt, sonst die Eltern-PIN; die
+ * Eltern-PIN geht immer als Override. Abbrechen bleibt beim
+ * aktuellen Kind.
+ */
 @Composable
 fun ChildPickerScreen(
     state: ParentModeState,
     onStateChange: (ParentModeState) -> Unit,
     onPick: (String) -> Unit,
-    onParentArea: () -> Unit
+    onParentArea: () -> Unit,
+    currentChildId: String? = null,
+    onCancel: (() -> Unit)? = null
 ) {
     var pinChildId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val now = rememberNowEpochSec()
     val pinChild = state.child(pinChildId)
+    val currentChild = state.child(currentChildId)
 
     ScreenColumn {
         Text(
-            "Wer spielt? 🐾", fontSize = 32.sp,
+            if (currentChild != null) "Kind wechseln 🐾" else "Wer spielt? 🐾",
+            fontSize = 32.sp,
             fontWeight = FontWeight.ExtraBold, color = GREEN_DARK
         )
         if (pinChild != null) {
-            val locked =
-                (pinChild.pinLockedUntilEpochSec - now).coerceAtLeast(0)
+            val kind = ParentModeLogic.requiredSwitchPinKind(pinChild)
+            val locked = ParentModeLogic.switchPinLockedSeconds(
+                state, pinChild, now
+            )
             PinPad(
-                title = "Hallo ${pinChild.name}! 👋",
-                subtitle = "Deine Kind-PIN, bitte:",
+                title = "Hallo ${pinChild.name.ifEmpty { "Wusel" }}! 👋",
+                subtitle = if (kind == SwitchPinKind.CHILD) {
+                    "PIN von ${pinChild.name.ifEmpty { "Wusel" }} – " +
+                        "oder Eltern-PIN:"
+                } else {
+                    "Eltern-PIN eingeben, um " +
+                        "${pinChild.name.ifEmpty { "Wusel" }} zu wählen:"
+                },
                 error = error,
                 lockedSeconds = locked
             ) { pin ->
-                if (ParentModeLogic.verifyPin(
-                        pin, pinChild.pinSalt, pinChild.pinHash
-                    )
-                ) {
-                    onStateChange(
-                        ParentModeLogic.registerChildPinSuccess(
-                            state, pinChild.id
-                        )
-                    )
+                val (newState, ok) = ParentModeLogic.attemptSwitchPin(
+                    state, pinChild.id, pin, now
+                )
+                onStateChange(newState)
+                if (ok) {
                     onPick(pinChild.id)
                 } else {
-                    onStateChange(
-                        ParentModeLogic.registerChildPinFailure(
-                            state, pinChild.id, now
-                        )
-                    )
                     error = "Falsche PIN, nochmal versuchen"
                 }
             }
             OutlinedButton(
-                onClick = { pinChildId = null; error = null },
+                onClick = {
+                    // Abbrechen bleibt beim aktuellen Kind; ohne
+                    // aktuelles Kind zurück zur Auswahl.
+                    if (onCancel != null) {
+                        onCancel()
+                    } else {
+                        pinChildId = null
+                        error = null
+                    }
+                },
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(27.dp)
-            ) { Text("‹ Anderes Kind", fontSize = 17.sp) }
+            ) {
+                Text(
+                    if (currentChild != null) {
+                        "Abbrechen – bei " +
+                            "${currentChild.name.ifEmpty { "Wusel" }} bleiben"
+                    } else {
+                        "‹ Anderes Kind"
+                    },
+                    fontSize = 17.sp
+                )
+            }
         } else {
             if (state.children.isEmpty()) {
                 InfoCard(
@@ -375,18 +405,25 @@ fun ChildPickerScreen(
                 )
             }
             state.children.forEach { child ->
+                val isCurrent = child.id == currentChildId
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
                         .background(Color.White)
-                        .border(1.5.dp, SAND_BORDER, RoundedCornerShape(24.dp))
+                        .border(
+                            if (isCurrent) 3.dp else 1.5.dp,
+                            if (isCurrent) GREEN_DARK else SAND_BORDER,
+                            RoundedCornerShape(24.dp)
+                        )
                         .clickable {
-                            if (child.hasPin) {
+                            if (isCurrent) {
+                                // Kein Wechsel: keine PIN nötig.
+                                onPick(child.id)
+                            } else {
+                                // Wechsel immer nur mit PIN.
                                 pinChildId = child.id
                                 error = null
-                            } else {
-                                onPick(child.id)
                             }
                         }
                         .padding(16.dp),
@@ -398,22 +435,24 @@ fun ChildPickerScreen(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            child.name.ifEmpty { "Wusel" },
+                            child.name.ifEmpty { "Wusel" } +
+                                if (isCurrent) " ✓" else "",
                             fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
                             color = INK
                         )
                         val remaining =
                             ParentModeLogic.effectiveRemainingSeconds(child)
                         Text(
-                            if (remaining > 0) {
-                                "⏰ ${(remaining + 59) / 60} Minuten Spielzeit"
-                            } else {
-                                "⭐ Aufgaben warten auf dich!"
+                            when {
+                                isCurrent -> "Gerade aktiv"
+                                remaining > 0 ->
+                                    "⏰ ${(remaining + 59) / 60} Minuten Spielzeit"
+                                else -> "⭐ Aufgaben warten auf dich!"
                             },
                             fontSize = 15.sp, color = MUTED
                         )
                     }
-                    if (child.hasPin) Text("🔐", fontSize = 20.sp)
+                    Text("🔐", fontSize = 20.sp)
                     Text(
                         "›", fontSize = 28.sp, fontWeight = FontWeight.Bold,
                         color = GREEN_DARK
@@ -421,6 +460,19 @@ fun ChildPickerScreen(
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
+            if (onCancel != null && currentChild != null) {
+                OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(27.dp)
+                ) {
+                    Text(
+                        "Abbrechen – bei " +
+                            "${currentChild.name.ifEmpty { "Wusel" }} bleiben",
+                        fontSize = 17.sp
+                    )
+                }
+            }
             OutlinedButton(
                 onClick = onParentArea,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -680,6 +732,72 @@ fun ParentAreaScreen(
                 "gestrichen. 💛"
         )
 
+        // ---------- Zeit läuft: wann? (v0.7.1) ----------
+        SectionTitle("Zeit läuft ⏰")
+        Text(
+            "Wann wird Spielzeit abgebucht? Gilt für alle Kinder " +
+                "und wirkt sofort.",
+            fontSize = 14.sp, color = MUTED
+        )
+        TimeCountMode.entries.forEach { mode ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        if (state.timeCountMode == mode) {
+                            GREEN_BG
+                        } else {
+                            Color.White
+                        }
+                    )
+                    .border(
+                        if (state.timeCountMode == mode) 2.5.dp else 1.5.dp,
+                        if (state.timeCountMode == mode) {
+                            GREEN_DARK
+                        } else {
+                            SAND_BORDER
+                        },
+                        RoundedCornerShape(20.dp)
+                    )
+                    .clickable {
+                        onStateChange(state.copy(timeCountMode = mode))
+                    }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        mode.label, fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold, color = INK
+                    )
+                    Text(
+                        when (mode) {
+                            TimeCountMode.PLAYING_ONLY ->
+                                "Timer zählt nur in den Spiel-Screens " +
+                                    "(Erstellen, Beitreten, Arena, " +
+                                    "Podium). Menüs und Aufgaben " +
+                                    "kosten nichts."
+                            TimeCountMode.APP_OPEN ->
+                                "Timer zählt, sobald ein Kind aktiv " +
+                                    "ist und die App offen ist – auch " +
+                                    "in Menüs, Figur-Editor und " +
+                                    "Aufgaben. Profilauswahl und " +
+                                    "Eltern-Bereich zählen nicht."
+                        },
+                        fontSize = 14.sp, color = MUTED
+                    )
+                }
+                if (state.timeCountMode == mode) {
+                    Text(
+                        "✓", fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold, color = GREEN_DARK
+                    )
+                }
+            }
+        }
+
         // ---------- Genehmigungen ----------
         SectionTitle("Genehmigungen ⏳")
         if (state.pendingTasks.isEmpty()) {
@@ -903,10 +1021,13 @@ fun ParentAreaScreen(
             SectionTitle("Kind-PIN 🔐")
             Text(
                 if (child.hasPin) {
-                    "Kind-PIN ist gesetzt (schützt vor Geschwistern)."
+                    "Kind-PIN ist gesetzt: Profilwechsel zu " +
+                        "diesem Kind geht mit Kind-PIN oder " +
+                        "Eltern-PIN."
                 } else {
-                    "Optional: schützt das Profil vor Geschwistern " +
-                        "auf demselben Gerät."
+                    "Optional: Ohne Kind-PIN ist für den " +
+                        "Profilwechsel zu diesem Kind die " +
+                        "Eltern-PIN nötig."
                 },
                 fontSize = 14.sp, color = MUTED
             )

@@ -398,4 +398,223 @@ class ParentModeTest {
         assertTrue(CHORE_TEMPLATES.all { it.minutes in 5..120 })
         assertTrue(CHORE_TEMPLATES.all { it.title.isNotBlank() })
     }
+
+    // ---------- Kind wechseln nur mit PIN (v0.7.1) ----------
+
+    private fun stateWithTwoChildren(
+        miaPin: String? = "4321", benPin: String? = null
+    ): ParentModeState {
+        var state = ParentModeState(enabled = true)
+        state = ParentModeLogic.setParentPin(state, "9876", "psalz")
+        state = ParentModeLogic.addChild(
+            state, ChildProfile(id = "k1", name = "Mia"), today
+        )
+        state = ParentModeLogic.addChild(
+            state, ChildProfile(id = "k2", name = "Ben"), today
+        )
+        if (miaPin != null) {
+            state = ParentModeLogic.setChildPin(state, "k1", miaPin, "msalz")
+        }
+        if (benPin != null) {
+            state = ParentModeLogic.setChildPin(state, "k2", benPin, "bsalz")
+        }
+        return state
+    }
+
+    @Test
+    fun `Wechsel verlangt Kind-PIN wenn gesetzt sonst Eltern-PIN`() {
+        val state = stateWithTwoChildren()
+        assertEquals(
+            SwitchPinKind.CHILD,
+            ParentModeLogic.requiredSwitchPinKind(state.child("k1")!!)
+        )
+        assertEquals(
+            SwitchPinKind.PARENT,
+            ParentModeLogic.requiredSwitchPinKind(state.child("k2")!!)
+        )
+    }
+
+    @Test
+    fun `Wechsel mit richtiger Kind-PIN geht falsche nicht`() {
+        val state = stateWithTwoChildren()
+        val (afterWrong, wrongOk) = ParentModeLogic.attemptSwitchPin(
+            state, "k1", "0000", 1000
+        )
+        assertFalse(wrongOk)
+        assertEquals(1, afterWrong.child("k1")!!.pinFailCount)
+        val (afterRight, rightOk) = ParentModeLogic.attemptSwitchPin(
+            afterWrong, "k1", "4321", 1000
+        )
+        assertTrue(rightOk)
+        assertEquals(0, afterRight.child("k1")!!.pinFailCount)
+    }
+
+    @Test
+    fun `Ziel ohne Kind-PIN verlangt Eltern-PIN`() {
+        val state = stateWithTwoChildren()
+        // Mias Kind-PIN oeffnet Bens Profil nicht.
+        val (_, withChildPin) = ParentModeLogic.attemptSwitchPin(
+            state, "k2", "4321", 1000
+        )
+        assertFalse(withChildPin)
+        val (_, withParentPin) = ParentModeLogic.attemptSwitchPin(
+            state, "k2", "9876", 1000
+        )
+        assertTrue(withParentPin)
+    }
+
+    @Test
+    fun `Eltern-PIN ist immer Override auch mit Kind-PIN`() {
+        val state = stateWithTwoChildren()
+        val (_, ok) = ParentModeLogic.attemptSwitchPin(
+            state, "k1", "9876", 1000
+        )
+        assertTrue(ok)
+    }
+
+    @Test
+    fun `Wechsel ohne PIN oder mit leerer PIN geht nie`() {
+        val state = stateWithTwoChildren()
+        assertFalse(
+            ParentModeLogic.attemptSwitchPin(state, "k1", "", 1000).second
+        )
+        assertFalse(
+            ParentModeLogic.attemptSwitchPin(state, "k2", "", 1000).second
+        )
+        assertFalse(
+            ParentModeLogic.attemptSwitchPin(state, "gibtsnicht", "9876", 1000)
+                .second
+        )
+    }
+
+    @Test
+    fun `Fehlversuche sperren Wechsel-PIN Eltern-Override bleibt`() {
+        var state = stateWithTwoChildren()
+        repeat(3) {
+            state = ParentModeLogic.attemptSwitchPin(
+                state, "k1", "0000", 1000
+            ).first
+        }
+        // Kind-PIN ist jetzt 30 s gesperrt, auch die richtige.
+        assertFalse(
+            ParentModeLogic.attemptSwitchPin(state, "k1", "4321", 1000).second
+        )
+        // Eltern-Override geht trotzdem (Eingabe nicht blockiert).
+        assertEquals(
+            0L,
+            ParentModeLogic.switchPinLockedSeconds(
+                state, state.child("k1")!!, 1000
+            )
+        )
+        assertTrue(
+            ParentModeLogic.attemptSwitchPin(state, "k1", "9876", 1000).second
+        )
+        // Nach Ablauf der Sperre geht die Kind-PIN wieder.
+        assertTrue(
+            ParentModeLogic.attemptSwitchPin(state, "k1", "4321", 1031).second
+        )
+    }
+
+    @Test
+    fun `Ziel ohne Kind-PIN Fehlversuche sperren Eltern-PIN`() {
+        var state = stateWithTwoChildren()
+        repeat(3) {
+            state = ParentModeLogic.attemptSwitchPin(
+                state, "k2", "0000", 1000
+            ).first
+        }
+        assertEquals(
+            30L,
+            ParentModeLogic.switchPinLockedSeconds(
+                state, state.child("k2")!!, 1000
+            )
+        )
+        assertFalse(
+            ParentModeLogic.attemptSwitchPin(state, "k2", "9876", 1000).second
+        )
+        assertTrue(
+            ParentModeLogic.attemptSwitchPin(state, "k2", "9876", 1031).second
+        )
+    }
+
+    // ---------- Zeit laeuft wann? (v0.7.1) ----------
+
+    @Test
+    fun `Nur beim Spielen zaehlt nur Spiel-Screens`() {
+        val mode = TimeCountMode.PLAYING_ONLY
+        assertTrue(
+            ParentModeLogic.shouldCountTime(
+                mode, true, TimerScreenKind.SESSION, true
+            )
+        )
+        assertFalse(
+            ParentModeLogic.shouldCountTime(
+                mode, true, TimerScreenKind.APP, true
+            )
+        )
+        assertFalse(
+            ParentModeLogic.shouldCountTime(
+                mode, true, TimerScreenKind.PARENT, true
+            )
+        )
+        assertFalse(
+            ParentModeLogic.shouldCountTime(
+                mode, true, TimerScreenKind.PICKER, true
+            )
+        )
+    }
+
+    @Test
+    fun `App offen zaehlt Menues aber nicht Eltern-Bereich oder Auswahl`() {
+        val mode = TimeCountMode.APP_OPEN
+        assertTrue(
+            ParentModeLogic.shouldCountTime(
+                mode, true, TimerScreenKind.SESSION, true
+            )
+        )
+        assertTrue(
+            ParentModeLogic.shouldCountTime(
+                mode, true, TimerScreenKind.APP, true
+            )
+        )
+        assertFalse(
+            ParentModeLogic.shouldCountTime(
+                mode, true, TimerScreenKind.PARENT, true
+            )
+        )
+        assertFalse(
+            ParentModeLogic.shouldCountTime(
+                mode, true, TimerScreenKind.PICKER, true
+            )
+        )
+    }
+
+    @Test
+    fun `Hintergrund und kein Kind zaehlen nie`() {
+        for (mode in TimeCountMode.entries) {
+            for (kind in TimerScreenKind.entries) {
+                assertFalse(
+                    ParentModeLogic.shouldCountTime(mode, true, kind, false)
+                )
+                assertFalse(
+                    ParentModeLogic.shouldCountTime(mode, false, kind, true)
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `Zeit-Modus Default ist bisheriges Verhalten und Codec behaelt ihn`() {
+        assertEquals(
+            TimeCountMode.PLAYING_ONLY, ParentModeState().timeCountMode
+        )
+        val state = stateWithChild()
+            .copy(timeCountMode = TimeCountMode.APP_OPEN)
+        val restored = ParentModeCodec.decode(ParentModeCodec.encode(state))
+        assertEquals(TimeCountMode.APP_OPEN, restored.timeCountMode)
+        // Alte gespeicherte Daten ohne das Feld: Default.
+        val old = ParentModeCodec.decode("V1|1|salz|hash|0|0")
+        assertEquals(TimeCountMode.PLAYING_ONLY, old.timeCountMode)
+        assertTrue(old.enabled)
+    }
 }

@@ -160,7 +160,7 @@ private fun ProfileHome(
             )
             // Versionsanzeige, damit klar ist, welche Version läuft.
             Text(
-                text = "v0.7.0",
+                text = "v0.7.1",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF5D5348),
@@ -679,7 +679,7 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.weight(1f))
         Text(
-            "Wuselfang v0.7.0 🐾",
+            "Wuselfang v0.7.1 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )

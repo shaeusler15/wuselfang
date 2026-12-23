@@ -137,8 +137,10 @@ Für Familien gibt es einen eingebauten Eltern-Modus – komplett
 optional, ohne Konto, ohne Cloud, ohne Werbung. Ohne ihn spielt
 sich Wuselfang wie immer.
 
-- **Kinderprofile** mit eigener Figur, optionaler Kind-PIN
-  (gegen Geschwister) und Spielzeit-Guthaben in Minuten.
+- **Kinderprofile** mit eigener Figur und Spielzeit-Guthaben
+  in Minuten. Profilwechsel (auch die Erstauswahl nach dem
+  App-Start) geht immer nur mit PIN: Kind-PIN des Ziel-Kindes,
+  falls gesetzt, sonst Eltern-PIN – die Eltern-PIN geht immer.
 - **Aufgaben verdienen Minuten:** Vorlagen wie „Zimmer aufräumen
   +15 Min.“ oder eigene Aufgaben, einmalig/täglich/wöchentlich.
   Das Kind markiert „Erledigt“, Eltern genehmigen per PIN
@@ -149,7 +151,11 @@ sich Wuselfang wie immer.
   gestrichen.
 - **Timer mit Warnungen** bei 5 und 1 Minute; die laufende Runde
   wird immer zu Ende gespielt. Ist die Zeit leer, zeigt die App
-  freundlich die nächste Aufgabe statt nur „gesperrt“.
+  freundlich die nächste Aufgabe statt nur „gesperrt“. Eltern
+  stellen ein, wann die Zeit läuft: **nur beim Spielen** 🎮
+  (Spiel-Screens) oder **solange die App offen ist** 📱 (auch
+  Menüs, Figur-Editor und Aufgaben; Profilauswahl und
+  Eltern-Bereich zählen nie, Hintergrund auch nicht).
 - **Ehrlich:** Der Eltern-Modus steuert nur Wuselfang auf diesem
   Gerät. Andere Apps oder Geräte begrenzt er nicht – dafür gibt
   es Google Family Link. Alles bleibt lokal auf dem Handy.

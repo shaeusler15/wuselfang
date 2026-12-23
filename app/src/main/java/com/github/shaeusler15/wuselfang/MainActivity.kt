@@ -22,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,8 @@ import com.github.shaeusler15.wuselfang.core.ParentModeLogic
 import com.github.shaeusler15.wuselfang.core.PartySession
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.core.TimeCountMode
+import com.github.shaeusler15.wuselfang.core.TimerScreenKind
 import com.github.shaeusler15.wuselfang.core.TimeWarning
 import com.github.shaeusler15.wuselfang.data.ParentModeStore
 import com.github.shaeusler15.wuselfang.data.ProfileStore
@@ -89,6 +92,9 @@ private fun WuselfangApp() {
         )
     }
     var selectedChildId by remember { mutableStateOf<String?>(null) }
+    // Beim Kind-Wechsel: bisheriges Kind, damit Abbrechen dorthin
+    // zurückführt und die Profilauswahl es als aktiv zeigt.
+    var switchFromChildId by remember { mutableStateOf<String?>(null) }
     var parentReturnScreen by remember { mutableStateOf(Screen.PROFILE) }
     var timeBanner by remember { mutableStateOf<String?>(null) }
 
@@ -107,14 +113,19 @@ private fun WuselfangApp() {
     LaunchedEffect(stored.feedback) {
         feedback.settings = stored.feedback
     }
+    var appForeground by remember { mutableStateOf(true) }
     val activity = context as? ComponentActivity
     DisposableEffect(activity) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE ->
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> {
                     feedback.foreground = false
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME ->
+                    appForeground = false
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
                     feedback.foreground = true
+                    appForeground = true
+                }
                 else -> Unit
             }
         }
@@ -139,6 +150,7 @@ private fun WuselfangApp() {
     fun selectChild(childId: String) {
         val child = parentState.child(childId) ?: return
         selectedChildId = childId
+        switchFromChildId = null
         // Name/Figur kommen aus dem Kinderprofil (nicht Zufall).
         stored = stored.copy(
             profile = PlayerProfile(
@@ -182,13 +194,28 @@ private fun WuselfangApp() {
         return ParentModeLogic.canStartNewRound(child)
     }
 
-    // Spielsession-Timer: zählt monotone Vordergrund-Zeit in den
-    // Spiel-Screens, bucht sekundenweise ab und speichert sofort.
-    // Laufende Runde wird nie abgebrochen; Warnungen bei 5/1 Min.
-    val inSession = screen == Screen.GAME || screen == Screen.HOST ||
-        screen == Screen.JOIN || screen == Screen.RESULT
-    LaunchedEffect(inSession, selectedChild?.id, parentActive) {
-        if (!inSession || selectedChild == null) return@LaunchedEffect
+    // Spielzeit-Timer: zählt monotone Vordergrund-Zeit je nach
+    // Eltern-Einstellung (v0.7.1): nur in Spiel-Screens oder
+    // solange die App mit aktivem Kind offen ist. Bucht
+    // sekundenweise ab und speichert sofort. Laufende Runde wird
+    // nie abgebrochen; Warnungen bei 5/1 Min.
+    val screenKind = when (screen) {
+        Screen.GAME, Screen.HOST, Screen.JOIN, Screen.RESULT ->
+            TimerScreenKind.SESSION
+        Screen.PROFILE, Screen.CHILD_TASKS -> TimerScreenKind.APP
+        Screen.PARENT_GATE, Screen.PARENT_AREA,
+        Screen.PARENT_PIN_CHANGE -> TimerScreenKind.PARENT
+    }
+    val timerCounting = parentActive &&
+        ParentModeLogic.shouldCountTime(
+            mode = parentState.timeCountMode,
+            childActive = selectedChild != null,
+            screenKind = screenKind,
+            foreground = appForeground
+        )
+    val currentScreen by rememberUpdatedState(screen)
+    LaunchedEffect(timerCounting, selectedChild?.id, parentActive) {
+        if (!timerCounting || selectedChild == null) return@LaunchedEffect
         var lastElapsed = SystemClock.elapsedRealtime()
         var remainderMs = 0L
         while (true) {
@@ -196,7 +223,7 @@ private fun WuselfangApp() {
             val nowElapsed = SystemClock.elapsedRealtime()
             val deltaMs = nowElapsed - lastElapsed
             lastElapsed = nowElapsed
-            if (!feedback.foreground) continue
+            if (!appForeground) continue
             remainderMs += deltaMs
             val wholeSeconds = remainderMs / 1000
             if (wholeSeconds <= 0) continue
@@ -223,9 +250,19 @@ private fun WuselfangApp() {
                     feedback.play(SoundId.TIME_TICK)
                 }
                 TimeWarning.EMPTY -> {
-                    timeBanner =
+                    timeBanner = if (currentScreen == Screen.PROFILE) {
+                        "⏰ Spielzeit leer – verdiene dir neue Minuten! ⭐"
+                    } else {
                         "⏰ Spielzeit leer – diese Runde noch zu Ende! ⭐"
+                    }
                     feedback.play(SoundId.TIME_TICK)
+                    // In Menüs (App-offen-Modus) freundlich zu den
+                    // Aufgaben; laufende Runde/Session nie abbrechen.
+                    if (newState.timeCountMode == TimeCountMode.APP_OPEN &&
+                        currentScreen == Screen.PROFILE
+                    ) {
+                        screen = Screen.CHILD_TASKS
+                    }
                 }
                 else -> Unit
             }
@@ -274,7 +311,11 @@ private fun WuselfangApp() {
                         state = parentState,
                         onStateChange = { saveParent(it) },
                         onPick = { selectChild(it) },
-                        onParentArea = { openParentArea(Screen.PROFILE) }
+                        onParentArea = { openParentArea(Screen.PROFILE) },
+                        currentChildId = switchFromChildId,
+                        onCancel = switchFromChildId?.let { fromId ->
+                            { selectChild(fromId) }
+                        }
                     )
 
                 screen == Screen.PARENT_GATE -> ParentGateScreen(
@@ -292,6 +333,9 @@ private fun WuselfangApp() {
                         // Gelöschtes Kind darf nicht ausgewählt bleiben.
                         if (newState.child(selectedChildId) == null) {
                             selectedChildId = null
+                        }
+                        if (newState.child(switchFromChildId) == null) {
+                            switchFromChildId = null
                         }
                     },
                     onBack = {
@@ -372,7 +416,10 @@ private fun WuselfangApp() {
                     },
                     child = selectedChild,
                     onOpenTasks = { screen = Screen.CHILD_TASKS },
-                    onSwitchChild = { selectedChildId = null },
+                    onSwitchChild = {
+                        switchFromChildId = selectedChildId
+                        selectedChildId = null
+                    },
                     onOpenParentMode = {
                         openParentArea(Screen.PROFILE)
                     }
@@ -524,9 +571,10 @@ private fun WuselfangApp() {
                 )
             }
 
-            // Timer-Pille + Warn-Banner über den Spiel-Screens.
+            // Timer-Pille + Warn-Banner überall, wo Zeit läuft
+            // (Spiel-Screens bzw. ganze App je nach Einstellung).
             val childInSession = selectedChild
-            if (inSession && childInSession != null) {
+            if (timerCounting && childInSession != null) {
                 val remaining =
                     ParentModeLogic.effectiveRemainingSeconds(childInSession)
                 Box(
@@ -551,7 +599,9 @@ private fun WuselfangApp() {
                 }
             }
             val banner = timeBanner
-            if (banner != null && inSession) {
+            if (banner != null && selectedChild != null &&
+                screenKind != TimerScreenKind.PARENT
+            ) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
