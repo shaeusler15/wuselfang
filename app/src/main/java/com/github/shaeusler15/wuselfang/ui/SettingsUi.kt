@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -147,5 +150,74 @@ fun SettingsToggleRow(
             Text(subtitle, fontSize = 14.sp, color = MUTED)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+
+/**
+ * Titel eines Unterbereichs – nur Titel, kein Zurück-Knopf oben
+ * (v0.7.2, Simons Feedback: „oldschool den zurückbutton oben zu
+ * haben“). Die Navigation sitzt unten in der Daumenzone
+ * ([ThumbNavBar]), System-Zurück funktioniert weiter.
+ */
+@Composable
+fun SubScreenTitle(title: String) {
+    Text(
+        title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
+        color = GREEN_DARK
+    )
+}
+
+/**
+ * Daumen-nahe Navigationsleiste unten in Unterbereichen
+ * (v0.7.2): großer Zurück-Knopf links unten, optional eine
+ * Hauptaktion rechts daneben. Bleibt beim Scrollen stehen,
+ * weil sie außerhalb des Scrollbereichs liegt.
+ */
+@Composable
+fun ThumbNavBar(
+    onBack: (() -> Unit)?,
+    backLabel: String = "‹ Zurück",
+    primaryLabel: String? = null,
+    onPrimary: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color.White.copy(alpha = 0.92f))
+            .border(1.5.dp, CARD_BORDER, RoundedCornerShape(24.dp))
+            .padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            OutlinedButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Text(
+                    backLabel, fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        if (primaryLabel != null && onPrimary != null) {
+            Button(
+                onClick = onPrimary,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Text(
+                    primaryLabel, fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }

@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -73,33 +71,49 @@ private val AMBER_BG = Color(0xFFFFF3D6)
 
 private fun nowEpochSec(): Long = System.currentTimeMillis() / 1000
 
+/**
+ * Seiten-Gerüst Eltern-Modus: Inhalt zentriert/begrenzt
+ * (Foldable/Tablet/Querformat), kurze Inhalte vertikal
+ * verteilt statt oben klebend (v0.7.2), Navigation unten in
+ * der Daumenzone ([ThumbNavBar]) statt Zurück oben.
+ */
 @Composable
-private fun ScreenColumn(content: @Composable () -> Unit) {
-    // Foldable/Tablet/Querformat: zentriert, max. 720 dp breit.
+private fun ScreenColumn(
+    onBack: (() -> Unit)? = null,
+    primaryLabel: String? = null,
+    onPrimary: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
     AdaptiveContent {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .verticalScroll(rememberScrollState()),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) { content() }
+        ) {
+            CenteredScrollColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { content() }
+            if (onBack != null || onPrimary != null) {
+                ThumbNavBar(
+                    onBack = onBack,
+                    primaryLabel = primaryLabel,
+                    onPrimary = onPrimary
+                )
+            }
+        }
     }
 }
 
+/** Nur Titel oben – Zurück sitzt unten beim Daumen (v0.7.2). */
 @Composable
-private fun Header(title: String, onBack: (() -> Unit)?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            TextButton(onClick = onBack) {
-                Text("‹ Zurück", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        Text(
-            title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
-            color = GREEN_DARK
-        )
-    }
+private fun Header(title: String) {
+    Text(
+        title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
+        color = GREEN_DARK
+    )
 }
 
 @Composable
@@ -257,8 +271,8 @@ fun ParentGateScreen(
     val now = rememberNowEpochSec()
     val locked = ParentModeLogic.parentPinLockedSeconds(state, now)
 
-    ScreenColumn {
-        Header("Eltern-Bereich 🔐", onBack)
+    ScreenColumn(onBack = onBack) {
+        Header("Eltern-Bereich 🔐")
         if (!state.hasParentPin) {
             PinPad(
                 title = if (firstPin == null) {
@@ -352,7 +366,10 @@ fun ChildPickerScreen(
     val pinChild = state.child(pinChildId)
     val currentChild = state.child(currentChildId)
 
-    ScreenColumn {
+    ScreenColumn(
+        primaryLabel = "Eltern-Bereich 🔐",
+        onPrimary = onParentArea
+    ) {
         Text(
             if (currentChild != null) "Kind wechseln 🐾" else "Wer spielt? 🐾",
             fontSize = 32.sp,
@@ -485,16 +502,6 @@ fun ChildPickerScreen(
                     )
                 }
             }
-            OutlinedButton(
-                onClick = onParentArea,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(28.dp)
-            ) {
-                Text(
-                    "Eltern-Bereich 🔐", fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
         }
     }
 }
@@ -510,8 +517,12 @@ fun ChildTasksScreen(
 ) {
     val tasks = state.tasksFor(child.id)
     val nextTask = ParentModeLogic.nextOpenTask(state, child.id)
-    ScreenColumn {
-        Header("Meine Aufgaben ⭐", onBack)
+    ScreenColumn(
+        onBack = onBack,
+        primaryLabel = "Eltern-Bereich 🔐",
+        onPrimary = onParentArea
+    ) {
+        Header("Meine Aufgaben ⭐")
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -613,11 +624,6 @@ fun ChildTasksScreen(
                 }
             }
         }
-        OutlinedButton(
-            onClick = onParentArea,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(27.dp)
-        ) { Text("Eltern-Bereich 🔐", fontSize = 17.sp) }
     }
 }
 
@@ -708,8 +714,12 @@ fun ParentAreaScreen(
     var newTaskRepeat by remember { mutableStateOf(ChoreRepeat.DAILY) }
     var newTaskAuto by remember { mutableStateOf(false) }
 
-    ScreenColumn {
-        Header("Eltern-Bereich 👨‍👩‍👧", onBack)
+    ScreenColumn(
+        onBack = onBack,
+        primaryLabel = "Fertig ✓",
+        onPrimary = onBack
+    ) {
+        Header("Eltern-Bereich 👨‍👩‍👧")
 
         SettingsGroup(
             icon = "👨‍👩‍👧", title = "Eltern-Modus",
@@ -1351,8 +1361,8 @@ fun ChangeParentPinScreen(
 ) {
     var firstPin by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    ScreenColumn {
-        Header("Eltern-PIN ändern 🔐", onBack)
+    ScreenColumn(onBack = onBack) {
+        Header("Eltern-PIN ändern 🔐")
         PinPad(
             title = if (firstPin == null) {
                 "Neue Eltern-PIN"

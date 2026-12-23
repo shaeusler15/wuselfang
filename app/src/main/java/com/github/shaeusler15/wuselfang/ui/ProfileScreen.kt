@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,9 +30,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +56,7 @@ import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.ChildProfile
+import com.github.shaeusler15.wuselfang.core.EffectPreviewLogic
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 import com.github.shaeusler15.wuselfang.core.SoundId
@@ -111,6 +111,7 @@ fun ProfileScreen(
         ProfileSection.FIGURE -> FigureEditorScreen(
             stored = stored,
             feedback = feedback,
+            child = child,
             onChange = onChange,
             onBack = { section = ProfileSection.HOME }
         )
@@ -166,7 +167,7 @@ private fun ProfileHome(
                 color = Color(0xFF2E7D4F)
             )
             Text(
-                text = "v0.7.1",
+                text = "v0.7.2",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF5D5348),
@@ -178,7 +179,7 @@ private fun ProfileHome(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(168.dp)
+                .height(192.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color(0xFFEAF7E3))
                 .border(2.dp, Color(0xFFB8E4C0), RoundedCornerShape(28.dp))
@@ -186,7 +187,7 @@ private fun ProfileHome(
             contentAlignment = Alignment.Center
         ) {
             FigurePreview(
-                figure = profile.figure, modifier = Modifier.size(150.dp)
+                figure = profile.figure, modifier = Modifier.size(172.dp)
             )
         }
         if (child != null) {
@@ -262,7 +263,7 @@ private fun ProfileHome(
             }
         }
     }
-    val entriesAndActions: @Composable () -> Unit = {
+    val entries: @Composable () -> Unit = {
         EntryRow(
             icon = "🎨",
             title = "Figur gestalten",
@@ -300,6 +301,8 @@ private fun ProfileHome(
                 (if (stored.feedback.vibrationEnabled) "an" else "aus"),
             onClick = { onOpenSection(ProfileSection.SETTINGS) }
         )
+    }
+    val actions: @Composable () -> Unit = {
         Button(
             onClick = {
                 feedback?.play(SoundId.CLICK)
@@ -353,6 +356,10 @@ private fun ProfileHome(
 
     WithWindowSize { widthDp, heightDp ->
         if (ResponsiveLogic.useTwoColumns(widthDp, heightDp)) {
+            // Aufgeklapptes Foldable/Tablet (v0.7.2): Inhalt über
+            // die ganze Höhe verteilt statt oben klebend – Figur
+            // großzügig mittig links, Einstiege rechts oben,
+            // Spiel-Buttons unten in der Daumenzone.
             AdaptiveContent(twoColumn = true) {
                 Row(
                     modifier = Modifier
@@ -363,20 +370,44 @@ private fun ProfileHome(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .verticalScroll(rememberScrollState()),
+                            .fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         header()
+                        Spacer(modifier = Modifier.weight(1f))
                         figureAndName()
+                        Spacer(modifier = Modifier.weight(1.4f))
                     }
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .verticalScroll(rememberScrollState()),
+                            .fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        entriesAndActions()
+                        Spacer(modifier = Modifier.weight(0.6f))
+                        entries()
+                        Spacer(modifier = Modifier.weight(1f))
+                        actions()
                     }
+                }
+            }
+        } else if (heightDp >= 900) {
+            // Hohes Display (Foldable hoch): verteilt statt oben
+            // klebend, Aktionen unten beim Daumen.
+            AdaptiveContent {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    header()
+                    Spacer(modifier = Modifier.weight(0.7f))
+                    figureAndName()
+                    Spacer(modifier = Modifier.weight(0.7f))
+                    entries()
+                    Spacer(modifier = Modifier.weight(1f))
+                    actions()
                 }
             }
         } else {
@@ -390,7 +421,8 @@ private fun ProfileHome(
                 ) {
                     header()
                     figureAndName()
-                    entriesAndActions()
+                    entries()
+                    actions()
                 }
             }
         }
@@ -407,20 +439,13 @@ private fun EntryRow(
     )
 }
 
-/** Kopfzeile der Unterbereiche mit Zurück. */
+/**
+ * Kopfzeile der Unterbereiche: nur Titel (v0.7.2). Zurück sitzt
+ * unten in der Daumenzone ([ThumbNavBar]), nicht mehr oben.
+ */
 @Composable
-private fun SectionHeader(title: String, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onBack) {
-            Text("‹ Zurück", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        }
-        Text(
-            title,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFF2E7D4F)
-        )
-    }
+private fun SectionHeader(title: String) {
+    SubScreenTitle(title)
 }
 
 /** Figur-Editor als eigener Bereich (Vorschau bleibt sichtbar). */
@@ -430,7 +455,8 @@ private fun FigureEditorScreen(
     stored: StoredProfile,
     feedback: FeedbackPlayer?,
     onChange: (StoredProfile) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    child: ChildProfile? = null
 ) {
     val profile = stored.profile
     val figure = profile.figure
@@ -438,6 +464,40 @@ private fun FigureEditorScreen(
 
     fun updateFigure(newFigure: FigureConfig) {
         onChange(stored.copy(profile = profile.copy(figure = newFigure)))
+    }
+
+    // Zufalls-Button (v0.7.2 wieder im Editor, fehlte nach dem
+    // Settings-Umbau): würfelt Name + Figur neu, der Fang-Effekt
+    // bleibt unverändert. Im Eltern-Modus bleibt der Kindername
+    // stehen, nur die Figur wird neu gewürfelt.
+    val randomButton: @Composable () -> Unit = {
+        OutlinedButton(
+            onClick = {
+                feedback?.play(SoundId.CLICK)
+                val random = RandomCharacter.create()
+                onChange(
+                    stored.copy(
+                        profile = if (child != null) {
+                            profile.copy(figure = random.figure)
+                        } else {
+                            random
+                        }
+                    )
+                )
+            },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Text(
+                if (child != null) {
+                    "🎲 Zufallsfigur"
+                } else {
+                    "🎲 Zufall – neuer Name & neue Figur"
+                },
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 
     val preview: @Composable (Int) -> Unit = { previewDp ->
@@ -535,14 +595,17 @@ AccessoryChips(
 
 SettingsGroup(
     icon = stored.catchEffect.emoji, title = "Mein Fang-Effekt",
-    subtitle = "Animation + Sound beim Fangen, bleibt gespeichert"
+    subtitle = "Antippen spielt Animation + Sound sofort ab"
 ) {
 CatchEffectPicker(
     effect = stored.catchEffect,
-    onChange = { onChange(stored.copy(catchEffect = it)) },
-    onPreview = {
-        effectPreviewTrigger++
-        feedback?.playCatchEffect(stored.catchEffect.emojiIndex)
+    onSelect = { selected ->
+        // Antippen = sofort Animation + Sound (v0.7.2), auch
+        // erneutes Antippen desselben Effekts.
+        onChange(stored.copy(catchEffect = selected))
+        effectPreviewTrigger =
+            EffectPreviewLogic.triggerOnSelect(effectPreviewTrigger)
+        feedback?.playCatchEffect(selected.emojiIndex)
     }
 )
 }
@@ -559,22 +622,36 @@ Spacer(modifier = Modifier.height(4.dp))
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    SectionHeader("Figur gestalten 🎨", onBack)
+                    SectionHeader("Figur gestalten 🎨")
                     Row(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            preview(220)
-                        }
                         Column(
                             modifier = Modifier
-                                .weight(1.4f)
-                                .verticalScroll(rememberScrollState()),
+                                .weight(1f)
+                                .fillMaxHeight(),
                             verticalArrangement =
                                 Arrangement.spacedBy(14.dp)
+                        ) {
+                            Spacer(modifier = Modifier.weight(1f))
+                            preview(220)
+                            randomButton()
+                            Spacer(modifier = Modifier.weight(1.2f))
+                        }
+                        CenteredScrollColumn(
+                            modifier = Modifier
+                                .weight(1.4f)
+                                .fillMaxHeight()
                         ) { options() }
                     }
+                    ThumbNavBar(
+                        onBack = onBack,
+                        primaryLabel = "Fertig ✓",
+                        onPrimary = onBack
+                    )
                 }
             }
         } else {
@@ -585,16 +662,21 @@ Spacer(modifier = Modifier.height(4.dp))
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    SectionHeader("Figur gestalten 🎨", onBack)
+                    SectionHeader("Figur gestalten 🎨")
                     // Handy quer: kleinere Vorschau, mehr Platz für
                     // die Optionen darunter.
                     preview(if (heightDp < 500) 96 else 132)
-                    Column(
+                    randomButton()
+                    CenteredScrollColumn(
                         modifier = Modifier
                             .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                            .fillMaxWidth()
                     ) { options() }
+                    ThumbNavBar(
+                        onBack = onBack,
+                        primaryLabel = "Fertig ✓",
+                        onPrimary = onBack
+                    )
                 }
             }
         }
@@ -615,12 +697,12 @@ private fun GameSettingsScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SectionHeader("Spiel-Einstellungen ⚙️", onBack)
-        Column(
+        SectionHeader("Spiel-Einstellungen ⚙️")
+        CenteredScrollColumn(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .fillMaxWidth(),
+            spacing = 16.dp
         ) {
             Text(
                 "Fürs Bot-Training und als Startwert in der Lobby.",
@@ -694,6 +776,11 @@ private fun GameSettingsScreen(
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
+        ThumbNavBar(
+            onBack = onBack,
+            primaryLabel = "Fertig ✓",
+            onPrimary = onBack
+        )
     }
     }
 }
@@ -712,11 +799,15 @@ private fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        SectionHeader("Einstellungen", onBack)
+        SectionHeader("Einstellungen")
+        CenteredScrollColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
 
         SettingsGroup(
             icon = "🕹️", title = "Steuerung",
@@ -874,9 +965,15 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Wuselfang v0.7.1 🐾",
+            "Wuselfang v0.7.2 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
+        )
+        }
+        ThumbNavBar(
+            onBack = onBack,
+            primaryLabel = "Fertig ✓",
+            onPrimary = onBack
         )
     }
     }
@@ -1010,14 +1107,14 @@ private fun AccessoryChips(
 /**
  * Fang-Effekt einstellen: 12 Emojis, jedes mit eigener
  * Signatur-Animation (💣 Explosion, 😍 Herz-Umarmung, 🎉 Konfetti
- * …). Vorschau-Button spielt die echte Animation über der Figur.
+ * …). Antippen wählt aus und spielt sofort Animation + Sound
+ * über der Figur (v0.7.2) – kein extra Vorschau-Knopf mehr.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun CatchEffectPicker(
     effect: CatchEffect,
-    onChange: (CatchEffect) -> Unit,
-    onPreview: () -> Unit
+    onSelect: (CatchEffect) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(
@@ -1028,7 +1125,9 @@ private fun CatchEffectPicker(
                     val index = CATCH_EFFECT_EMOJIS.indexOf(emoji)
                     FilterChip(
                         selected = effect.emojiIndex == index,
-                        onClick = { onChange(effect.copy(emojiIndex = index)) },
+                        onClick = {
+                            onSelect(effect.copy(emojiIndex = index))
+                        },
                         label = { Text(emoji, fontSize = 20.sp) }
                     )
             }
@@ -1039,15 +1138,5 @@ private fun CatchEffectPicker(
             fontWeight = FontWeight.Bold,
             color = Color(0xFF2E7D4F)
         )
-        OutlinedButton(
-            onClick = onPreview,
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Text(
-                "▶ Effekt zeigen ${effect.emoji}",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
     }
 }

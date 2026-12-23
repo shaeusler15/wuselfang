@@ -2,6 +2,7 @@ package com.github.shaeusler15.wuselfang.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -127,5 +128,31 @@ class ControlsTest {
         assertEquals(
             Vec2.ZERO, preferredInput(Vec2.ZERO, Vec2.ZERO)
         )
+    }
+
+    @Test
+    fun `Joystick-Hinweis nur im Floating-Modus vor erster Beruehrung`() {
+        assertTrue(
+            JoystickHintLogic.shouldShow(ControlMode.FLOATING, false)
+        )
+        assertFalse(
+            JoystickHintLogic.shouldShow(ControlMode.FLOATING, true)
+        )
+        assertFalse(
+            JoystickHintLogic.shouldShow(ControlMode.FIXED, false)
+        )
+        assertFalse(
+            JoystickHintLogic.shouldShow(ControlMode.FIXED, true)
+        )
+    }
+
+    @Test
+    fun `Effekt-Antippen loest Vorschau immer neu aus`() {
+        // Auch erneutes Antippen desselben Effekts spielt erneut.
+        var trigger = 0
+        trigger = EffectPreviewLogic.triggerOnSelect(trigger)
+        assertEquals(1, trigger)
+        trigger = EffectPreviewLogic.triggerOnSelect(trigger)
+        assertEquals(2, trigger)
     }
 }

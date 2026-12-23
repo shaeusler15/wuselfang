@@ -1160,6 +1160,7 @@ private fun NetGameView(
         dashWasReady = dashReadyNow
     }
     GameLayout(
+        roundKey = partyRound to mode,
         joystickSide = joystickSide,
         joystickValue = joystickValue,
         dashReady = dashRemaining <= 0.0,

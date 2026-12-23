@@ -55,6 +55,8 @@ fun GameLayout(
     hintAlert: Boolean,
     controls: ControlSettings = ControlSettings(),
     onSwipeDash: (Vec2) -> Unit = {},
+    /** Neue Runde = neuer Schlüssel (Joystick-Hinweis, v0.7.2). */
+    roundKey: Any = Unit,
     arena: @Composable BoxScope.() -> Unit
 ) {
     val floating = controls.mode == ControlMode.FLOATING
@@ -86,26 +88,15 @@ fun GameLayout(
                         dashReady, dashRemainingSeconds, onDash,
                         controls.sensitivity, onSwipeDash
                     )
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "Daumen aufs Feld = Joystick · " +
-                                "Wisch = Flitz 💨",
-                            fontSize = 14.sp,
-                            color = Color(0xFF6B5B4F)
-                        )
-                    }
                 }
             }
             if (floating) {
                 FloatingJoystickLayer(
                     value = joystickValue,
                     sensitivity = controls.sensitivity,
-                    onSwipeDash = onSwipeDash
+                    onSwipeDash = onSwipeDash,
+                    hintOnLeft = joystickSide == JoystickSide.LEFT,
+                    roundKey = roundKey
                 )
                 // Dash-Button über der Steuer-Ebene, Ecke
                 // gegenüber der gespeicherten Joystick-Seite.
@@ -138,7 +129,10 @@ fun GameLayout(
                     FloatingJoystickLayer(
                         value = joystickValue,
                         sensitivity = controls.sensitivity,
-                        onSwipeDash = onSwipeDash
+                        onSwipeDash = onSwipeDash,
+                        hintOnLeft =
+                            joystickSide == JoystickSide.LEFT,
+                        roundKey = roundKey
                     )
                 }
                 Column(

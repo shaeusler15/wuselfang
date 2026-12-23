@@ -87,8 +87,10 @@ die normale Installation ist das nicht nötig.
 Alleine geht auch: „Mit Bots üben 🤖“ – 1 bis 8 Bots, Stärke
 **Gemütlich 🐢**, **Flott 🐾** oder **Turbo 🚀**.
 
-Gesteuert wird mit dem **Floating Joystick**: Daumen irgendwo auf die
-untere Bildschirmhälfte legen – der Joystick entsteht dort, Ziehen
+Gesteuert wird mit dem **Floating Joystick**: Zu Rundenbeginn zeigt
+eine dezente Joystick-Fläche in der Daumenzone, wo der Daumen hin
+darf („Daumen hierher & ziehen“) – danach gilt: Daumen irgendwo auf
+die untere Bildschirmhälfte legen, der Joystick entsteht dort, Ziehen
 bewegt die Figur (leicht = schleichen, voll = rennen), Loslassen =
 stehen. Ein **schneller Wisch** mit dem Steuer-Daumen löst den
 „Flitz!“-Dash in Wischrichtung aus (4 s Abklingzeit, kleiner Stups,
@@ -116,8 +118,10 @@ Oben im Spiel siehst du immer Restzeit und deinen aktuellen Platz.
 
 Dazu: Jeder stellt seinen eigenen **Fang-Effekt** ein (⭐ 🎉 💖 🫧 🍀
 🔥 ❄️ 🎈 🌟 💥 😍 💣) – die Bombe explodiert wirklich, die Herzen
-umarmen. Figur und Name werden bei jedem App-Start neu gewürfelt und
-lassen sich im Editor anpassen, Sounds und Vibration sind abschaltbar.
+umarmen – Antippen im Editor spielt Animation und Sound sofort ab.
+Figur und Name werden bei jedem App-Start neu gewürfelt, lassen sich
+im Editor anpassen oder dort per **🎲 Zufall**-Knopf neu würfeln.
+Sounds und Vibration sind abschaltbar.
 
 ## 🎁 Extras (Spiel-Modifier)
 
@@ -180,9 +184,13 @@ endlos breit gezogener Karten; zugeklappt/schmales Display und
 Handy quer mit einer scrollbaren Spalte. Im Spiel nutzt die
 Arena im Querformat die volle Höhe, Joystick und „Flitz!“ liegen
 als Overlay in den unteren Ecken, das HUD bleibt kompakt oben.
-Drehen während Runde oder Lobby setzt nichts zurück.
+Drehen während Runde oder Lobby setzt nichts zurück. Auf dem
+aufgeklappten Display ist der Inhalt über die ganze Höhe verteilt
+(Figur mittig, Spiel-Knöpfe unten beim Daumen) statt oben klebend.
 Einstellungen sind als ruhige Gruppen-Karten organisiert
-(Icon + Titel + aktueller Wert, Details in der Karte).
+(Icon + Titel + aktueller Wert, Details in der Karte), und die
+Navigation sitzt in Unterbereichen unten in der Daumenzone statt
+mit einem Zurück-Knopf oben.
 
 ## 🛠️ Für Entwickler
 

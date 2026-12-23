@@ -1,6 +1,20 @@
 package com.github.shaeusler15.wuselfang.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,13 +25,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.github.shaeusler15.wuselfang.core.ControlLogic
+import com.github.shaeusler15.wuselfang.core.ControlMode
+import com.github.shaeusler15.wuselfang.core.JoystickHintLogic
 import com.github.shaeusler15.wuselfang.core.TouchSample
 import com.github.shaeusler15.wuselfang.core.Vec2
 
@@ -34,14 +55,25 @@ import com.github.shaeusler15.wuselfang.core.Vec2
  * Dash-Button bleibt zusätzlich bestehen und liegt über dieser
  * Ebene. Berührungen in der oberen Hälfte (HUD/Buttons) werden
  * nicht angefasst.
+ *
+ * Zu Rundenbeginn zeigt eine dezente Joystick-Fläche in der
+ * Daumenzone, wo der Daumen hin darf (v0.7.2, Simons Feedback:
+ * intuitiver für Neulinge). Beim ersten Aufsetzen geht sie in
+ * den echten Joystick an der Daumenposition über und bleibt
+ * für den Rest der Runde weg.
  */
 @Composable
 fun FloatingJoystickLayer(
     value: MutableState<Vec2>,
     sensitivity: Float,
     onSwipeDash: (Vec2) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Hinweisfläche links (true) oder rechts in der Daumenzone. */
+    hintOnLeft: Boolean = false,
+    /** Neue Runde = neuer Schlüssel, Hinweis darf wieder zeigen. */
+    roundKey: Any = Unit
 ) {
+    var hasTouched by remember(roundKey) { mutableStateOf(false) }
     var origin by remember { mutableStateOf<Offset?>(null) }
     var current by remember { mutableStateOf(Offset.Zero) }
     val sensitivityState = rememberUpdatedState(sensitivity)
@@ -72,6 +104,7 @@ fun FloatingJoystickLayer(
                             continue
                         }
                         down.consume()
+                        hasTouched = true
                         var base = down.position
                         origin = base
                         current = down.position
@@ -171,5 +204,79 @@ fun FloatingJoystickLayer(
                 )
             }
         }
+        if (JoystickHintLogic.shouldShow(
+                ControlMode.FLOATING, hasTouched
+            )
+        ) {
+            JoystickHintArea(
+                modifier = Modifier
+                    .align(
+                        if (hintOnLeft) {
+                            Alignment.BottomStart
+                        } else {
+                            Alignment.BottomEnd
+                        }
+                    )
+                    .padding(start = 22.dp, end = 22.dp, bottom = 30.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Dezente Joystick-Fläche als Starthilfe: Basis-Kreis mit Knopf
+ * wie der echte Joystick, nur transparenter und sanft pulsierend,
+ * dazu ein kurzer Hinweis. Fängt keine Berührungen ab – der
+ * Daumen darf direkt hier (oder überall unten) aufsetzen.
+ */
+@Composable
+private fun JoystickHintArea(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "joystickHint")
+    val pulse by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "joystickHintAlpha"
+    )
+    Column(
+        modifier = modifier.alpha(pulse),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(128.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFD8F3DC).copy(alpha = 0.55f))
+                .border(
+                    3.dp, Color(0xFF8FD694).copy(alpha = 0.8f),
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.85f))
+                    .border(
+                        3.dp, Color(0xFF2E7D4F).copy(alpha = 0.7f),
+                        CircleShape
+                    )
+            )
+        }
+        Text(
+            text = "👍 Daumen hierher & ziehen",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF2E7D4F),
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.85f))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        )
     }
 }

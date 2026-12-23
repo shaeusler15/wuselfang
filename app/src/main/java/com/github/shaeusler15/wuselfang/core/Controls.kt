@@ -57,6 +57,29 @@ data class ControlSettings(
 fun preferredInput(joystick: Vec2, arenaTouch: Vec2): Vec2 =
     if (joystick.length > 0.05) joystick else arenaTouch
 
+/**
+ * Joystick-Hinweisfläche zu Rundenbeginn (v0.7.2, Simons
+ * Feedback): Wer das Floating-Konzept nicht kennt, sieht erst
+ * eine dezente Joystick-Fläche in der Daumenzone. Sobald der
+ * Daumen einmal aufgesetzt hat, verschwindet sie für den Rest
+ * der Runde. Im festen Modus gibt es sie nicht (dort steht der
+ * Joystick ohnehin fest da).
+ */
+object JoystickHintLogic {
+    fun shouldShow(mode: ControlMode, hasTouchedThisRound: Boolean):
+        Boolean = mode == ControlMode.FLOATING && !hasTouchedThisRound
+}
+
+/**
+ * Effekt-Vorschau im Editor (v0.7.2): Antippen eines Effekts
+ * spielt sofort Animation + Sound – auch erneutes Antippen
+ * desselben Effekts. Darum zählt jeder Tipp den Trigger hoch,
+ * unabhängig davon, ob sich die Auswahl geändert hat.
+ */
+object EffectPreviewLogic {
+    fun triggerOnSelect(currentTrigger: Int): Int = currentTrigger + 1
+}
+
 /** Ein Berührpunkt mit Zeitstempel für die Wisch-Erkennung. */
 data class TouchSample(val timeMs: Long, val x: Float, val y: Float)
 

@@ -488,6 +488,7 @@ fun GameScreen(
         dashWasReady = dashReadyNow
     }
     GameLayout(
+        roundKey = System.identityHashCode(game),
         joystickSide = joystickSide,
         joystickValue = joystickValue,
         dashReady = human.dashReady(game.time),
