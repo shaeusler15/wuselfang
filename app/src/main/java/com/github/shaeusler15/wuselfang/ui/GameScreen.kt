@@ -469,161 +469,114 @@ fun GameScreen(
 
     val human = game.playerById(HUMAN_ID)!!
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RemainingTimeBadge(
-                timeLeftSeconds = game.timeLeft,
-                roundSeconds = game.roundSeconds,
-                modifier = Modifier.width(118.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            // Live-Platzierung (bei Party zusätzlich Gesamt-Platz).
-            val roundScores = game.players.associate { it.id to it.score }
-            RankPill(
-                rank = liveRank(roundScores, HUMAN_ID),
-                totalRank = if (partyRound > 0) {
-                    partyLiveRank(
-                        partyTotals.toMap(), roundScores, HUMAN_ID
-                    )
-                } else {
-                    null
-                }
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            TextButton(onClick = onExit) { Text("Abbrechen") }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    val hint = modeHint(
+        mode = mode,
+        role = human.role,
+        immune = human.isImmune(game.time),
+        finished = game.phase == GamePhase.FINISHED,
+        islandProtected = human.islandProtected
+    )
+    GameLayout(
+        joystickSide = joystickSide,
+        joystickValue = joystickValue,
+        dashReady = human.dashReady(game.time),
+        dashRemainingSeconds =
+            (human.dashReadyAt - game.time).coerceAtLeast(0.0),
+        onDash = {
+            dashRequested.value = true
+            feedback?.play(SoundId.DASH)
+            feedback?.vibrate(Haptics.DASH)
+        },
+        hud = {
+            // HUD darf auf schmalen Displays umbrechen statt
+            // abzuschneiden (Foldable-Außendisplay).
+            HudFlow {
+                RemainingTimeBadge(
+                    timeLeftSeconds = game.timeLeft,
+                    roundSeconds = game.roundSeconds,
+                    modifier = Modifier.width(118.dp)
+                )
+                val roundScores =
+                    game.players.associate { it.id to it.score }
+                RankPill(
+                    rank = liveRank(roundScores, HUMAN_ID),
+                    totalRank = if (partyRound > 0) {
+                        partyLiveRank(
+                            partyTotals.toMap(), roundScores, HUMAN_ID
+                        )
+                    } else {
+                        null
+                    }
+                )
+                TextButton(onClick = onExit) { Text("Abbrechen") }
+            }
+        },
+        pills = {
             ModePill(mode, partyRound)
             ModifierPill(game.modifiers)
-        }
-
-        val hint = modeHint(
-            mode = mode,
-            role = human.role,
-            immune = human.isImmune(game.time),
-            finished = game.phase == GamePhase.FINISHED,
-            islandProtected = human.islandProtected
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    if (human.role == Role.CATCHER || human.role == Role.BOMB) {
-                    Color(0xFFFFE0E0)
+        },
+        hintText = hint,
+        hintAlert = human.role == Role.CATCHER ||
+            human.role == Role.BOMB,
+        arena = {
+    ArenaCanvas(
+        players = game.players.map { player ->
+            RenderPlayer(
+                id = player.id,
+                name = player.name,
+                figure = player.figure,
+                pos = player.pos,
+                vel = player.vel,
+                role = player.role,
+                immune = player.isImmune(game.time),
+                bombUrgency = if (player.role == Role.BOMB) {
+                    game.bombUrgency
                 } else {
-                    Color(0xFFEAF7E3)
-                }
-                )
-                .padding(vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(hint, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3B2F2F))
+                    0.0
+                },
+                onSafeIsland = player.onSafeIsland,
+                islandProtected = player.islandProtected,
+                islandProtectionLeft =
+                    player.islandProtectionLeft(game.time),
+                islandCooldownLeft =
+                    player.islandCooldownLeft(game.time),
+                hasShield = player.hasShield,
+                turboLeft = player.turboLeft(game.time),
+                doublePointsLeft = player.doublePointsLeft(game.time)
+            )
+        },
+        fieldRadius = game.fieldRadius,
+        baseFieldRadius = game.baseFieldRadius,
+        modifiers = game.modifiers,
+        safeIsland = game.safeIsland,
+        obstacles = game.obstacles,
+        powerUp = game.powerUp?.let { star ->
+            RenderPowerUp(
+                pos = star.pos,
+                kind = star.kind,
+                remainingSeconds = star.remainingSeconds(game.time)
+            )
+        },
+        modifierBursts = modifierBursts,
+        time = game.time,
+        mode = mode,
+        effects = effects,
+        effectTime = game.time,
+        ownId = HUMAN_ID,
+        inputVector = if (joystickValue.value.length > 0.05) {
+            joystickValue.value
+        } else {
+            arenaTouchValue.value
+        },
+        onTouchInput = { arenaTouchValue.value = it },
+        modifier = Modifier.fillMaxSize()
+    )
+    CountdownOverlay(
+        remainingSeconds = countdownRemaining,
+        modifier = Modifier.fillMaxSize()
+    )
         }
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-        ArenaCanvas(
-            players = game.players.map { player ->
-                RenderPlayer(
-                    id = player.id,
-                    name = player.name,
-                    figure = player.figure,
-                    pos = player.pos,
-                    vel = player.vel,
-                    role = player.role,
-                    immune = player.isImmune(game.time),
-                    bombUrgency = if (player.role == Role.BOMB) {
-                        game.bombUrgency
-                    } else {
-                        0.0
-                    },
-                    onSafeIsland = player.onSafeIsland,
-                    islandProtected = player.islandProtected,
-                    islandProtectionLeft =
-                        player.islandProtectionLeft(game.time),
-                    islandCooldownLeft =
-                        player.islandCooldownLeft(game.time),
-                    hasShield = player.hasShield,
-                    turboLeft = player.turboLeft(game.time),
-                    doublePointsLeft = player.doublePointsLeft(game.time)
-                )
-            },
-            fieldRadius = game.fieldRadius,
-            baseFieldRadius = game.baseFieldRadius,
-            modifiers = game.modifiers,
-            safeIsland = game.safeIsland,
-            obstacles = game.obstacles,
-            powerUp = game.powerUp?.let { star ->
-                RenderPowerUp(
-                    pos = star.pos,
-                    kind = star.kind,
-                    remainingSeconds = star.remainingSeconds(game.time)
-                )
-            },
-            modifierBursts = modifierBursts,
-            time = game.time,
-            mode = mode,
-            effects = effects,
-            effectTime = game.time,
-            ownId = HUMAN_ID,
-            inputVector = if (joystickValue.value.length > 0.05) {
-                joystickValue.value
-            } else {
-                arenaTouchValue.value
-            },
-            onTouchInput = { arenaTouchValue.value = it },
-            modifier = Modifier.fillMaxSize()
-        )
-        CountdownOverlay(
-            remainingSeconds = countdownRemaining,
-            modifier = Modifier.fillMaxSize()
-        )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (joystickSide == JoystickSide.LEFT) {
-                Joystick(value = joystickValue)
-                Spacer(modifier = Modifier.weight(1f))
-                DashButton(
-                    ready = human.dashReady(game.time),
-                    remainingSeconds = (human.dashReadyAt - game.time).coerceAtLeast(0.0),
-                    onDash = {
-                        dashRequested.value = true
-                        feedback?.play(SoundId.DASH)
-                        feedback?.vibrate(Haptics.DASH)
-                    }
-                )
-            } else {
-                DashButton(
-                    ready = human.dashReady(game.time),
-                    remainingSeconds = (human.dashReadyAt - game.time).coerceAtLeast(0.0),
-                    onDash = {
-                        dashRequested.value = true
-                        feedback?.play(SoundId.DASH)
-                        feedback?.vibrate(Haptics.DASH)
-                    }
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Joystick(value = joystickValue)
-            }
-        }
-    }
+    )
 }
 
 @Composable
@@ -2011,6 +1964,7 @@ fun ResultScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+    AdaptiveContent {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -2122,6 +2076,7 @@ fun ResultScreen(
         ) {
             Text(homeLabel, fontSize = 17.sp)
         }
+    }
     }
     ConfettiOverlay(modifier = Modifier.fillMaxSize())
     }

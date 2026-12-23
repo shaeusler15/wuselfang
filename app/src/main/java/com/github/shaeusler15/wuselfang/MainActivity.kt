@@ -579,8 +579,8 @@ private fun WuselfangApp() {
                     ParentModeLogic.effectiveRemainingSeconds(childInSession)
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 10.dp)
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 10.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(
                             when {
@@ -604,8 +604,8 @@ private fun WuselfangApp() {
             ) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 52.dp)
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 56.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(Color(0xFF3B2F2F))
                         .padding(horizontal = 16.dp, vertical = 10.dp)

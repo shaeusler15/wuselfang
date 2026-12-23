@@ -164,6 +164,19 @@ Einschalten: **Einstellungen → Eltern-Modus öffnen**, Eltern-PIN
 festlegen, Kind anlegen, Aufgaben verteilen. Konzept und
 Entscheidungen stehen in [`docs/ELTERN-MODUS.md`](docs/ELTERN-MODUS.md).
 
+## 📱 Foldable, Tablet & Querformat
+
+Wuselfang läuft hoch und quer und passt sich ans Fenster an:
+aufgeklapptes Foldable/Tablet mit zwei Spalten (Figur links,
+Aktionen rechts) und begrenzter, zentrierter Inhaltsbreite statt
+endlos breit gezogener Karten; zugeklappt/schmales Display und
+Handy quer mit einer scrollbaren Spalte. Im Spiel nutzt die
+Arena im Querformat die volle Höhe, Joystick und „Flitz!“ liegen
+als Overlay in den unteren Ecken, das HUD bleibt kompakt oben.
+Drehen während Runde oder Lobby setzt nichts zurück.
+Einstellungen sind als ruhige Gruppen-Karten organisiert
+(Icon + Titel + aktueller Wert, Details in der Karte).
+
 ## 🛠️ Für Entwickler
 
 Native Android-App (Kotlin + Jetpack Compose, Canvas-Arena, keine

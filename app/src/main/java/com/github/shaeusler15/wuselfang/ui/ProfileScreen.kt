@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -53,6 +55,7 @@ import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.ChildProfile
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
+import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import com.github.shaeusler15.wuselfang.data.StoredProfile
@@ -125,8 +128,13 @@ fun ProfileScreen(
     }
 }
 
-/** Ruhiger Start: Figur + Name, drei Einstiege, große Buttons unten. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Ruhiger Start: Figur + Name, drei Einstiege, große Buttons.
+ * Foldable/Tablet/Querformat (ab 720 dp): zwei Spalten –
+ * Figur/Name links, Einstiege + Aktionen rechts. Sonst eine
+ * scrollbare Spalte (auch Handy quer / Außendisplay).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileHome(
     stored: StoredProfile,
@@ -142,12 +150,8 @@ private fun ProfileHome(
     onOpenParentMode: () -> Unit = {}
 ) {
     val profile = stored.profile
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+
+    val header: @Composable () -> Unit = {
         Row(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -158,7 +162,6 @@ private fun ProfileHome(
                 fontWeight = FontWeight.ExtraBold,
                 color = Color(0xFF2E7D4F)
             )
-            // Versionsanzeige, damit klar ist, welche Version läuft.
             Text(
                 text = "v0.7.1",
                 fontSize = 15.sp,
@@ -167,8 +170,8 @@ private fun ProfileHome(
                 modifier = Modifier.padding(bottom = 6.dp)
             )
         }
-
-        // Figur-Vorschau (antippen = gestalten).
+    }
+    val figureAndName: @Composable () -> Unit = {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -179,15 +182,19 @@ private fun ProfileHome(
                 .clickable { onOpenSection(ProfileSection.FIGURE) },
             contentAlignment = Alignment.Center
         ) {
-            FigurePreview(figure = profile.figure, modifier = Modifier.size(150.dp))
+            FigurePreview(
+                figure = profile.figure, modifier = Modifier.size(150.dp)
+            )
         }
-
         if (child != null) {
             BalanceBanner(child)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Button(
                     onClick = onOpenTasks,
-                    modifier = Modifier.weight(1f).height(52.dp),
+                    modifier = Modifier.height(52.dp),
                     shape = RoundedCornerShape(26.dp)
                 ) {
                     Text(
@@ -207,7 +214,6 @@ private fun ProfileHome(
                 ) { Text("🔐") }
             }
         }
-
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -220,35 +226,49 @@ private fun ProfileHome(
                     modifier = Modifier.weight(1f)
                 )
             } else {
-            OutlinedTextField(
-                value = profile.name,
-                onValueChange = { newName ->
-                    onChange(stored.copy(profile = profile.copy(name = newName.take(16))))
-                },
-                label = { Text("Dein Name") },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
-            OutlinedButton(
-                onClick = {
-                    feedback?.play(SoundId.CLICK)
-                    onChange(stored.copy(profile = RandomCharacter.create()))
-                },
-                modifier = Modifier.height(56.dp),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Text("🎲 Zufall", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            }
+                OutlinedTextField(
+                    value = profile.name,
+                    onValueChange = { newName ->
+                        onChange(
+                            stored.copy(
+                                profile = profile.copy(
+                                    name = newName.take(16)
+                                )
+                            )
+                        )
+                    },
+                    label = { Text("Dein Name") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    onClick = {
+                        feedback?.play(SoundId.CLICK)
+                        onChange(
+                            stored.copy(profile = RandomCharacter.create())
+                        )
+                    },
+                    modifier = Modifier.height(56.dp),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Text(
+                        "🎲 Zufall", fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
-
+    }
+    val entriesAndActions: @Composable () -> Unit = {
         EntryRow(
-            title = "Figur gestalten 🎨",
+            icon = "🎨",
+            title = "Figur gestalten",
             subtitle = "Aussehen + Fang-Effekt ${stored.catchEffect.emoji}",
             onClick = { onOpenSection(ProfileSection.FIGURE) }
         )
         EntryRow(
-            title = "Spiel-Einstellungen ⚙️",
+            icon = "⚙️",
+            title = "Spiel-Einstellungen",
             subtitle = "${stored.gameMode.displayName} · " +
                 "${formatRoundDuration(stored.roundSeconds)} · " +
                 "${stored.botCount} Bots (${stored.botSkill.label})" +
@@ -260,6 +280,7 @@ private fun ProfileHome(
             onClick = { onOpenSection(ProfileSection.GAME) }
         )
         EntryRow(
+            icon = "🔧",
             title = "Einstellungen",
             subtitle = "Joystick " +
                 (if (stored.joystickSide == JoystickSide.RIGHT) {
@@ -267,50 +288,49 @@ private fun ProfileHome(
                 } else {
                     "links"
                 }) +
-                " · Sounds ${if (stored.feedback.soundEnabled) "an" else "aus"}" +
-                " · Vibration ${if (stored.feedback.vibrationEnabled) "an" else "aus"}",
+                " · Sounds " +
+                (if (stored.feedback.soundEnabled) "an" else "aus") +
+                " · Vibration " +
+                (if (stored.feedback.vibrationEnabled) "an" else "aus"),
             onClick = { onOpenSection(ProfileSection.SETTINGS) }
         )
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        // Hauptaktionen unten, groß und daumenfreundlich.
         Button(
             onClick = {
                 feedback?.play(SoundId.CLICK)
                 onCreateGame()
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(62.dp),
+            modifier = Modifier.fillMaxWidth().height(62.dp),
             shape = RoundedCornerShape(31.dp)
         ) {
-            Text("Spiel erstellen 🎉", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Spiel erstellen 🎉", fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
         Button(
             onClick = {
                 feedback?.play(SoundId.CLICK)
                 onJoinGame()
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(62.dp),
+            modifier = Modifier.fillMaxWidth().height(62.dp),
             shape = RoundedCornerShape(31.dp),
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFFB84D),
-                contentColor = Color(0xFF3B2F2F)
-            )
+            colors = androidx.compose.material3.ButtonDefaults
+                .buttonColors(
+                    containerColor = Color(0xFFFFB84D),
+                    contentColor = Color(0xFF3B2F2F)
+                )
         ) {
-            Text("Spiel beitreten 🐾", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Spiel beitreten 🐾", fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
         OutlinedButton(
             onClick = {
                 feedback?.play(SoundId.CLICK)
                 onPlay()
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(28.dp)
         ) {
             Text(
@@ -324,32 +344,61 @@ private fun ProfileHome(
             )
         }
     }
+
+    WithWindowSize { widthDp, heightDp ->
+        if (ResponsiveLogic.useTwoColumns(widthDp, heightDp)) {
+            AdaptiveContent(twoColumn = true) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        header()
+                        figureAndName()
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        entriesAndActions()
+                    }
+                }
+            }
+        } else {
+            AdaptiveContent {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    header()
+                    figureAndName()
+                    entriesAndActions()
+                }
+            }
+        }
+    }
 }
 
 /** Einstiegs-Karte auf dem Startbildschirm mit aktueller Auswahl. */
 @Composable
-private fun EntryRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
-            .border(1.5.dp, Color(0xFFE8DFCF), RoundedCornerShape(20.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF3B2F2F)
-            )
-            Text(subtitle, fontSize = 14.sp, color = Color(0xFF5D5348))
-        }
-        Text("›", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D4F))
-    }
+private fun EntryRow(
+    icon: String, title: String, subtitle: String, onClick: () -> Unit
+) {
+    SettingsNavRow(
+        icon = icon, title = title, value = subtitle, onClick = onClick
+    )
 }
 
 /** Kopfzeile der Unterbereiche mit Zurück. */
@@ -368,7 +417,7 @@ private fun SectionHeader(title: String, onBack: () -> Unit) {
     }
 }
 
-/** Figur-Editor als eigener Bereich (Vorschau bleibt oben sichtbar). */
+/** Figur-Editor als eigener Bereich (Vorschau bleibt sichtbar). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FigureEditorScreen(
@@ -385,125 +434,163 @@ private fun FigureEditorScreen(
         onChange(stored.copy(profile = profile.copy(figure = newFigure)))
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        SectionHeader("Figur gestalten 🎨", onBack)
-
+    val preview: @Composable (Int) -> Unit = { previewDp ->
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(148.dp)
+                .height((previewDp + 16).dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color(0xFFEAF7E3))
                 .border(2.dp, Color(0xFFB8E4C0), RoundedCornerShape(28.dp)),
             contentAlignment = Alignment.Center
         ) {
-            FigurePreview(figure = figure, modifier = Modifier.size(132.dp))
+            FigurePreview(
+                figure = figure, modifier = Modifier.size(previewDp.dp)
+            )
             CatchEffectPreview(
                 effect = stored.catchEffect,
                 trigger = effectPreviewTrigger,
                 modifier = Modifier.matchParentSize()
             )
         }
+    }
+    val options: @Composable () -> Unit = {
+SettingsGroup(icon = "🎨", title = "Aussehen") {
+SectionLabel("Körperfarbe")
+BODY_COLORS.chunked(5).forEach { rowColors ->
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        rowColors.forEach { argb ->
+            val selected = figure.bodyColorArgb == argb
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Color(argb))
+                    .border(
+                        width = if (selected) 4.dp else 1.dp,
+                        color = if (selected) {
+                            Color(0xFF2E7D4F)
+                        } else {
+                            Color(0xFFD8CFC0)
+                        },
+                        shape = CircleShape
+                    )
+                    .clickable {
+                        updateFigure(figure.copy(bodyColorArgb = argb))
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Text(
+                        "✓",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
+                    )
+                }
+            }
+        }
+    }
+}
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            SectionLabel("Körperfarbe")
-            BODY_COLORS.chunked(5).forEach { rowColors ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    rowColors.forEach { argb ->
-                        val selected = figure.bodyColorArgb == argb
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Color(argb))
-                                .border(
-                                    width = if (selected) 4.dp else 1.dp,
-                                    color = if (selected) {
-                                        Color(0xFF2E7D4F)
-                                    } else {
-                                        Color(0xFFD8CFC0)
-                                    },
-                                    shape = CircleShape
-                                )
-                                .clickable {
-                                    updateFigure(figure.copy(bodyColorArgb = argb))
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (selected) {
-                                Text(
-                                    "✓",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 20.sp
-                                )
-                            }
+OptionChips(
+    label = "Körperform",
+    options = BodyShape.entries,
+    selected = figure.bodyShape,
+    labelOf = { it.label },
+    onSelect = { updateFigure(figure.copy(bodyShape = it)) }
+)
+OptionChips(
+    label = "Ohren & Co.",
+    options = Ears.entries,
+    selected = figure.ears,
+    labelOf = { it.label },
+    onSelect = { updateFigure(figure.copy(ears = it)) }
+)
+OptionChips(
+    label = "Augen",
+    options = Eyes.entries,
+    selected = figure.eyes,
+    labelOf = { it.label },
+    onSelect = { updateFigure(figure.copy(eyes = it)) }
+)
+OptionChips(
+    label = "Mund",
+    options = Mouth.entries,
+    selected = figure.mouth,
+    labelOf = { it.label },
+    onSelect = { updateFigure(figure.copy(mouth = it)) }
+)
+AccessoryChips(
+    selected = figure.accessories,
+    onChange = { updateFigure(figure.copy(accessories = it)) }
+)
+}
+
+SettingsGroup(
+    icon = stored.catchEffect.emoji, title = "Mein Fang-Effekt",
+    subtitle = "Animation + Sound beim Fangen, bleibt gespeichert"
+) {
+CatchEffectPicker(
+    effect = stored.catchEffect,
+    onChange = { onChange(stored.copy(catchEffect = it)) },
+    onPreview = {
+        effectPreviewTrigger++
+        feedback?.playCatchEffect(stored.catchEffect.emojiIndex)
+    }
+)
+}
+Spacer(modifier = Modifier.height(4.dp))
+    }
+
+    WithWindowSize { widthDp, heightDp ->
+        if (ResponsiveLogic.useTwoColumns(widthDp, heightDp)) {
+            // Foldable/Tablet/quer: Vorschau links, Optionen rechts.
+            AdaptiveContent(twoColumn = true) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SectionHeader("Figur gestalten 🎨", onBack)
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            preview(220)
                         }
+                        Column(
+                            modifier = Modifier
+                                .weight(1.4f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement =
+                                Arrangement.spacedBy(14.dp)
+                        ) { options() }
                     }
                 }
             }
-
-            OptionChips(
-                label = "Körperform",
-                options = BodyShape.entries,
-                selected = figure.bodyShape,
-                labelOf = { it.label },
-                onSelect = { updateFigure(figure.copy(bodyShape = it)) }
-            )
-            OptionChips(
-                label = "Ohren & Co.",
-                options = Ears.entries,
-                selected = figure.ears,
-                labelOf = { it.label },
-                onSelect = { updateFigure(figure.copy(ears = it)) }
-            )
-            OptionChips(
-                label = "Augen",
-                options = Eyes.entries,
-                selected = figure.eyes,
-                labelOf = { it.label },
-                onSelect = { updateFigure(figure.copy(eyes = it)) }
-            )
-            OptionChips(
-                label = "Mund",
-                options = Mouth.entries,
-                selected = figure.mouth,
-                labelOf = { it.label },
-                onSelect = { updateFigure(figure.copy(mouth = it)) }
-            )
-            AccessoryChips(
-                selected = figure.accessories,
-                onChange = { updateFigure(figure.copy(accessories = it)) }
-            )
-
-            SectionLabel("Mein Fang-Effekt ✨")
-            Text(
-                text = "Wenn du jemanden fängst, spielt deine Animation " +
-                    "und dein Sound! 💣 explodiert, 😍 umarmt mit " +
-                    "Herzen … Der Effekt bleibt gespeichert – " +
-                    "🎲 ändert ihn nicht.",
-                fontSize = 14.sp,
-                color = Color(0xFF5D5348)
-            )
-            CatchEffectPicker(
-                effect = stored.catchEffect,
-                onChange = { onChange(stored.copy(catchEffect = it)) },
-                onPreview = {
-                    effectPreviewTrigger++
-                    feedback?.playCatchEffect(stored.catchEffect.emojiIndex)
+        } else {
+            AdaptiveContent {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SectionHeader("Figur gestalten 🎨", onBack)
+                    // Handy quer: kleinere Vorschau, mehr Platz für
+                    // die Optionen darunter.
+                    preview(if (heightDp < 500) 96 else 132)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) { options() }
                 }
-            )
-            Spacer(modifier = Modifier.height(4.dp))
+            }
         }
     }
 }
@@ -515,6 +602,7 @@ private fun GameSettingsScreen(
     onChange: (StoredProfile) -> Unit,
     onBack: () -> Unit
 ) {
+    AdaptiveContent {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -529,49 +617,58 @@ private fun GameSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                "Gilt fürs Bot-Training und als Startwert, wenn du " +
-                    "ein Spiel erstellst. In der Host-Lobby kannst du " +
-                    "alles noch ändern.",
+                "Fürs Bot-Training und als Startwert in der Lobby.",
                 fontSize = 15.sp,
                 color = Color(0xFF5D5348)
             )
 
-            SectionLabel("Spielmodus 🎮")
-            ModePicker(
-                selected = stored.gameMode,
-                onSelect = { onChange(stored.copy(gameMode = it)) }
-            )
+            SettingsGroup(
+                icon = "🎮", title = "Spielmodus",
+                subtitle = stored.gameMode.displayName
+            ) {
+                ModePicker(
+                    selected = stored.gameMode,
+                    onSelect = { onChange(stored.copy(gameMode = it)) }
+                )
+            }
 
-            SectionLabel("Extras 🎁")
-            Text(
-                "Einzeln schaltbar und mit jedem Modus kombinierbar " +
-                    "(auch Party-Mix). Gilt fürs Training und als " +
-                    "Startwert in der Host-Lobby.",
-                fontSize = 14.sp,
-                color = Color(0xFF5D5348)
-            )
-            ModifierPicker(
-                modifiers = stored.modifiers,
-                onChange = { onChange(stored.copy(modifiers = it)) }
-            )
+            SettingsGroup(
+                icon = "🎁", title = "Extras",
+                subtitle = if (stored.modifiers.anyEnabled) {
+                    stored.modifiers.emojiSummary()
+                } else {
+                    "Keine aktiv – antippen zum Einschalten"
+                }
+            ) {
+                ModifierPicker(
+                    modifiers = stored.modifiers,
+                    onChange = { onChange(stored.copy(modifiers = it)) }
+                )
+            }
 
-            SectionLabel("Rundendauer")
-            RoundDurationPicker(
-                roundSeconds = stored.roundSeconds,
-                onRoundSeconds = { onChange(stored.copy(roundSeconds = it)) }
-            )
-
-            SectionLabel("Wie viele Bots? 🤖")
-            BotCountStepper(
-                count = stored.botCount,
-                onCount = { onChange(stored.copy(botCount = it)) }
-            )
-
-            SectionLabel("Wie gut sind die Bots? 🤖")
-            BotSkillPicker(
-                selected = stored.botSkill,
-                onSelect = { onChange(stored.copy(botSkill = it)) }
-            )
+            SettingsGroup(
+                icon = "⏰", title = "Runde & Bots",
+                subtitle = formatRoundDuration(stored.roundSeconds) +
+                    " · ${stored.botCount} Bots (${stored.botSkill.label})"
+            ) {
+                SectionLabel("Rundendauer")
+                RoundDurationPicker(
+                    roundSeconds = stored.roundSeconds,
+                    onRoundSeconds = {
+                        onChange(stored.copy(roundSeconds = it))
+                    }
+                )
+                SectionLabel("Wie viele Bots? 🤖")
+                BotCountStepper(
+                    count = stored.botCount,
+                    onCount = { onChange(stored.copy(botCount = it)) }
+                )
+                SectionLabel("Wie gut sind die Bots? 🤖")
+                BotSkillPicker(
+                    selected = stored.botSkill,
+                    onSelect = { onChange(stored.copy(botSkill = it)) }
+                )
+            }
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)),
@@ -592,6 +689,7 @@ private fun GameSettingsScreen(
             Spacer(modifier = Modifier.height(4.dp))
         }
     }
+    }
 }
 
 /** Einstellungen: Joystick-Seite, Sounds, Vibration. */
@@ -604,85 +702,101 @@ private fun SettingsScreen(
     onOpenParentMode: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    AdaptiveContent {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SectionHeader("Einstellungen", onBack)
 
-        SectionLabel("Joystick-Seite 🕹️")
-        Text(
-            "Standard ist rechts – der „Flitz!“-Knopf ist dann links.",
-            fontSize = 14.sp,
-            color = Color(0xFF5D5348)
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = stored.joystickSide == JoystickSide.LEFT,
-                onClick = { onChange(stored.copy(joystickSide = JoystickSide.LEFT)) },
-                label = { Text("Links") }
-            )
-            FilterChip(
-                selected = stored.joystickSide == JoystickSide.RIGHT,
-                onClick = { onChange(stored.copy(joystickSide = JoystickSide.RIGHT)) },
-                label = { Text("Rechts (Standard)") }
-            )
+        SettingsGroup(
+            icon = "🕹️", title = "Steuerung",
+            subtitle = "Joystick " +
+                if (stored.joystickSide == JoystickSide.RIGHT) {
+                    "rechts, Flitz!-Knopf links"
+                } else {
+                    "links, Flitz!-Knopf rechts"
+                }
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = stored.joystickSide == JoystickSide.LEFT,
+                    onClick = {
+                        onChange(
+                            stored.copy(joystickSide = JoystickSide.LEFT)
+                        )
+                    },
+                    label = { Text("Links") }
+                )
+                FilterChip(
+                    selected = stored.joystickSide == JoystickSide.RIGHT,
+                    onClick = {
+                        onChange(
+                            stored.copy(joystickSide = JoystickSide.RIGHT)
+                        )
+                    },
+                    label = { Text("Rechts (Standard)") }
+                )
+            }
         }
 
-        SectionLabel("Sounds & Vibration 🔊")
-        FeedbackSwitchRow(
-            label = "Sounds 🔊",
-            checked = stored.feedback.soundEnabled,
-            onCheckedChange = { enabled ->
-                onChange(
-                    stored.copy(
-                        feedback = stored.feedback.copy(soundEnabled = enabled)
-                    )
-                )
-                if (enabled) feedback?.play(SoundId.CLICK)
-            }
-        )
-        FeedbackSwitchRow(
-            label = "Vibration 📳",
-            checked = stored.feedback.vibrationEnabled,
-            onCheckedChange = { enabled ->
-                onChange(
-                    stored.copy(
-                        feedback = stored.feedback.copy(
-                            vibrationEnabled = enabled
+        SettingsGroup(icon = "🔊", title = "Ton & Vibration") {
+            SettingsToggleRow(
+                title = "Sounds",
+                subtitle = if (stored.feedback.soundEnabled) {
+                    "An"
+                } else {
+                    "Aus"
+                },
+                checked = stored.feedback.soundEnabled,
+                onCheckedChange = { enabled ->
+                    onChange(
+                        stored.copy(
+                            feedback = stored.feedback.copy(
+                                soundEnabled = enabled
+                            )
                         )
                     )
-                )
-            }
-        )
-
-        SectionLabel("Eltern-Modus 👨‍👩‍👧")
-        Text(
-            "Optional: Kinderprofile, Aufgaben und Spielzeit-Minuten " +
-                "nur für Wuselfang auf diesem Gerät. Ohne Eltern-Modus " +
-                "spielt sich alles wie immer.",
-            fontSize = 14.sp,
-            color = Color(0xFF5D5348)
-        )
-        OutlinedButton(
-            onClick = onOpenParentMode,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(27.dp)
-        ) {
-            Text(
-                "Eltern-Modus öffnen 🔐", fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+                    if (enabled) feedback?.play(SoundId.CLICK)
+                }
+            )
+            SettingsToggleRow(
+                title = "Vibration",
+                subtitle = if (stored.feedback.vibrationEnabled) {
+                    "An"
+                } else {
+                    "Aus"
+                },
+                checked = stored.feedback.vibrationEnabled,
+                onCheckedChange = { enabled ->
+                    onChange(
+                        stored.copy(
+                            feedback = stored.feedback.copy(
+                                vibrationEnabled = enabled
+                            )
+                        )
+                    )
+                }
             )
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        SettingsNavRow(
+            icon = "👨‍👩‍👧",
+            title = "Eltern-Modus",
+            value = "Kinderprofile, Aufgaben, Spielzeit-Minuten",
+            onClick = onOpenParentMode
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
         Text(
             "Wuselfang v0.7.1 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )
+    }
     }
 }
 
@@ -736,7 +850,7 @@ private fun SectionLabel(text: String) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun <T> OptionChips(
     label: String,
@@ -747,15 +861,16 @@ private fun <T> OptionChips(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionLabel(label)
-        options.chunked(3).forEach { rowOptions ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowOptions.forEach { option ->
-                    FilterChip(
-                        selected = option == selected,
-                        onClick = { onSelect(option) },
-                        label = { Text(labelOf(option)) }
-                    )
-                }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            options.forEach { option ->
+                FilterChip(
+                    selected = option == selected,
+                    onClick = { onSelect(option) },
+                    label = { Text(labelOf(option)) }
+                )
             }
         }
     }
@@ -766,7 +881,7 @@ private fun <T> OptionChips(
  * Accessoires als Mehrfachauswahl: Chips togglen, mehrere gleichzeitig
  * sind erlaubt. „Keins“ leert die Auswahl und ist aktiv, wenn leer.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AccessoryChips(
     selected: Set<Accessory>,
@@ -774,9 +889,11 @@ private fun AccessoryChips(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionLabel("Accessoires (mehrere möglich) 🎀")
-        Accessory.entries.chunked(3).forEach { rowOptions ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowOptions.forEach { accessory ->
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Accessory.entries.forEach { accessory ->
                     val isSelected = if (accessory == Accessory.NONE) {
                         selected.isEmpty()
                     } else {
@@ -803,7 +920,6 @@ private fun AccessoryChips(
                             )
                         }
                     )
-                }
             }
         }
     }
@@ -814,7 +930,7 @@ private fun AccessoryChips(
  * Signatur-Animation (💣 Explosion, 😍 Herz-Umarmung, 🎉 Konfetti
  * …). Vorschau-Button spielt die echte Animation über der Figur.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun CatchEffectPicker(
     effect: CatchEffect,
@@ -822,16 +938,17 @@ private fun CatchEffectPicker(
     onPreview: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CATCH_EFFECT_EMOJIS.chunked(6).forEach { rowEmojis ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowEmojis.forEach { emoji ->
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            CATCH_EFFECT_EMOJIS.forEach { emoji ->
                     val index = CATCH_EFFECT_EMOJIS.indexOf(emoji)
                     FilterChip(
                         selected = effect.emojiIndex == index,
                         onClick = { onChange(effect.copy(emojiIndex = index)) },
                         label = { Text(emoji, fontSize = 20.sp) }
                     )
-                }
             }
         }
         Text(
@@ -850,32 +967,5 @@ private fun CatchEffectPicker(
                 fontWeight = FontWeight.Bold
             )
         }
-    }
-}
-
-/** Schalter-Zeile für Sounds/Vibration (wirkt sofort, persistiert). */
-@Composable
-private fun FeedbackSwitchRow(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
-            .border(1.5.dp, Color(0xFFE8DFCF), RoundedCornerShape(18.dp))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF3B2F2F),
-            modifier = Modifier.weight(1f)
-        )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

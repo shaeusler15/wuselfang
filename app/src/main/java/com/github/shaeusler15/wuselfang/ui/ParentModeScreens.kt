@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,13 +75,16 @@ private fun nowEpochSec(): Long = System.currentTimeMillis() / 1000
 
 @Composable
 private fun ScreenColumn(content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) { content() }
+    // Foldable/Tablet/Querformat: zentriert, max. 720 dp breit.
+    AdaptiveContent {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) { content() }
+    }
 }
 
 @Composable
@@ -155,10 +159,17 @@ private fun PinPad(
     onSubmit: (String) -> Unit
 ) {
     var pin by remember(title) { mutableStateOf("") }
+    // PIN-Eingabe zentriert und nicht überbreit (Foldable).
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .widthIn(max = 420.dp)
+            .fillMaxWidth()
     ) {
         Text(
             title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
@@ -213,6 +224,7 @@ private fun PinPad(
                 }
             }
         }
+    }
     }
 }
 
@@ -699,101 +711,95 @@ fun ParentAreaScreen(
     ScreenColumn {
         Header("Eltern-Bereich 👨‍👩‍👧", onBack)
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+        SettingsGroup(
+            icon = "👨‍👩‍👧", title = "Eltern-Modus",
+            subtitle = "Nur Wuselfang auf diesem Gerät, alles lokal"
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "Eltern-Modus", fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold, color = INK
-                )
-                Text(
-                    if (state.enabled) {
-                        "An: Kinder wählen ihr Profil und spielen " +
-                            "mit verdienter Zeit."
-                    } else {
-                        "Aus: Wuselfang spielt sich wie immer, " +
-                            "ganz ohne Timer."
-                    },
-                    fontSize = 14.sp, color = MUTED
-                )
-            }
-            Switch(
+            SettingsToggleRow(
+                title = if (state.enabled) "An" else "Aus",
+                subtitle = if (state.enabled) {
+                    "Kinder wählen ihr Profil (PIN) und spielen " +
+                        "mit verdienter Zeit"
+                } else {
+                    "Wuselfang spielt sich wie immer, ohne Timer"
+                },
                 checked = state.enabled,
-                onCheckedChange = { onStateChange(state.copy(enabled = it)) }
+                onCheckedChange = {
+                    onStateChange(state.copy(enabled = it))
+                }
+            )
+            Text(
+                "Kein Konto, keine Cloud, keine Werbung. Andere " +
+                    "Apps/Geräte begrenzt Google Family Link. " +
+                    "Guthaben wird nie als Strafe gestrichen. 💛",
+                fontSize = 13.sp, color = MUTED
             )
         }
-        InfoCard(
-            "Der Eltern-Modus steuert nur Wuselfang auf diesem Gerät " +
-                "und speichert alles lokal – kein Konto, keine Cloud, " +
-                "keine Werbung. Für andere Apps/Geräte: Google " +
-                "Family Link. Guthaben wird nie als Strafe " +
-                "gestrichen. 💛"
-        )
 
         // ---------- Zeit läuft: wann? (v0.7.1) ----------
-        SectionTitle("Zeit läuft ⏰")
-        Text(
-            "Wann wird Spielzeit abgebucht? Gilt für alle Kinder " +
-                "und wirkt sofort.",
-            fontSize = 14.sp, color = MUTED
-        )
-        TimeCountMode.entries.forEach { mode ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        if (state.timeCountMode == mode) {
-                            GREEN_BG
-                        } else {
-                            Color.White
+        SettingsGroup(
+            icon = "⏰", title = "Zeit läuft",
+            subtitle = state.timeCountMode.label +
+                " · gilt für alle Kinder, wirkt sofort"
+        ) {
+            TimeCountMode.entries.forEach { mode ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            if (state.timeCountMode == mode) {
+                                GREEN_BG
+                            } else {
+                                Color(0xFFFFF9EC)
+                            }
+                        )
+                        .border(
+                            if (state.timeCountMode == mode) {
+                                2.5.dp
+                            } else {
+                                1.5.dp
+                            },
+                            if (state.timeCountMode == mode) {
+                                GREEN_DARK
+                            } else {
+                                SAND_BORDER
+                            },
+                            RoundedCornerShape(20.dp)
+                        )
+                        .clickable {
+                            onStateChange(state.copy(timeCountMode = mode))
                         }
-                    )
-                    .border(
-                        if (state.timeCountMode == mode) 2.5.dp else 1.5.dp,
-                        if (state.timeCountMode == mode) {
-                            GREEN_DARK
-                        } else {
-                            SAND_BORDER
-                        },
-                        RoundedCornerShape(20.dp)
-                    )
-                    .clickable {
-                        onStateChange(state.copy(timeCountMode = mode))
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            mode.label, fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold, color = INK
+                        )
+                        Text(
+                            when (mode) {
+                                TimeCountMode.PLAYING_ONLY ->
+                                    "Nur Spiel-Screens (Lobby, Arena, " +
+                                        "Podium). Menüs kosten nichts."
+                                TimeCountMode.APP_OPEN ->
+                                    "Ganze App-Zeit mit aktivem Kind, " +
+                                        "auch Menüs und Aufgaben. " +
+                                        "Profilauswahl/Eltern-Bereich " +
+                                        "zählen nicht."
+                            },
+                            fontSize = 14.sp, color = MUTED
+                        )
                     }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        mode.label, fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold, color = INK
-                    )
-                    Text(
-                        when (mode) {
-                            TimeCountMode.PLAYING_ONLY ->
-                                "Timer zählt nur in den Spiel-Screens " +
-                                    "(Erstellen, Beitreten, Arena, " +
-                                    "Podium). Menüs und Aufgaben " +
-                                    "kosten nichts."
-                            TimeCountMode.APP_OPEN ->
-                                "Timer zählt, sobald ein Kind aktiv " +
-                                    "ist und die App offen ist – auch " +
-                                    "in Menüs, Figur-Editor und " +
-                                    "Aufgaben. Profilauswahl und " +
-                                    "Eltern-Bereich zählen nicht."
-                        },
-                        fontSize = 14.sp, color = MUTED
-                    )
-                }
-                if (state.timeCountMode == mode) {
-                    Text(
-                        "✓", fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold, color = GREEN_DARK
-                    )
+                    if (state.timeCountMode == mode) {
+                        Text(
+                            "✓", fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = GREEN_DARK
+                        )
+                    }
                 }
             }
         }

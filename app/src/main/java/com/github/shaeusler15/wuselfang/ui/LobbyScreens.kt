@@ -219,6 +219,7 @@ private fun HostLobby(
     // Einstellungen kompakt in einer aufklappbaren Karte (v0.5.0):
     // Zusammenfassung immer sichtbar, Details einen Tipp entfernt.
     var settingsOpen by remember { mutableStateOf(false) }
+    AdaptiveContent {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -413,6 +414,7 @@ private fun HostLobby(
             Text("Lobby verlassen", fontSize = 17.sp)
         }
     }
+    }
 }
 
 // ================= Client / Beitreten =================
@@ -560,6 +562,7 @@ private fun JoinSearch(
     var manualError by remember { mutableStateOf<String?>(null) }
     val ownIp = remember { NetUtil.localIpv4() }
 
+    AdaptiveContent {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -668,10 +671,12 @@ private fun JoinSearch(
             Text("Zum Start", fontSize = 17.sp)
         }
     }
+    }
 }
 
 @Composable
 private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
+    AdaptiveContent {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -740,6 +745,7 @@ private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
             Text("Lobby verlassen", fontSize = 17.sp)
         }
     }
+    }
 }
 
 // ================= Gemeinsame Bausteine =================
@@ -787,9 +793,11 @@ private fun MessageScreen(
     secondaryLabel: String? = null,
     onSecondary: (() -> Unit)? = null
 ) {
+    AdaptiveContent {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -814,6 +822,7 @@ private fun MessageScreen(
                 Text(secondaryLabel, fontSize = 17.sp)
             }
         }
+    }
     }
 }
 
@@ -1086,199 +1095,135 @@ private fun NetGameView(
     val timeLeft = ((snap?.timeLeft ?: roundSeconds.toDouble()) - ageSeconds)
         .coerceAtLeast(0.0)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RemainingTimeBadge(
-                timeLeftSeconds = timeLeft,
-                roundSeconds = roundSeconds.toDouble(),
-                modifier = Modifier.width(118.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            // Live-Platzierung aus Snapshot-Punkten (Party: + Gesamt).
-            val roundScores = snap?.players
-                ?.associate { it.id to it.score } ?: emptyMap()
-            RankPill(
-                rank = liveRank(roundScores, ownId),
-                totalRank = if (partyRound > 0) {
-                    partyLiveRank(
-                        partyTotals.associate { it.id to it.score },
-                        roundScores,
-                        ownId
-                    )
-                } else {
-                    null
-                }
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            TextButton(onClick = onLeave) { Text("Verlassen") }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ModePill(mode, partyRound)
-            ModifierPill(snap?.modifiers ?: modifiers)
-        }
-
-        val hint = when {
-            snap == null -> "Verbinde … 📡"
-            ownSnap == null -> "Du schaust zu 👀"
-            else -> modeHint(
-                mode = mode,
-                role = ownSnap.role,
-                immune = ownSnap.immune,
-                finished = false,
-                islandProtected = ownSnap.islandProtected
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    if (ownSnap?.role == Role.CATCHER ||
-                        ownSnap?.role == Role.BOMB
-                    ) {
-                        Color(0xFFFFE0E0)
-                    } else {
-                        GREEN_BG
-                    }
-                )
-                .padding(vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(hint, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = INK)
-        }
-        if (message != null) {
-            Text(
-                message,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF5D5348),
-                modifier = Modifier.padding(top = 6.dp)
-            )
-        }
-
-        val renderPlayers = if (snap == null) {
-            emptyList()
-        } else {
-            snap.players.mapNotNull { snapPlayer ->
-                val meta = players.firstOrNull { it.id == snapPlayer.id }
-                    ?: return@mapNotNull null
-                RenderPlayer(
-                    id = snapPlayer.id,
-                    name = meta.name,
-                    figure = meta.figure,
-                    pos = displayPositions[snapPlayer.id]
-                        ?: Vec2(snapPlayer.x, snapPlayer.y),
-                    vel = Vec2(snapPlayer.vx, snapPlayer.vy),
-                    role = snapPlayer.role,
-                    immune = snapPlayer.immune,
-                    bombUrgency = snapPlayer.bombUrgency,
-                    // Auf der Insel? Aus Insel + Snapshot-Position
-                    // ableiten (Snapshot kennt nur den Schutz).
-                    onSafeIsland = snap.safeIsland?.contains(
-                        Vec2(snapPlayer.x, snapPlayer.y)
-                    ) ?: false,
-                    islandProtected = snapPlayer.islandProtected,
-                    // Restzeiten um die Übertragungszeit kürzen,
-                    // damit Badges/Ringe nicht nachhängen.
-                    islandProtectionLeft = (
-                        snapPlayer.islandProtectionLeft - ageSeconds
-                        ).coerceAtLeast(0.0),
-                    islandCooldownLeft = (
-                        snapPlayer.islandCooldownLeft - ageSeconds
-                        ).coerceAtLeast(0.0),
-                    hasShield = snapPlayer.hasShield,
-                    turboLeft = (snapPlayer.turboLeft - ageSeconds)
-                        .coerceAtLeast(0.0),
-                    doublePointsLeft = (
-                        snapPlayer.doublePointsLeft - ageSeconds
-                        ).coerceAtLeast(0.0)
-                )
-            }
-        }
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-        ArenaCanvas(
-            players = renderPlayers,
-            fieldRadius = snap?.fieldRadius ?: 55.0,
-            // Basisradius für die Skalierung (Schrumpfen sichtbar);
-            // alter Host ohne Basis = aktueller Radius wie früher.
-            baseFieldRadius = snap?.baseFieldRadius
-                ?.takeIf { it > 0.0 } ?: snap?.fieldRadius ?: 55.0,
-            modifiers = snap?.modifiers ?: modifiers,
-            safeIsland = snap?.safeIsland,
-            obstacles = snap?.obstacles ?: emptyList(),
-            powerUp = snap?.powerUp?.let { star ->
-                RenderPowerUp(
-                    pos = star.pos,
-                    kind = star.kind,
-                    remainingSeconds = (
-                        star.remainingSeconds - ageSeconds
-                        ).coerceAtLeast(0.0)
-                )
-            },
-            modifierBursts = modifierBursts,
-            burstTime = effectClock,
-            time = (snap?.time ?: 0.0) + ageSeconds,
+    val hint = when {
+        snap == null -> "Verbinde … 📡"
+        ownSnap == null -> "Du schaust zu 👀"
+        else -> modeHint(
             mode = mode,
-            effects = effects,
-            effectTime = effectClock,
-            ownId = ownId,
-            inputVector = if (joystickValue.value.length > 0.05) {
-                joystickValue.value
-            } else {
-                arenaTouchValue.value
-            },
-            onTouchInput = { arenaTouchValue.value = it },
-            modifier = Modifier.fillMaxSize()
+            role = ownSnap.role,
+            immune = ownSnap.immune,
+            finished = false,
+            islandProtected = ownSnap.islandProtected
         )
-        CountdownOverlay(
-            remainingSeconds = countdownRemaining,
-            modifier = Modifier.fillMaxSize()
-        )
-        }
-
-        val dashRemaining = ((ownSnap?.dashReadyIn ?: 0.0) - ageSeconds).coerceAtLeast(0.0)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (joystickSide == JoystickSide.LEFT) {
-                Joystick(value = joystickValue)
-                Spacer(modifier = Modifier.weight(1f))
-                DashButton(
-                    ready = dashRemaining <= 0.0,
-                    remainingSeconds = dashRemaining,
-                    onDash = {
-                        onDash()
-                        feedback?.play(SoundId.DASH)
-                        feedback?.vibrate(Haptics.DASH)
-                    }
-                )
-            } else {
-                DashButton(
-                    ready = dashRemaining <= 0.0,
-                    remainingSeconds = dashRemaining,
-                    onDash = {
-                        onDash()
-                        feedback?.play(SoundId.DASH)
-                        feedback?.vibrate(Haptics.DASH)
-                    }
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Joystick(value = joystickValue)
-            }
+    }
+    val dashRemaining =
+        ((ownSnap?.dashReadyIn ?: 0.0) - ageSeconds).coerceAtLeast(0.0)
+    // renderPlayers vor dem Layout berechnen (Arena-Overlay).
+    val renderPlayers = if (snap == null) {
+        emptyList()
+    } else {
+        snap.players.mapNotNull { snapPlayer ->
+            val meta = players.firstOrNull { it.id == snapPlayer.id }
+                ?: return@mapNotNull null
+            RenderPlayer(
+                id = snapPlayer.id,
+                name = meta.name,
+                figure = meta.figure,
+                pos = displayPositions[snapPlayer.id]
+                    ?: Vec2(snapPlayer.x, snapPlayer.y),
+                vel = Vec2(snapPlayer.vx, snapPlayer.vy),
+                role = snapPlayer.role,
+                immune = snapPlayer.immune,
+                bombUrgency = snapPlayer.bombUrgency,
+                onSafeIsland = snap.safeIsland?.contains(
+                    Vec2(snapPlayer.x, snapPlayer.y)
+                ) ?: false,
+                islandProtected = snapPlayer.islandProtected,
+                islandProtectionLeft = (
+                    snapPlayer.islandProtectionLeft - ageSeconds
+                    ).coerceAtLeast(0.0),
+                islandCooldownLeft = (
+                    snapPlayer.islandCooldownLeft - ageSeconds
+                    ).coerceAtLeast(0.0),
+                hasShield = snapPlayer.hasShield,
+                turboLeft = (snapPlayer.turboLeft - ageSeconds)
+                    .coerceAtLeast(0.0),
+                doublePointsLeft = (
+                    snapPlayer.doublePointsLeft - ageSeconds
+                    ).coerceAtLeast(0.0)
+            )
         }
     }
+    GameLayout(
+        joystickSide = joystickSide,
+        joystickValue = joystickValue,
+        dashReady = dashRemaining <= 0.0,
+        dashRemainingSeconds = dashRemaining,
+        onDash = {
+            onDash()
+            feedback?.play(SoundId.DASH)
+            feedback?.vibrate(Haptics.DASH)
+        },
+        hud = {
+            HudFlow {
+                RemainingTimeBadge(
+                    timeLeftSeconds = timeLeft,
+                    roundSeconds = roundSeconds.toDouble(),
+                    modifier = Modifier.width(118.dp)
+                )
+                val roundScores = snap?.players
+                    ?.associate { it.id to it.score } ?: emptyMap()
+                RankPill(
+                    rank = liveRank(roundScores, ownId),
+                    totalRank = if (partyRound > 0) {
+                        partyLiveRank(
+                            partyTotals.associate { it.id to it.score },
+                            roundScores,
+                            ownId
+                        )
+                    } else {
+                        null
+                    }
+                )
+                TextButton(onClick = onLeave) { Text("Verlassen") }
+            }
+        },
+        pills = {
+            ModePill(mode, partyRound)
+            ModifierPill(snap?.modifiers ?: modifiers)
+        },
+        hintText = if (message != null) "$hint · $message" else hint,
+        hintAlert = ownSnap?.role == Role.CATCHER ||
+            ownSnap?.role == Role.BOMB,
+        arena = {
+    ArenaCanvas(
+        players = renderPlayers,
+        fieldRadius = snap?.fieldRadius ?: 55.0,
+        // Basisradius für die Skalierung (Schrumpfen sichtbar);
+        // alter Host ohne Basis = aktueller Radius wie früher.
+        baseFieldRadius = snap?.baseFieldRadius
+            ?.takeIf { it > 0.0 } ?: snap?.fieldRadius ?: 55.0,
+        modifiers = snap?.modifiers ?: modifiers,
+        safeIsland = snap?.safeIsland,
+        obstacles = snap?.obstacles ?: emptyList(),
+        powerUp = snap?.powerUp?.let { star ->
+            RenderPowerUp(
+                pos = star.pos,
+                kind = star.kind,
+                remainingSeconds = (
+                    star.remainingSeconds - ageSeconds
+                    ).coerceAtLeast(0.0)
+            )
+        },
+        modifierBursts = modifierBursts,
+        burstTime = effectClock,
+        time = (snap?.time ?: 0.0) + ageSeconds,
+        mode = mode,
+        effects = effects,
+        effectTime = effectClock,
+        ownId = ownId,
+        inputVector = if (joystickValue.value.length > 0.05) {
+            joystickValue.value
+        } else {
+            arenaTouchValue.value
+        },
+        onTouchInput = { arenaTouchValue.value = it },
+        modifier = Modifier.fillMaxSize()
+    )
+    CountdownOverlay(
+        remainingSeconds = countdownRemaining,
+        modifier = Modifier.fillMaxSize()
+    )
+        }
+    )
 }
