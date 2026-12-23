@@ -747,7 +747,10 @@ class ModifierTest {
         teleport(runner, catcher.pos + Vec2(6.0, 0.0))
         stepSeconds(game, 0.1)
         assertTrue(catcher.score >= 30.0)
-        assertTrue(catcher.score < 30.2)
+        // Exakt 30,2 statt knapp darunter: 30 Fangpunkte plus in
+        // den 3 Schritten (0,1 s) als neuer Läufer doppelte
+        // Sekundenpunkte (3 × 2/30 = 0,2).
+        assertEquals(30.2, catcher.score, 0.001)
         // awardPoints direkt: doppelt, auf Freimal null.
         val other = game.players.first {
             it.id != catcher.id && it.id != runner.id

@@ -281,10 +281,14 @@ class Game(
         mode.onTick(this, stepDt)
 
         // Modus-Ende (alle infiziert/versteinert) zählt vor Zeitablauf.
+        // Epsilon gegen Float-Akkumulation: 2700 Schritte à 1/30 s
+        // summieren sich zu 89,999… statt 90,0 – die Runde wäre
+        // sonst einen Tick zu spät zu Ende. 1e-9 s liegt weit über
+        // dem Akkumulationsfehler (~1e-11) und weit unter jedem dt.
         val modeReason = mode.endReason(this)
         when {
             modeReason != null -> finishNow(modeReason)
-            time >= roundSeconds -> finishNow(EndReason.TIME_UP)
+            time >= roundSeconds - 1e-9 -> finishNow(EndReason.TIME_UP)
         }
     }
 
