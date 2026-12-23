@@ -134,7 +134,7 @@ fun RemainingTimeBadge(
     } else {
         0f
     }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
@@ -144,12 +144,12 @@ fun RemainingTimeBadge(
                     if (finalSeconds) RED else Color(0xFF8FD694),
                     RoundedCornerShape(16.dp)
                 )
-                .padding(horizontal = 14.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "⏰ ${remainingTimeText(timeLeftSeconds)}",
-                fontSize = if (finalSeconds) 28.sp else 24.sp,
+                fontSize = if (finalSeconds) 24.sp else 20.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (finalSeconds) RED else INK
             )
@@ -158,7 +158,7 @@ fun RemainingTimeBadge(
             progress = { fraction },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
+                .height(4.dp)
                 .clip(RoundedCornerShape(3.dp)),
             color = if (finalSeconds) RED else GREEN_DARK,
             trackColor = Color(0xFFE8DFCF)

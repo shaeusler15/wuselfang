@@ -68,4 +68,42 @@ object ResponsiveLogic {
             if (twoColumn) TWO_COLUMN_MAX_DP
             else SINGLE_COLUMN_MAX_DP
         )
+
+    /** Minimaler Rand links/rechts der Arena (fast randlos). */
+    const val ARENA_EDGE_MARGIN_DP = 4
+
+    /** Kompakte Spiel-Kopfzeile oben (eine Zeile + Hinweis). */
+    const val ARENA_HEADER_RESERVE_DP = 76
+
+    /** Daumenzone unten (Steuerung + Abbrechen-Pille). */
+    const val ARENA_CONTROLS_RESERVE_DP = 132
+
+    /**
+     * Arena-Durchmesser in dp (v0.7.4, Simons Screenshot-
+     * Feedback): maximaler Platz, auf kleinen Displays sonst
+     * schwer zu sehen.
+     *
+     * Hochformat: volle Fensterbreite minus minimalem Rand,
+     * Arena direkt unter der kompakten Kopfzeile (nicht
+     * vertikal mittig), unten bleibt die Daumenzone frei.
+     * Nur wenn das Fenster dafür zu niedrig ist, begrenzt
+     * die Höhe (Kopfzeile + Daumenzone bleiben frei).
+     * Querformat/Foldable: kleinere Fensterseite maximal,
+     * Kopfzeile/Steuerung liegen als Overlay in den Ecken.
+     * Nie negativ.
+     */
+    fun arenaDiameterDp(
+        widthDp: Int,
+        heightDp: Int,
+        landscape: Boolean
+    ): Int {
+        val byWidth = widthDp - 2 * ARENA_EDGE_MARGIN_DP
+        val byHeight = if (landscape) {
+            heightDp - 2 * ARENA_EDGE_MARGIN_DP
+        } else {
+            heightDp - ARENA_HEADER_RESERVE_DP -
+                ARENA_CONTROLS_RESERVE_DP
+        }
+        return minOf(byWidth, byHeight).coerceAtLeast(0)
+    }
 }

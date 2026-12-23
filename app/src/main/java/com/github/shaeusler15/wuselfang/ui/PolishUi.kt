@@ -246,7 +246,7 @@ fun RankPill(
                 },
                 shape = RoundedCornerShape(16.dp)
             )
-            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .padding(horizontal = 9.dp, vertical = 3.dp)
     ) {
         Text(
             text = "$medal Platz ${rank.rank}/${rank.totalPlayers} · " +
@@ -256,7 +256,7 @@ fun RankPill(
                 } else {
                     ""
                 },
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF3B2F2F)
         )

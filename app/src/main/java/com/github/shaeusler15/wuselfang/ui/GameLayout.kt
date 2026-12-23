@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.ControlMode
@@ -32,16 +36,23 @@ import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 
 /**
- * Spiel-Layout, Mobile First (v0.7.3, docs/LAYOUT.md).
+ * Spiel-Layout, Mobile First (docs/LAYOUT.md), v0.7.4 nach
+ * Simons Screenshot-Feedback:
  *
- * MOBILE (Handy hoch): HUD oben nur Anzeige, Arena in der
- * Mitte, Joystick/Dash unten in den Daumenzonen.
- * LANDSCAPE (Handy quer) und LARGE quer: Arena volle Höhe,
- * HUD kompakt als Overlay oben (nur Anzeige), Joystick/
- * Flitz als Overlay in den unteren Ecken – links und rechts
- * unten sind die Daumen. Abbrechen/Verlassen sitzt als
- * kleine Pille unten in der Mitte zwischen den Daumen,
- * nicht oben im HUD.
+ * - Kompakte Kopfzeile oben (eine Zeile: Restzeit, Platz,
+ *   Modus/Modifier klein integriert, Eltern-Timer falls
+ *   aktiv; darunter dezent der Rollen-Hinweis) statt
+ *   gestapelter Pillen-Zeilen + großem Banner. Den Abstand
+ *   zur Statusleiste hält die Safe Area an der Wurzel.
+ * - Arena maximal groß (ResponsiveLogic.arenaDiameterDp):
+ *   Hochformat fast volle Breite, direkt unter der
+ *   Kopfzeile ausgerichtet (nicht vertikal mittig), unten
+ *   bleibt die Daumenzone für Steuerung/Abbrechen frei.
+ *   Querformat/Foldable: kleinere Seite maximal, Kopfzeile
+ *   und Steuerung als halbtransparentes Overlay in den
+ *   Ecken, damit kein Spielfeld-Abschnitt verdeckt wird.
+ * - Unten überlappt nichts: Joystick-Hinweis/Flitz in den
+ *   Ecken über der Abbrechen-Pille in der Mitte.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,6 +73,9 @@ fun GameLayout(
     /** Abbrechen/Verlassen: kleine Pille unten in der Mitte. */
     exitLabel: String? = null,
     onExit: (() -> Unit)? = null,
+    /** Eltern-Timer „⏰ 12:34“, falls im Eltern-Modus aktiv. */
+    parentTimerText: String? = null,
+    parentTimerAlert: Boolean = false,
     arena: @Composable BoxScope.() -> Unit
 ) {
     val floating = controls.mode == ControlMode.FLOATING
@@ -69,68 +83,91 @@ fun GameLayout(
         val widthDp = maxWidth.value.toInt()
         val heightDp = maxHeight.value.toInt()
         val landscape = ResponsiveLogic.isLandscape(widthDp, heightDp)
+        val diameter = ResponsiveLogic.arenaDiameterDp(
+            widthDp, heightDp, landscape
+        ).dp
 
         if (!landscape) {
-          Box(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                hud()
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) { pills() }
-                HintBox(hintText, hintAlert)
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    arena()
-                }
-                if (!floating) {
-                    ControlsRow(
-                        joystickSide, joystickValue,
-                        dashReady, dashRemainingSeconds, onDash,
-                        controls.sensitivity, onSwipeDash
-                    )
-                }
-            }
-            if (floating) {
-                FloatingJoystickLayer(
-                    value = joystickValue,
-                    sensitivity = controls.sensitivity,
-                    onSwipeDash = onSwipeDash,
-                    hintOnLeft = joystickSide == JoystickSide.LEFT,
-                    roundKey = roundKey
-                )
-                // Dash-Button über der Steuer-Ebene, Ecke
-                // gegenüber der gespeicherten Joystick-Seite.
-                Box(
-                    modifier = Modifier
-                        .align(
-                            if (joystickSide == JoystickSide.LEFT) {
-                                Alignment.BottomEnd
-                            } else {
-                                Alignment.BottomStart
-                            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    GameHeader(
+                        hud = hud,
+                        pills = pills,
+                        hintText = hintText,
+                        hintAlert = hintAlert,
+                        parentTimerText = parentTimerText,
+                        parentTimerAlert = parentTimerAlert,
+                        modifier = Modifier.padding(
+                            start = 12.dp, end = 12.dp, top = 6.dp
                         )
-                        .padding(
-                            start = 14.dp, end = 14.dp,
-                            bottom = 34.dp
-                        )
-                ) {
-                    DashButton(
-                        ready = dashReady,
-                        remainingSeconds = dashRemainingSeconds,
-                        onDash = onDash
                     )
+                    // Arena direkt unter der Kopfzeile, fast
+                    // randlos; der Rest unten ist Daumenzone.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Box(modifier = Modifier.size(diameter)) {
+                            arena()
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (!floating) {
+                        ControlsRow(
+                            joystickSide, joystickValue,
+                            dashReady, dashRemainingSeconds, onDash,
+                            controls.sensitivity, onSwipeDash
+                        )
+                    }
                 }
+                if (floating) {
+                    FloatingJoystickLayer(
+                        value = joystickValue,
+                        sensitivity = controls.sensitivity,
+                        onSwipeDash = onSwipeDash,
+                        hintOnLeft = joystickSide == JoystickSide.LEFT,
+                        roundKey = roundKey,
+                        // Über der Abbrechen-Pille, kein Überlappen.
+                        hintBottomPadding = 64.dp
+                    )
+                    // Dash-Button über der Steuer-Ebene, Ecke
+                    // gegenüber der Joystick-Seite, ebenfalls
+                    // über der Abbrechen-Pille.
+                    Box(
+                        modifier = Modifier
+                            .align(
+                                if (joystickSide == JoystickSide.LEFT) {
+                                    Alignment.BottomEnd
+                                } else {
+                                    Alignment.BottomStart
+                                }
+                            )
+                            .padding(
+                                start = 16.dp, end = 16.dp,
+                                bottom = 64.dp
+                            )
+                    ) {
+                        DashButton(
+                            ready = dashReady,
+                            remainingSeconds = dashRemainingSeconds,
+                            onDash = onDash
+                        )
+                    }
+                }
+                ExitPill(exitLabel, onExit)
             }
-            ExitPill(exitLabel, onExit)
-          }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
-                arena()
+                // Arena maximal, mittig; Overlays halbtransparent.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(diameter)
+                ) {
+                    arena()
+                }
                 if (floating) {
                     FloatingJoystickLayer(
                         value = joystickValue,
@@ -138,28 +175,24 @@ fun GameLayout(
                         onSwipeDash = onSwipeDash,
                         hintOnLeft =
                             joystickSide == JoystickSide.LEFT,
-                        roundKey = roundKey
+                        roundKey = roundKey,
+                        hintBottomPadding = 12.dp
                     )
                 }
-                Column(
+                // Kompakte Kopfzeile als Overlay oben, dezent
+                // durchscheinend, damit die Arena sichtbar bleibt.
+                GameHeader(
+                    hud = hud,
+                    pills = pills,
+                    hintText = hintText,
+                    hintAlert = hintAlert,
+                    parentTimerText = parentTimerText,
+                    parentTimerAlert = parentTimerAlert,
+                    overlay = true,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    hud()
-                    FlowRow(
-                        horizontalArrangement =
-                            Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        pills()
-                        HintPill(hintText, hintAlert)
-                    }
-                }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
                 // Daumenzonen: Joystick/Dash in den unteren Ecken.
                 Box(
                     modifier = Modifier
@@ -209,9 +242,109 @@ fun GameLayout(
     }
 }
 
+/**
+ * Kompakte Spiel-Kopfzeile (v0.7.4): eine Zeile mit Restzeit,
+ * Platz, Modus/Modifier (klein integriert) und Eltern-Timer,
+ * darunter dezent der Rollen-Hinweis als schmale Zeile statt
+ * großem Banner-Block. Im Querformat als halbtransparentes
+ * Overlay über der Arena.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GameHeader(
+    hud: @Composable () -> Unit,
+    pills: @Composable () -> Unit,
+    hintText: String,
+    hintAlert: Boolean,
+    parentTimerText: String?,
+    parentTimerAlert: Boolean,
+    overlay: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (overlay) {
+                    Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.72f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                } else {
+                    Modifier
+                }
+            ),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            hud()
+            pills()
+            if (parentTimerText != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (parentTimerAlert) {
+                                Color(0xFFF9DEDC)
+                            } else {
+                                Color(0xFFEAF7E3)
+                            }
+                        )
+                        .border(
+                            1.5.dp,
+                            if (parentTimerAlert) {
+                                Color(0xFFF2B8B5)
+                            } else {
+                                Color(0xFFB8E4C0)
+                            },
+                            RoundedCornerShape(14.dp)
+                        )
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        parentTimerText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF3B2F2F)
+                    )
+                }
+            }
+        }
+        // Rollen-Hinweis dezent als schmale Zeile.
+        Text(
+            hintText,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (hintAlert) {
+                Color(0xFFB3261E)
+            } else {
+                Color(0xFF2E7D4F)
+            },
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    if (hintAlert) {
+                        Color(0xFFFFE0E0).copy(alpha = 0.85f)
+                    } else {
+                        Color(0xFFEAF7E3).copy(alpha = 0.85f)
+                    }
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
 /** Abbrechen/Verlassen unten in der Mitte zwischen den Daumen. */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.ExitPill(
+private fun BoxScope.ExitPill(
     exitLabel: String?,
     onExit: (() -> Unit)?
 ) {
@@ -221,46 +354,10 @@ private fun androidx.compose.foundation.layout.BoxScope.ExitPill(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 6.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.85f))
+                .background(Color.White.copy(alpha = 0.9f))
         ) {
             TextButton(onClick = onExit) { Text(exitLabel) }
         }
-    }
-}
-
-@Composable
-private fun HintBox(hintText: String, hintAlert: Boolean) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (hintAlert) Color(0xFFFFE0E0) else Color(0xFFEAF7E3)
-            )
-            .padding(vertical = 8.dp, horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            hintText, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-            color = Color(0xFF3B2F2F)
-        )
-    }
-}
-
-@Composable
-private fun HintPill(hintText: String, hintAlert: Boolean) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (hintAlert) Color(0xFFFFE0E0) else Color(0xFFEAF7E3)
-            )
-            .padding(vertical = 5.dp, horizontal = 12.dp)
-    ) {
-        Text(
-            hintText, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-            color = Color(0xFF3B2F2F)
-        )
     }
 }
 
@@ -277,7 +374,7 @@ private fun ControlsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 56.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (joystickSide == JoystickSide.LEFT) {
@@ -306,15 +403,4 @@ private fun ControlsRow(
             )
         }
     }
-}
-
-/** HUD-Zeile, die auf schmalen Displays umbricht statt abzuschneiden. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun HudFlow(content: @Composable () -> Unit) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) { content() }
 }

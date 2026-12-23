@@ -168,11 +168,11 @@ fun ModifierPill(modifiers: ModifierSettings) {
             .clip(RoundedCornerShape(14.dp))
             .background(MODIFIER_GREEN_BG)
             .border(1.5.dp, Color(0xFFB8E4C0), RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
             modifiers.emojiSummary(),
-            fontSize = 15.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = MODIFIER_GREEN
         )

@@ -103,4 +103,70 @@ class ResponsiveTest {
         assertEquals(1040, ResponsiveLogic.contentMaxWidthDp(1600, true))
         assertEquals(720, ResponsiveLogic.contentMaxWidthDp(1600, false))
     }
+
+    @Test
+    fun `Arena nutzt maximalen Platz schmal und hoch`() {
+        // Foldable-Außendisplay (Simons Screenshot): fast
+        // volle Breite statt wie vorher (344-28)/1,07 = 295 dp.
+        assertEquals(
+            336,
+            ResponsiveLogic.arenaDiameterDp(344, 882, false)
+        )
+        // Normales Handy hoch.
+        assertEquals(
+            352,
+            ResponsiveLogic.arenaDiameterDp(360, 800, false)
+        )
+        assertEquals(
+            404,
+            ResponsiveLogic.arenaDiameterDp(412, 915, false)
+        )
+        // Tablet hoch: Breite begrenzt, nicht die Höhe.
+        assertEquals(
+            792,
+            ResponsiveLogic.arenaDiameterDp(800, 1280, false)
+        )
+    }
+
+    @Test
+    fun `Arena quer und aufgeklappt nutzt kleinere Seite`() {
+        // Handy quer: Höhe maximal ausnutzen.
+        assertEquals(
+            352,
+            ResponsiveLogic.arenaDiameterDp(800, 360, true)
+        )
+        // Foldable aufgeklappt, fast quadratisch.
+        assertEquals(
+            772,
+            ResponsiveLogic.arenaDiameterDp(800, 780, true)
+        )
+        // Tablet quer.
+        assertEquals(
+            792,
+            ResponsiveLogic.arenaDiameterDp(1280, 800, true)
+        )
+    }
+
+    @Test
+    fun `Arena bleibt bei niedrigen Fenstern spielbar`() {
+        // Niedriges Hochformat: Kopfzeile + Daumenzone
+        // bleiben frei, Arena schrumpft statt zu überlappen.
+        assertEquals(
+            292,
+            ResponsiveLogic.arenaDiameterDp(360, 500, false)
+        )
+        // Winzige/degenerierte Fenster: nie negativ.
+        assertEquals(
+            0,
+            ResponsiveLogic.arenaDiameterDp(0, 0, false)
+        )
+        assertEquals(
+            0,
+            ResponsiveLogic.arenaDiameterDp(100, 100, false)
+        )
+        assertEquals(
+            0,
+            ResponsiveLogic.arenaDiameterDp(4, 4, true)
+        )
+    }
 }

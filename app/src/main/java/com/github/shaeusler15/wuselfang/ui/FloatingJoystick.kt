@@ -71,7 +71,9 @@ fun FloatingJoystickLayer(
     /** Hinweisfläche links (true) oder rechts in der Daumenzone. */
     hintOnLeft: Boolean = false,
     /** Neue Runde = neuer Schlüssel, Hinweis darf wieder zeigen. */
-    roundKey: Any = Unit
+    roundKey: Any = Unit,
+    /** Abstand unten, damit der Hinweis nichts überlappt. */
+    hintBottomPadding: androidx.compose.ui.unit.Dp = 30.dp
 ) {
     var hasTouched by remember(roundKey) { mutableStateOf(false) }
     var origin by remember { mutableStateOf<Offset?>(null) }
@@ -217,7 +219,10 @@ fun FloatingJoystickLayer(
                             Alignment.BottomEnd
                         }
                     )
-                    .padding(start = 22.dp, end = 22.dp, bottom = 30.dp)
+                    .padding(
+                        start = 16.dp, end = 16.dp,
+                        bottom = hintBottomPadding
+                    )
             )
         }
     }
@@ -244,11 +249,23 @@ private fun JoystickHintArea(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.alpha(pulse),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        // Text über dem Kreis, damit unten nichts überlappt
+        // (v0.7.4: Hinweis vs. Abbrechen-Pille).
+        Text(
+            text = "👍 Daumen hierher & ziehen",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF2E7D4F),
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.85f))
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        )
         Box(
             modifier = Modifier
-                .size(128.dp)
+                .size(112.dp)
                 .clip(CircleShape)
                 .background(Color(0xFFD8F3DC).copy(alpha = 0.55f))
                 .border(
@@ -259,7 +276,7 @@ private fun JoystickHintArea(modifier: Modifier = Modifier) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.85f))
                     .border(
@@ -268,15 +285,5 @@ private fun JoystickHintArea(modifier: Modifier = Modifier) {
                     )
             )
         }
-        Text(
-            text = "👍 Daumen hierher & ziehen",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF2E7D4F),
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.85f))
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-        )
     }
 }

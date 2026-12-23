@@ -90,6 +90,9 @@ fun HostScreen(
     onModifiersChange: (ModifierSettings) -> Unit = {},
     /** Eltern-Modus: neue Runde nur mit Restspielzeit. */
     canStartRound: () -> Boolean = { true },
+    /** Eltern-Timer für die Kopfzeile, falls aktiv (v0.7.4). */
+    parentTimerText: String? = null,
+    parentTimerAlert: Boolean = false,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -138,6 +141,7 @@ fun HostScreen(
             },
             onStart = { if (canStartRound()) session.startRound() },
             startEnabled = canStartRound(),
+            parentTimerText = parentTimerText,
             onExit = onExit
         )
 
@@ -159,6 +163,8 @@ fun HostScreen(
             message = state.message,
             joystickSide = joystickSide,
             controls = controls,
+            parentTimerText = parentTimerText,
+            parentTimerAlert = parentTimerAlert,
             onSendInput = session::setLocalInput,
             onDash = session::requestLocalDash,
             onLeave = onExit
@@ -186,7 +192,8 @@ fun HostScreen(
             onSecondary = session::backToLobby,
             secondaryLabel = "Zur Lobby",
             onHome = onExit,
-            homeLabel = "Lobby verlassen"
+            homeLabel = "Lobby verlassen",
+            parentTimerText = parentTimerText
         )
 
         NetPhase.ERROR -> MessageScreen(
@@ -216,6 +223,7 @@ private fun HostLobby(
     onModifiers: (ModifierSettings) -> Unit,
     onStart: () -> Unit,
     startEnabled: Boolean = true,
+    parentTimerText: String? = null,
     onExit: () -> Unit
 ) {
     val participants = state.players.size + state.botCount
@@ -253,12 +261,24 @@ private fun HostLobby(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-        Text("Spiel erstellt! 🎉", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
-        Text(
-            "Alle im gleichen WLAN sehen dein Spiel automatisch unter " +
-                "„Spiel beitreten“. Falls nicht: Raumcode oder IP eintippen.",
-            fontSize = 16.sp,
-            color = Color(0xFF5D5348)
+        AppHeader(
+            title = "Spiel erstellt! 🎉",
+            subtitle = "Alle im gleichen WLAN sehen dein Spiel " +
+                "automatisch unter „Spiel beitreten“. Falls nicht: " +
+                "Raumcode oder IP eintippen.",
+            large = true,
+            trailing = if (parentTimerText != null) {
+                {
+                    Text(
+                        parentTimerText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GREEN_DARK
+                    )
+                }
+            } else {
+                null
+            }
         )
 
         Card(
@@ -422,6 +442,9 @@ fun JoinScreen(
     controls: ControlSettings = ControlSettings(),
     /** Eltern-Modus: neue Runde nur mit Restspielzeit. */
     canStartRound: () -> Boolean = { true },
+    /** Eltern-Timer für die Kopfzeile, falls aktiv (v0.7.4). */
+    parentTimerText: String? = null,
+    parentTimerAlert: Boolean = false,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -455,6 +478,7 @@ fun JoinScreen(
         JoinSearch(
             browser = browser,
             onConnect = { ip, port -> connect(ip, port) },
+            parentTimerText = parentTimerText,
             onExit = onExit
         )
         return
@@ -483,6 +507,7 @@ fun JoinScreen(
 
         NetPhase.LOBBY -> ClientLobby(
             state = state,
+            parentTimerText = parentTimerText,
             onLeave = { resetToSearch() }
         )
 
@@ -504,6 +529,8 @@ fun JoinScreen(
             message = null,
             joystickSide = joystickSide,
             controls = controls,
+            parentTimerText = parentTimerText,
+            parentTimerAlert = parentTimerAlert,
             onSendInput = currentSession::sendInput,
             onDash = currentSession::requestDash,
             onLeave = onExit
@@ -528,7 +555,8 @@ fun JoinScreen(
                 "Spielzeit leer ⏰ – Aufgaben warten auf dich! ⭐"
             },
             onHome = onExit,
-            homeLabel = "Lobby verlassen"
+            homeLabel = "Lobby verlassen",
+            parentTimerText = parentTimerText
         )
 
         NetPhase.DISCONNECTED, NetPhase.ERROR -> MessageScreen(
@@ -553,6 +581,7 @@ fun JoinScreen(
 private fun JoinSearch(
     browser: GameBrowser,
     onConnect: (String, Int) -> Unit,
+    parentTimerText: String? = null,
     onExit: () -> Unit
 ) {
     var manualInput by remember { mutableStateOf("") }
@@ -571,15 +600,26 @@ private fun JoinSearch(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Spiel beitreten 🐾", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
-        Text(
-            if (browser.searching) {
+        AppHeader(
+            title = "Spiel beitreten 🐾",
+            subtitle = if (browser.searching) {
                 "Ich suche offene Spiele in deinem WLAN … 📡"
             } else {
                 "Suche angehalten."
             },
-            fontSize = 16.sp,
-            color = Color(0xFF5D5348)
+            large = true,
+            trailing = if (parentTimerText != null) {
+                {
+                    Text(
+                        parentTimerText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GREEN_DARK
+                    )
+                }
+            } else {
+                null
+            }
         )
 
         if (browser.games.isEmpty()) {
@@ -669,7 +709,11 @@ private fun JoinSearch(
 }
 
 @Composable
-private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
+private fun ClientLobby(
+    state: ClientSession.State,
+    parentTimerText: String? = null,
+    onLeave: () -> Unit
+) {
     AdaptiveContent(
         bottomBar = {
             ThumbNavBar(
@@ -684,16 +728,28 @@ private fun ClientLobby(state: ClientSession.State, onLeave: () -> Unit) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Du bist drin! 🎉", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
-        Text(
-            "Raumcode ${state.roomCode} · Runde ${formatRoundDuration(state.roundSeconds)}" +
+        AppHeader(
+            title = "Du bist drin! 🎉",
+            subtitle = "Raumcode ${state.roomCode} · Runde " +
+                formatRoundDuration(state.roundSeconds) +
                 if (state.botCount > 0) {
                     " · ${state.botCount} Bots 🤖 (${state.botSkill.label})"
                 } else {
                     ""
                 },
-            fontSize = 16.sp,
-            color = Color(0xFF5D5348)
+            large = true,
+            trailing = if (parentTimerText != null) {
+                {
+                    Text(
+                        parentTimerText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GREEN_DARK
+                    )
+                }
+            } else {
+                null
+            }
         )
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)),
@@ -805,8 +861,7 @@ private fun MessageScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Spacer(modifier = Modifier.height(40.dp))
-        Text(title, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = GREEN_DARK)
-        Text(text, fontSize = 18.sp, color = INK)
+        AppHeader(title = title, subtitle = text, large = true)
     }
     }
 }
@@ -852,6 +907,8 @@ private fun NetGameView(
     message: String?,
     joystickSide: JoystickSide,
     controls: ControlSettings = ControlSettings(),
+    parentTimerText: String? = null,
+    parentTimerAlert: Boolean = false,
     onSendInput: (Vec2) -> Unit,
     onDash: () -> Unit,
     onLeave: () -> Unit
@@ -1151,28 +1208,29 @@ private fun NetGameView(
             feedback?.play(SoundId.DASH)
             feedback?.vibrate(Haptics.DASH)
         },
+        parentTimerText = parentTimerText,
+        parentTimerAlert = parentTimerAlert,
         hud = {
-            HudFlow {
-                RemainingTimeBadge(
-                    timeLeftSeconds = timeLeft,
-                    roundSeconds = roundSeconds.toDouble(),
-                    modifier = Modifier.width(118.dp)
-                )
-                val roundScores = snap?.players
-                    ?.associate { it.id to it.score } ?: emptyMap()
-                RankPill(
-                    rank = liveRank(roundScores, ownId),
-                    totalRank = if (partyRound > 0) {
-                        partyLiveRank(
-                            partyTotals.associate { it.id to it.score },
-                            roundScores,
-                            ownId
-                        )
-                    } else {
-                        null
-                    }
-                )
-            }
+            // Kompakte Kopfzeile (v0.7.4) wie im Training.
+            RemainingTimeBadge(
+                timeLeftSeconds = timeLeft,
+                roundSeconds = roundSeconds.toDouble(),
+                modifier = Modifier.width(104.dp)
+            )
+            val roundScores = snap?.players
+                ?.associate { it.id to it.score } ?: emptyMap()
+            RankPill(
+                rank = liveRank(roundScores, ownId),
+                totalRank = if (partyRound > 0) {
+                    partyLiveRank(
+                        partyTotals.associate { it.id to it.score },
+                        roundScores,
+                        ownId
+                    )
+                } else {
+                    null
+                }
+            )
         },
         pills = {
             ModePill(mode, partyRound)

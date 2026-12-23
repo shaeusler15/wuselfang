@@ -44,7 +44,7 @@ fun Joystick(
 
     Box(
         modifier = modifier
-            .size(152.dp)
+            .size(132.dp)
             .pointerInput(Unit) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val maxOffset = min(size.width, size.height) / 2f * 0.62f
@@ -126,7 +126,7 @@ fun Joystick(
                 }
             }
     ) {
-        Canvas(modifier = Modifier.size(152.dp)) {
+        Canvas(modifier = Modifier.size(132.dp)) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension / 2f
             // Basis

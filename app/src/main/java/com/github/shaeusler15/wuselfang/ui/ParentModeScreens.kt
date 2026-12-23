@@ -112,13 +112,10 @@ private fun ScreenColumn(
     }
 }
 
-/** Nur Titel oben – Zurück sitzt unten beim Daumen (v0.7.2). */
+/** Einheitliche Kopfzeile (v0.7.4) – Zurück unten beim Daumen. */
 @Composable
 private fun Header(title: String) {
-    Text(
-        title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
-        color = GREEN_DARK
-    )
+    AppHeader(title)
 }
 
 @Composable
@@ -375,10 +372,13 @@ fun ChildPickerScreen(
         primaryLabel = "Eltern-Bereich 🔐",
         onPrimary = onParentArea
     ) {
-        Text(
-            if (currentChild != null) "Kind wechseln 🐾" else "Wer spielt? 🐾",
-            fontSize = 32.sp,
-            fontWeight = FontWeight.ExtraBold, color = GREEN_DARK
+        AppHeader(
+            title = if (currentChild != null) {
+                "Kind wechseln 🐾"
+            } else {
+                "Wer spielt? 🐾"
+            },
+            large = true
         )
         if (pinChild != null) {
             val kind = ParentModeLogic.requiredSwitchPinKind(pinChild)

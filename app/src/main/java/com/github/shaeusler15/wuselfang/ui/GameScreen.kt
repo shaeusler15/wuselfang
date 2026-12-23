@@ -166,6 +166,9 @@ fun GameScreen(
     partyTotals: List<Pair<Int, Double>> = emptyList(),
     /** Gewählte Extras (Schrumpfen/Freimal/Hindernisse/Power-ups). */
     modifiers: ModifierSettings = ModifierSettings.NONE,
+    /** Eltern-Timer für die Kopfzeile, falls aktiv (v0.7.4). */
+    parentTimerText: String? = null,
+    parentTimerAlert: Boolean = false,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -499,28 +502,29 @@ fun GameScreen(
             feedback?.play(SoundId.DASH)
             feedback?.vibrate(Haptics.DASH)
         },
+        parentTimerText = parentTimerText,
+        parentTimerAlert = parentTimerAlert,
         hud = {
-            // HUD darf auf schmalen Displays umbrechen statt
-            // abzuschneiden (Foldable-Außendisplay).
-            HudFlow {
-                RemainingTimeBadge(
-                    timeLeftSeconds = game.timeLeft,
-                    roundSeconds = game.roundSeconds,
-                    modifier = Modifier.width(118.dp)
-                )
-                val roundScores =
-                    game.players.associate { it.id to it.score }
-                RankPill(
-                    rank = liveRank(roundScores, HUMAN_ID),
-                    totalRank = if (partyRound > 0) {
-                        partyLiveRank(
-                            partyTotals.toMap(), roundScores, HUMAN_ID
-                        )
-                    } else {
-                        null
-                    }
-                )
-            }
+            // Kompakte Kopfzeile (v0.7.4): Restzeit + Platz
+            // in einer Zeile, bricht auf schmalen Displays
+            // um statt abzuschneiden.
+            RemainingTimeBadge(
+                timeLeftSeconds = game.timeLeft,
+                roundSeconds = game.roundSeconds,
+                modifier = Modifier.width(104.dp)
+            )
+            val roundScores =
+                game.players.associate { it.id to it.score }
+            RankPill(
+                rank = liveRank(roundScores, HUMAN_ID),
+                totalRank = if (partyRound > 0) {
+                    partyLiveRank(
+                        partyTotals.toMap(), roundScores, HUMAN_ID
+                    )
+                } else {
+                    null
+                }
+            )
         },
         pills = {
             ModePill(mode, partyRound)
@@ -605,7 +609,7 @@ fun DashButton(ready: Boolean, remainingSeconds: Double, onDash: () -> Unit) {
 
     Box(
         modifier = Modifier
-            .size(104.dp)
+            .size(88.dp)
             .clip(CircleShape)
             .background(if (ready) Color(0xFFFFB84D) else Color(0xFFE8DFCF))
             .border(3.dp, Color(0xFFE08A2E), CircleShape)
@@ -625,7 +629,7 @@ fun DashButton(ready: Boolean, remainingSeconds: Double, onDash: () -> Unit) {
         }
         Text(
             text = if (ready) "Flitz! 💨" else ceil(remaining).toInt().toString(),
-            fontSize = if (ready) 19.sp else 26.sp,
+            fontSize = if (ready) 17.sp else 24.sp,
             fontWeight = FontWeight.ExtraBold,
             color = Color(0xFF3B2F2F)
         )
@@ -640,7 +644,7 @@ fun ModePill(mode: GameModeType, partyRound: Int = 0) {
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFFFFF3D6))
             .border(1.5.dp, Color(0xFFE8DFCF), RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
             if (partyRound > 0) {
@@ -648,7 +652,7 @@ fun ModePill(mode: GameModeType, partyRound: Int = 0) {
             } else {
                 mode.displayName
             },
-            fontSize = 15.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
     }
@@ -758,7 +762,7 @@ fun ArenaCanvas(
                     var position = down.position
                     while (pressed) {
                         val scale = (min(size.width, size.height) / 2f) /
-                            (displayRadiusState.value.toFloat() * 1.07f)
+                            (displayRadiusState.value.toFloat() * 1.02f)
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val ownPos = ownPosState.value
                         val ownPx = Offset(
@@ -788,7 +792,7 @@ fun ArenaCanvas(
         }
     ) {
         val scale = (min(size.width, size.height) / 2f) /
-            (displayRadius.toFloat() * 1.07f)
+            (displayRadius.toFloat() * 1.02f)
         val center = Offset(size.width / 2f, size.height / 2f)
         val fieldPx = fieldRadius.toFloat() * scale
         val displayPx = displayRadius.toFloat() * scale
@@ -1921,7 +1925,8 @@ fun ResultScreen(
     onAgain: () -> Unit,
     onHome: () -> Unit,
     feedback: FeedbackPlayer? = null,
-    againEnabled: Boolean = true
+    againEnabled: Boolean = true,
+    parentTimerText: String? = null
 ) {
     ResultScreen(
         feedback = feedback,
@@ -1937,7 +1942,9 @@ fun ResultScreen(
         mode = game.modeType,
         endReason = game.endReason,
         onAgain = onAgain,
-        onHome = onHome
+        onHome = onHome,
+        againEnabled = againEnabled,
+        parentTimerText = parentTimerText
     )
 }
 
@@ -1963,7 +1970,9 @@ fun ResultScreen(
     /** Party-Mix: angekündigter nächster Modus. */
     nextMode: GameModeType? = null,
     /** Eltern-Modus: neue Runde nur mit Restspielzeit (laufende immer zu Ende). */
-    againEnabled: Boolean = true
+    againEnabled: Boolean = true,
+    /** Eltern-Timer in der Kopfzeile, falls aktiv (v0.7.4). */
+    parentTimerText: String? = null
 ) {
     val ranking = entries
     val humanRank = ranking.indexOfFirst { it.isOwn } + 1
@@ -2011,16 +2020,31 @@ fun ResultScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(headline, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2E7D4F))
-        Text(
-            text = (if (partyRound > 0) {
+        // Einheitliche Kopfzeile (v0.7.4) statt eigener Titel.
+        AppHeader(
+            title = headline,
+            subtitle = (if (partyRound > 0) {
                 "Party-Mix 🎉 Runde $partyRound · ${mode.displayName}"
             } else {
                 mode.displayName
-            }) + if (endReason != null) " · ${endReason.label}" else "",
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF5D5348)
+            }) + if (endReason != null) {
+                " · ${endReason.label}"
+            } else {
+                ""
+            },
+            large = true,
+            trailing = if (parentTimerText != null) {
+                {
+                    Text(
+                        parentTimerText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF2E7D4F)
+                    )
+                }
+            } else {
+                null
+            }
         )
 
         // Sieger-Figur groß

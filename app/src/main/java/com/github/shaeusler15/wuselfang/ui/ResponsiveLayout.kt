@@ -2,6 +2,7 @@ package com.github.shaeusler15.wuselfang.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -12,12 +13,64 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
+
+/**
+ * Einheitliche Kopfzeile für alle Seiten (v0.7.4, Simons
+ * Screenshot-Feedback zum oberen Bereich): kompakt, klare
+ * Hierarchie – Titel links, optional kleine Info darunter
+ * oder als [trailing] rechts (z. B. Version, Eltern-Timer).
+ * Keine Bedienelemente oben, Navigation bleibt unten beim
+ * Daumen (docs/LAYOUT.md). Den Abstand zur System-
+ * Statusleiste (Safe Area) hält die Wurzel in der
+ * MainActivity für alle Seiten gleich ein – nichts liegt
+ * mehr unter System-Uhr/-Icons.
+ */
+@Composable
+fun AppHeader(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = if (large) 30.sp else 24.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF2E7D4F),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    fontSize = 14.sp,
+                    color = Color(0xFF5D5348),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (trailing != null) trailing()
+    }
+}
 
 /**
  * Seiten-Gerüst, Mobile First (v0.7.3, docs/LAYOUT.md):

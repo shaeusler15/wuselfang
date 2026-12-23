@@ -184,9 +184,10 @@ aufgeklapptem Foldable gilt Zwei-Daumen-Bedienung: Zurück
 unten links, Hauptaktion unten rechts in den Ecken, Inhalt
 zentriert mit begrenzter Breite, zwei Spalten nur wo
 natürlich (Start, Figur gestalten). Im Spiel nutzt die
-Arena im Querformat die volle Höhe, Joystick und „Flitz!“
-liegen in den unteren Ecken, das HUD bleibt kompakt oben
-und zeigt nur an. Drehen während Runde oder Lobby setzt
+Arena den maximalen Platz: hoch fast die volle Breite
+direkt unter der kompakten Kopfzeile (Restzeit, Platz,
+Modus), quer die volle Höhe; Joystick und „Flitz!“ liegen
+in den unteren Ecken, die Kopfzeile zeigt nur an. Drehen während Runde oder Lobby setzt
 nichts zurück. Die wenigen Regeln stehen in
 [`docs/LAYOUT.md`](docs/LAYOUT.md).
 

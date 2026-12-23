@@ -1,6 +1,6 @@
 # Layout-Regeln (Mobile First)
 
-Bewusst einfach gehalten (v0.7.3). Es gibt genau drei Modi,
+Bewusst einfach gehalten (v0.7.3, Kopfzeile/Arena v0.7.4). Es gibt genau drei Modi,
 entschieden von einer reinen Funktion
 (`core/Responsive.kt`, Tests in `ResponsiveTest`):
 
@@ -25,9 +25,28 @@ entschieden von einer reinen Funktion
   zentriert, lange scrollen (`CenteredScrollColumn`).
 - **Zwei Spalten** nur auf LARGE und im breiten
   Handy-Querformat (≥ 720 dp), sonst eine Spalte.
+- **Einheitliche Kopfzeile auf allen Seiten** (`AppHeader`):
+  kompakt, Titel links, kleine Info darunter oder rechts
+  (Version, Eltern-Timer). Die Safe Area (Abstand zu
+  Status-/Navigationsleiste) hält die Wurzel in der
+  `MainActivity` per `windowInsetsPadding(safeDrawing)`
+  für alle Seiten gleich ein – nichts liegt unter der
+  System-Uhr (targetSdk 35 erzwingt Edge-to-Edge).
+- **Im Spiel** eine kompakte Kopfzeile: Restzeit, Platz,
+  Modus/Modifier klein integriert, Eltern-Timer falls
+  aktiv, darunter dezent der Rollen-Hinweis – keine
+  gestapelten Pillen-Zeilen, kein großes Banner.
+- **Arena maximal groß** (`arenaDiameterDp` in
+  `core/Responsive.kt`): Hochformat fast volle Breite
+  (4 dp Rand), direkt unter der Kopfzeile ausgerichtet,
+  nicht vertikal mittig – unten bleibt die Daumenzone
+  frei. Querformat/Foldable: kleinere Seite maximal,
+  Kopfzeile/Steuerung als halbtransparentes Overlay in
+  den Ecken, kein Spielfeld-Abschnitt verdeckt.
 - **Im Spiel** sind Joystick(-Fläche) und Flitz immer in
-  gegenüberliegenden unteren Ecken; Abbrechen/Verlassen ist
-  eine kleine Pille unten in der Mitte zwischen den Daumen.
+  gegenüberliegenden unteren Ecken über der
+  Abbrechen/Verlassen-Pille unten in der Mitte zwischen
+  den Daumen – nichts überlappt.
 - Formular-Aktionen (z. B. „Verbinden“ beim Raumcode,
   PIN-/Aufgaben-Knöpfe) bleiben beim jeweiligen Inhalt,
   damit sie nicht hinter der Tastatur verschwinden.

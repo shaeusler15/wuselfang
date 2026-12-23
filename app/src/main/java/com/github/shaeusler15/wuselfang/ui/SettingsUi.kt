@@ -159,17 +159,15 @@ fun SettingsToggleRow(
 
 
 /**
- * Titel eines Unterbereichs – nur Titel, kein Zurück-Knopf oben
+ * Titel eines Unterbereichs = einheitliche Kopfzeile
+ * ([AppHeader], v0.7.4): nur Titel, kein Zurück-Knopf oben
  * (v0.7.2, Simons Feedback: „oldschool den zurückbutton oben zu
  * haben“). Die Navigation sitzt unten in der Daumenzone
  * ([ThumbNavBar]), System-Zurück funktioniert weiter.
  */
 @Composable
 fun SubScreenTitle(title: String) {
-    Text(
-        title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
-        color = GREEN_DARK
-    )
+    AppHeader(title)
 }
 
 /**

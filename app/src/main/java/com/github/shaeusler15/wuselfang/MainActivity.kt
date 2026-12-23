@@ -3,12 +3,17 @@ package com.github.shaeusler15.wuselfang
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -69,6 +74,23 @@ private enum class Screen {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Edge-to-Edge (targetSdk 35 erzwingt es ohnehin):
+        // helle Systemleisten mit dunklen Icons passend zum
+        // cremefarbenen Hintergrund. Den Abstand zu Status-/
+        // Navigationsleiste hält die Safe Area an der Wurzel
+        // (windowInsetsPadding unten) für alle Seiten gleich
+        // ein – v0.7.4, vorher lag das HUD unter der
+        // System-Uhr (Simons Screenshot).
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
+        )
         setContent {
             WuselfangApp()
         }
@@ -213,6 +235,19 @@ private fun WuselfangApp() {
             screenKind = screenKind,
             foreground = appForeground
         )
+    // Eltern-Timer für die Kopfzeilen (Spiel/Lobby/Podium,
+    // v0.7.4) statt überlappender Pille unten.
+    val parentTimerRemaining = selectedChild?.let {
+        ParentModeLogic.effectiveRemainingSeconds(it)
+    }
+    val parentTimerText = if (timerCounting &&
+        parentTimerRemaining != null
+    ) {
+        "⏰ ${ParentModeLogic.formatRemaining(parentTimerRemaining)}"
+    } else {
+        null
+    }
+    val parentTimerAlert = (parentTimerRemaining ?: Long.MAX_VALUE) <= 300
     val currentScreen by rememberUpdatedState(screen)
     LaunchedEffect(timerCounting, selectedChild?.id, parentActive) {
         if (!timerCounting || selectedChild == null) return@LaunchedEffect
@@ -299,7 +334,13 @@ private fun WuselfangApp() {
                 }
             }
 
-            Box(modifier = Modifier.fillMaxSize()) {
+            // Safe Area für alle Seiten: nichts unter Status-
+            // oder Navigationsleiste / Display-Ausschnitt.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            ) {
             when {
                 // Eltern-Modus an, aber noch kein Kind gewählt:
                 // Profilauswahl (Eltern-Bereich bleibt erreichbar).
@@ -449,6 +490,8 @@ private fun WuselfangApp() {
                         store.save(newStored)
                     },
                     canStartRound = { canStartNewRound() },
+                    parentTimerText = parentTimerText,
+                    parentTimerAlert = parentTimerAlert,
                     onExit = { screen = Screen.PROFILE }
                 )
 
@@ -458,6 +501,8 @@ private fun WuselfangApp() {
                     joystickSide = stored.joystickSide,
                     controls = stored.controls,
                     canStartRound = { canStartNewRound() },
+                    parentTimerText = parentTimerText,
+                    parentTimerAlert = parentTimerAlert,
                     onExit = { screen = Screen.PROFILE }
                 )
 
@@ -472,6 +517,8 @@ private fun WuselfangApp() {
                         botCount = stored.botCount,
                         mode = party?.currentMode ?: stored.gameMode,
                         modifiers = stored.modifiers,
+                        parentTimerText = parentTimerText,
+                        parentTimerAlert = parentTimerAlert,
                         partyRound = party?.roundNumber ?: 0,
                         partyTotals = partyTotals,
                         onRoundEnd = { finishedGame ->
@@ -529,6 +576,7 @@ private fun WuselfangApp() {
                                 nextMode = partyNextMode,
                                 againLabel = "Nächste Party-Runde 🎉",
                                 againEnabled = canStartNewRound(),
+                                parentTimerText = parentTimerText,
                                 onAgain = {
                                     if (canStartNewRound()) {
                                         session.advance()
@@ -547,6 +595,7 @@ private fun WuselfangApp() {
                                 game = finishedGame,
                                 feedback = feedback,
                                 againEnabled = canStartNewRound(),
+                                parentTimerText = parentTimerText,
                                 onAgain = {
                                     if (canStartNewRound()) {
                                         gameKey++
@@ -574,16 +623,21 @@ private fun WuselfangApp() {
                 )
             }
 
-            // Timer-Pille + Warn-Banner überall, wo Zeit läuft
-            // (Spiel-Screens bzw. ganze App je nach Einstellung).
+            // Timer-Pille nur noch auf Menü-Seiten (im Spiel,
+            // in der Lobby und auf dem Podium steht der Timer
+            // in der Kopfzeile, v0.7.4) und über der unteren
+            // Daumenleiste statt darüber zu liegen.
             val childInSession = selectedChild
-            if (timerCounting && childInSession != null) {
+            if (timerCounting && childInSession != null &&
+                (screen == Screen.PROFILE ||
+                    screen == Screen.CHILD_TASKS)
+            ) {
                 val remaining =
                     ParentModeLogic.effectiveRemainingSeconds(childInSession)
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 10.dp)
+                        .padding(bottom = 92.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(
                             when {
@@ -608,7 +662,7 @@ private fun WuselfangApp() {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 56.dp)
+                        .padding(bottom = 136.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(Color(0xFF3B2F2F))
                         .padding(horizontal = 16.dp, vertical = 10.dp)

@@ -156,25 +156,20 @@ private fun ProfileHome(
 ) {
     val profile = stored.profile
 
+    // Einheitliche Kopfzeile (v0.7.4): Titel + Version rechts.
     val header: @Composable () -> Unit = {
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "Wuselfang 🐾",
-                fontSize = 34.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF2E7D4F)
-            )
-            Text(
-                text = "v0.7.3",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF5D5348),
-                modifier = Modifier.padding(bottom = 6.dp)
-            )
-        }
+        AppHeader(
+            title = "Wuselfang 🐾",
+            large = true,
+            trailing = {
+                Text(
+                    text = "v0.7.4",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF5D5348)
+                )
+            }
+        )
     }
     val figureAndName: @Composable () -> Unit = {
         Box(
@@ -970,7 +965,7 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Wuselfang v0.7.3 🐾",
+            "Wuselfang v0.7.4 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )
