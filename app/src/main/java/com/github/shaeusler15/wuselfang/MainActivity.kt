@@ -1,12 +1,18 @@
 package com.github.shaeusler15.wuselfang
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,24 +23,45 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.ChildProfile
+import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Game
 import com.github.shaeusler15.wuselfang.core.GameModeType
+import com.github.shaeusler15.wuselfang.core.ParentModeLogic
 import com.github.shaeusler15.wuselfang.core.PartySession
+import com.github.shaeusler15.wuselfang.core.PlayerProfile
+import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.core.TimeWarning
+import com.github.shaeusler15.wuselfang.data.ParentModeStore
 import com.github.shaeusler15.wuselfang.data.ProfileStore
+import com.github.shaeusler15.wuselfang.ui.ChangeParentPinScreen
+import com.github.shaeusler15.wuselfang.ui.ChildPickerScreen
+import com.github.shaeusler15.wuselfang.ui.ChildTasksScreen
 import com.github.shaeusler15.wuselfang.ui.FeedbackPlayer
 import com.github.shaeusler15.wuselfang.ui.GameScreen
 import com.github.shaeusler15.wuselfang.ui.HostScreen
 import com.github.shaeusler15.wuselfang.ui.JoinScreen
+import com.github.shaeusler15.wuselfang.ui.ParentAreaScreen
+import com.github.shaeusler15.wuselfang.ui.ParentGateScreen
 import com.github.shaeusler15.wuselfang.ui.ProfileScreen
-import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.ui.ResultEntry
 import com.github.shaeusler15.wuselfang.ui.crownDetail
 import com.github.shaeusler15.wuselfang.ui.ResultScreen
+import java.time.LocalDate
+import kotlinx.coroutines.delay
 
-private enum class Screen { PROFILE, GAME, RESULT, HOST, JOIN }
+private enum class Screen {
+    PROFILE, GAME, RESULT, HOST, JOIN,
+    PARENT_GATE, PARENT_AREA, PARENT_PIN_CHANGE, CHILD_TASKS
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +77,30 @@ private fun WuselfangApp() {
     val context = LocalContext.current
     val store = remember { ProfileStore(context.applicationContext) }
     var stored by remember { mutableStateOf(store.load()) }
+    // Eltern-Modus (v0.7.0): eigener Store, Normalspiel unberührt.
+    val parentStore = remember {
+        ParentModeStore(context.applicationContext)
+    }
+    var parentState by remember {
+        mutableStateOf(
+            ParentModeLogic.rolloverDay(
+                parentStore.load(), LocalDate.now().toEpochDay()
+            )
+        )
+    }
+    var selectedChildId by remember { mutableStateOf<String?>(null) }
+    var parentReturnScreen by remember { mutableStateOf(Screen.PROFILE) }
+    var timeBanner by remember { mutableStateOf<String?>(null) }
+
+    fun saveParent(newState: com.github.shaeusler15.wuselfang.core.ParentModeState) {
+        parentState = newState
+        parentStore.save(newState)
+    }
+
+    val parentActive = parentState.enabled
+    val selectedChild: ChildProfile? =
+        if (parentActive) parentState.child(selectedChildId) else null
+
     // Sounds + Haptik (Sprint 5): ein Spieler für die ganze App,
     // Schalter wirken sofort, im Hintergrund ist Ruhe.
     val feedback = remember { FeedbackPlayer(context.applicationContext) }
@@ -83,6 +134,110 @@ private fun WuselfangApp() {
     }
     var partyNextMode by remember { mutableStateOf<GameModeType?>(null) }
 
+    fun today(): Long = LocalDate.now().toEpochDay()
+
+    fun selectChild(childId: String) {
+        val child = parentState.child(childId) ?: return
+        selectedChildId = childId
+        // Name/Figur kommen aus dem Kinderprofil (nicht Zufall).
+        stored = stored.copy(
+            profile = PlayerProfile(
+                name = child.name.ifEmpty { "Wusel" },
+                figure = child.figure,
+                catchEffect = stored.catchEffect
+            )
+        )
+        screen = Screen.PROFILE
+    }
+
+    fun openParentArea(from: Screen) {
+        parentReturnScreen = from
+        screen = Screen.PARENT_GATE
+    }
+
+    /**
+     * Session-Eintritt (Erstellen/Beitreten/Training): im
+     * Eltern-Modus nur mit >= 5 Minuten effektivem Guthaben,
+     * sonst freundlich zu den Aufgaben statt „gesperrt“.
+     */
+    fun enterSession(target: Screen, start: () -> Unit) {
+        // Tageswechsel auch bei laufender App nachholen.
+        val rolled = ParentModeLogic.rolloverDay(parentState, today())
+        if (rolled != parentState) saveParent(rolled)
+        val child = if (rolled.enabled) {
+            rolled.child(selectedChildId)
+        } else {
+            null
+        }
+        if (child != null && !ParentModeLogic.canEnterSession(child)) {
+            screen = Screen.CHILD_TASKS
+            return
+        }
+        start()
+        screen = target
+    }
+
+    fun canStartNewRound(): Boolean {
+        val child = selectedChild ?: return true
+        return ParentModeLogic.canStartNewRound(child)
+    }
+
+    // Spielsession-Timer: zählt monotone Vordergrund-Zeit in den
+    // Spiel-Screens, bucht sekundenweise ab und speichert sofort.
+    // Laufende Runde wird nie abgebrochen; Warnungen bei 5/1 Min.
+    val inSession = screen == Screen.GAME || screen == Screen.HOST ||
+        screen == Screen.JOIN || screen == Screen.RESULT
+    LaunchedEffect(inSession, selectedChild?.id, parentActive) {
+        if (!inSession || selectedChild == null) return@LaunchedEffect
+        var lastElapsed = SystemClock.elapsedRealtime()
+        var remainderMs = 0L
+        while (true) {
+            delay(250)
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val deltaMs = nowElapsed - lastElapsed
+            lastElapsed = nowElapsed
+            if (!feedback.foreground) continue
+            remainderMs += deltaMs
+            val wholeSeconds = remainderMs / 1000
+            if (wholeSeconds <= 0) continue
+            remainderMs -= wholeSeconds * 1000
+            val childBefore = parentState.child(selectedChildId)
+                ?: continue
+            val before =
+                ParentModeLogic.effectiveRemainingSeconds(childBefore)
+            if (before <= 0) continue
+            val newState = ParentModeLogic.tick(
+                parentState, childBefore.id, wholeSeconds
+            )
+            saveParent(newState)
+            val childAfter = newState.child(childBefore.id) ?: continue
+            val after =
+                ParentModeLogic.effectiveRemainingSeconds(childAfter)
+            when (ParentModeLogic.crossedWarning(before, after)) {
+                TimeWarning.FIVE_MINUTES -> {
+                    timeBanner = "⏰ Noch 5 Minuten Spielzeit!"
+                    feedback.play(SoundId.TIME_TICK)
+                }
+                TimeWarning.ONE_MINUTE -> {
+                    timeBanner = "⏰ Noch 1 Minute – letzte Runde!"
+                    feedback.play(SoundId.TIME_TICK)
+                }
+                TimeWarning.EMPTY -> {
+                    timeBanner =
+                        "⏰ Spielzeit leer – diese Runde noch zu Ende! ⭐"
+                    feedback.play(SoundId.TIME_TICK)
+                }
+                else -> Unit
+            }
+        }
+    }
+    LaunchedEffect(timeBanner) {
+        if (timeBanner != null) {
+            delay(6000)
+            timeBanner = null
+        }
+    }
+
     val colors = lightColorScheme(
         primary = Color(0xFF57A773),
         onPrimary = Color.White,
@@ -99,33 +254,131 @@ private fun WuselfangApp() {
             color = MaterialTheme.colorScheme.background
         ) {
             BackHandler(enabled = screen != Screen.PROFILE) {
-                screen = Screen.PROFILE
+                screen = when (screen) {
+                    Screen.PARENT_AREA, Screen.PARENT_GATE ->
+                        parentReturnScreen
+                    Screen.PARENT_PIN_CHANGE -> Screen.PARENT_AREA
+                    else -> Screen.PROFILE
+                }
             }
 
-            when (screen) {
-                Screen.PROFILE -> ProfileScreen(
+            Box(modifier = Modifier.fillMaxSize()) {
+            when {
+                // Eltern-Modus an, aber noch kein Kind gewählt:
+                // Profilauswahl (Eltern-Bereich bleibt erreichbar).
+                parentActive && selectedChild == null &&
+                    screen != Screen.PARENT_GATE &&
+                    screen != Screen.PARENT_AREA &&
+                    screen != Screen.PARENT_PIN_CHANGE ->
+                    ChildPickerScreen(
+                        state = parentState,
+                        onStateChange = { saveParent(it) },
+                        onPick = { selectChild(it) },
+                        onParentArea = { openParentArea(Screen.PROFILE) }
+                    )
+
+                screen == Screen.PARENT_GATE -> ParentGateScreen(
+                    state = parentState,
+                    onStateChange = { saveParent(it) },
+                    onUnlocked = { screen = Screen.PARENT_AREA },
+                    onBack = { screen = parentReturnScreen }
+                )
+
+                screen == Screen.PARENT_AREA -> ParentAreaScreen(
+                    state = parentState,
+                    todayEpochDay = today(),
+                    onStateChange = { newState ->
+                        saveParent(newState)
+                        // Gelöschtes Kind darf nicht ausgewählt bleiben.
+                        if (newState.child(selectedChildId) == null) {
+                            selectedChildId = null
+                        }
+                    },
+                    onBack = {
+                        // Aus dem Eltern-Bereich zurück: Kind-Profil
+                        // (Name/Figur) frisch übernehmen.
+                        val childId = selectedChildId
+                        if (parentState.enabled && childId != null &&
+                            parentState.child(childId) != null
+                        ) {
+                            selectChild(childId)
+                        } else {
+                            screen = parentReturnScreen
+                        }
+                    },
+                    onChangeParentPin = {
+                        screen = Screen.PARENT_PIN_CHANGE
+                    }
+                )
+
+                screen == Screen.PARENT_PIN_CHANGE ->
+                    ChangeParentPinScreen(
+                        state = parentState,
+                        onStateChange = { saveParent(it) },
+                        onDone = { screen = Screen.PARENT_AREA },
+                        onBack = { screen = Screen.PARENT_AREA }
+                    )
+
+                screen == Screen.CHILD_TASKS && selectedChild != null ->
+                    ChildTasksScreen(
+                        state = parentState,
+                        child = selectedChild,
+                        onStateChange = { saveParent(it) },
+                        onBack = { screen = Screen.PROFILE },
+                        onParentArea = {
+                            openParentArea(Screen.CHILD_TASKS)
+                        }
+                    )
+
+                screen == Screen.PROFILE -> ProfileScreen(
                     stored = stored,
                     feedback = feedback,
                     onChange = { newStored ->
                         stored = newStored
                         store.save(newStored)
+                        // Figur-Änderungen ins Kinderprofil übernehmen.
+                        val child = selectedChild
+                        if (child != null &&
+                            newStored.profile.figure != child.figure
+                        ) {
+                            saveParent(
+                                ParentModeLogic.updateChild(
+                                    parentState, child.id
+                                ) {
+                                    it.copy(
+                                        figure = newStored.profile.figure
+                                    )
+                                }
+                            )
+                        }
                     },
                     onPlay = {
-                        party = if (stored.gameMode == GameModeType.PARTY) {
-                            PartySession()
-                        } else {
-                            null
+                        enterSession(Screen.GAME) {
+                            party = if (stored.gameMode == GameModeType.PARTY) {
+                                PartySession()
+                            } else {
+                                null
+                            }
+                            partyTotals = emptyList()
+                            partyNextMode = null
+                            gameKey++
                         }
-                        partyTotals = emptyList()
-                        partyNextMode = null
-                        gameKey++
-                        screen = Screen.GAME
                     },
-                    onCreateGame = { screen = Screen.HOST },
-                    onJoinGame = { screen = Screen.JOIN }
+                    onCreateGame = {
+                        enterSession(Screen.HOST) {}
+                    },
+                    onJoinGame = {
+                        enterSession(Screen.JOIN) {}
+                    },
+                    child = selectedChild,
+                    onOpenTasks = { screen = Screen.CHILD_TASKS },
+                    onSwitchChild = { selectedChildId = null },
+                    onOpenParentMode = {
+                        openParentArea(Screen.PROFILE)
+                    }
                 )
 
-                Screen.HOST -> HostScreen(
+                screen == Screen.HOST -> HostScreen(
                     profile = stored.effectiveProfile,
                     feedback = feedback,
                     joystickSide = stored.joystickSide,
@@ -147,17 +400,19 @@ private fun WuselfangApp() {
                         stored = newStored
                         store.save(newStored)
                     },
+                    canStartRound = { canStartNewRound() },
                     onExit = { screen = Screen.PROFILE }
                 )
 
-                Screen.JOIN -> JoinScreen(
+                screen == Screen.JOIN -> JoinScreen(
                     profile = stored.effectiveProfile,
                     feedback = feedback,
                     joystickSide = stored.joystickSide,
+                    canStartRound = { canStartNewRound() },
                     onExit = { screen = Screen.PROFILE }
                 )
 
-                Screen.GAME -> key(gameKey) {
+                screen == Screen.GAME -> key(gameKey) {
                     GameScreen(
                         profile = stored.effectiveProfile,
                         feedback = feedback,
@@ -191,7 +446,7 @@ private fun WuselfangApp() {
                     )
                 }
 
-                Screen.RESULT -> {
+                screen == Screen.RESULT -> {
                     val finishedGame = lastGame
                     if (finishedGame != null) {
                         val session = party
@@ -223,11 +478,14 @@ private fun WuselfangApp() {
                                 partyRound = session.roundNumber,
                                 nextMode = partyNextMode,
                                 againLabel = "Nächste Party-Runde 🎉",
+                                againEnabled = canStartNewRound(),
                                 onAgain = {
-                                    session.advance()
-                                    partyNextMode = null
-                                    gameKey++
-                                    screen = Screen.GAME
+                                    if (canStartNewRound()) {
+                                        session.advance()
+                                        partyNextMode = null
+                                        gameKey++
+                                        screen = Screen.GAME
+                                    }
                                 },
                                 onHome = {
                                     party = null
@@ -238,9 +496,12 @@ private fun WuselfangApp() {
                             ResultScreen(
                                 game = finishedGame,
                                 feedback = feedback,
+                                againEnabled = canStartNewRound(),
                                 onAgain = {
-                                    gameKey++
-                                    screen = Screen.GAME
+                                    if (canStartNewRound()) {
+                                        gameKey++
+                                        screen = Screen.GAME
+                                    }
                                 },
                                 onHome = { screen = Screen.PROFILE }
                             )
@@ -249,6 +510,62 @@ private fun WuselfangApp() {
                         screen = Screen.PROFILE
                     }
                 }
+
+                else -> ProfileScreen(
+                    stored = stored,
+                    feedback = feedback,
+                    onChange = { newStored ->
+                        stored = newStored
+                        store.save(newStored)
+                    },
+                    onPlay = { screen = Screen.GAME },
+                    onCreateGame = { screen = Screen.HOST },
+                    onJoinGame = { screen = Screen.JOIN }
+                )
+            }
+
+            // Timer-Pille + Warn-Banner über den Spiel-Screens.
+            val childInSession = selectedChild
+            if (inSession && childInSession != null) {
+                val remaining =
+                    ParentModeLogic.effectiveRemainingSeconds(childInSession)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 10.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            when {
+                                remaining <= 60 -> Color(0xFFF9DEDC)
+                                remaining <= 300 -> Color(0xFFFFF3D6)
+                                else -> Color(0xFFEAF7E3)
+                            }
+                        )
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "⏰ ${ParentModeLogic.formatRemaining(remaining)}",
+                        fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF3B2F2F)
+                    )
+                }
+            }
+            val banner = timeBanner
+            if (banner != null && inSession) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 52.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF3B2F2F))
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = banner, fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold, color = Color.White
+                    )
+                }
+            }
             }
         }
     }

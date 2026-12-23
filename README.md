@@ -131,6 +131,33 @@ alle sehen die Auswahl in der Lobby und oben im Spiel.
   schneller), ein Schutzschild 🛡️ (der nächste Fang prallt ab) oder
   Doppelpunkte ✨ für 10 Sekunden.
 
+## 👨‍👩‍👧 Eltern-Modus (optional)
+
+Für Familien gibt es einen eingebauten Eltern-Modus – komplett
+optional, ohne Konto, ohne Cloud, ohne Werbung. Ohne ihn spielt
+sich Wuselfang wie immer.
+
+- **Kinderprofile** mit eigener Figur, optionaler Kind-PIN
+  (gegen Geschwister) und Spielzeit-Guthaben in Minuten.
+- **Aufgaben verdienen Minuten:** Vorlagen wie „Zimmer aufräumen
+  +15 Min.“ oder eigene Aufgaben, einmalig/täglich/wöchentlich.
+  Das Kind markiert „Erledigt“, Eltern genehmigen per PIN
+  (oder Auto-Genehmigung / „Alle genehmigen“).
+- **Basiszeit + Tagesmaximum:** z. B. 10 Minuten pro Tag geschenkt,
+  mehr gibt es für Aufgaben – aber nie mehr als das Tagesmaximum.
+  Verdientes Guthaben verfällt nicht und wird nie als Strafe
+  gestrichen.
+- **Timer mit Warnungen** bei 5 und 1 Minute; die laufende Runde
+  wird immer zu Ende gespielt. Ist die Zeit leer, zeigt die App
+  freundlich die nächste Aufgabe statt nur „gesperrt“.
+- **Ehrlich:** Der Eltern-Modus steuert nur Wuselfang auf diesem
+  Gerät. Andere Apps oder Geräte begrenzt er nicht – dafür gibt
+  es Google Family Link. Alles bleibt lokal auf dem Handy.
+
+Einschalten: **Einstellungen → Eltern-Modus öffnen**, Eltern-PIN
+festlegen, Kind anlegen, Aufgaben verteilen. Konzept und
+Entscheidungen stehen in [`docs/ELTERN-MODUS.md`](docs/ELTERN-MODUS.md).
+
 ## 🛠️ Für Entwickler
 
 Native Android-App (Kotlin + Jetpack Compose, Canvas-Arena, keine

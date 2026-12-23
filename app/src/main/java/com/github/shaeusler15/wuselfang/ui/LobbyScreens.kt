@@ -86,6 +86,8 @@ fun HostScreen(
     onModeChange: (GameModeType) -> Unit = {},
     initialModifiers: ModifierSettings = ModifierSettings.NONE,
     onModifiersChange: (ModifierSettings) -> Unit = {},
+    /** Eltern-Modus: neue Runde nur mit Restspielzeit. */
+    canStartRound: () -> Boolean = { true },
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -132,7 +134,8 @@ fun HostScreen(
                 session.setModifiers(modifiers)
                 onModifiersChange(modifiers)
             },
-            onStart = session::startRound,
+            onStart = { if (canStartRound()) session.startRound() },
+            startEnabled = canStartRound(),
             onExit = onExit
         )
 
@@ -175,7 +178,8 @@ fun HostScreen(
             } else {
                 "Nochmal! 🐾"
             },
-            onAgain = session::startRound,
+            onAgain = { if (canStartRound()) session.startRound() },
+            againEnabled = canStartRound(),
             onSecondary = session::backToLobby,
             secondaryLabel = "Zur Lobby",
             onHome = onExit,
@@ -208,6 +212,7 @@ private fun HostLobby(
     onMode: (GameModeType) -> Unit,
     onModifiers: (ModifierSettings) -> Unit,
     onStart: () -> Unit,
+    startEnabled: Boolean = true,
     onExit: () -> Unit
 ) {
     val participants = state.players.size + state.botCount
@@ -384,15 +389,17 @@ private fun HostLobby(
         // Start immer unten erreichbar (Daumen-Zone).
         Button(
             onClick = onStart,
-            enabled = participants >= 2,
+            enabled = participants >= 2 && startEnabled,
             modifier = Modifier.fillMaxWidth().height(62.dp),
             shape = RoundedCornerShape(31.dp)
         ) {
             Text(
-                if (participants >= 2) {
-                    "Los geht's! ($participants Teilnehmer) 🐾"
-                } else {
-                    "Warte auf Mitspieler …"
+                when {
+                    !startEnabled ->
+                        "Spielzeit leer ⏰ – Aufgaben warten! ⭐"
+                    participants >= 2 ->
+                        "Los geht's! ($participants Teilnehmer) 🐾"
+                    else -> "Warte auf Mitspieler …"
                 },
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
@@ -415,6 +422,8 @@ fun JoinScreen(
     profile: PlayerProfile,
     feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
+    /** Eltern-Modus: neue Runde nur mit Restspielzeit. */
+    canStartRound: () -> Boolean = { true },
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -454,6 +463,18 @@ fun JoinScreen(
     }
 
     val state = currentSession.state
+    // Eltern-Modus: startet der Host eine neue Runde, obwohl die
+    // Spielzeit leer ist, verlässt das Kind freundlich das Spiel
+    // (die laufende Runde wurde immer zu Ende gespielt).
+    var previousPhase by remember { mutableStateOf<NetPhase?>(null) }
+    LaunchedEffect(state.phase) {
+        if (state.phase == NetPhase.RUNNING &&
+            previousPhase != NetPhase.RUNNING && !canStartRound()
+        ) {
+            onExit()
+        }
+        previousPhase = state.phase
+    }
     when (state.phase) {
         NetPhase.CONNECTING -> MessageScreen(
             title = "Verbinde … 📡",
@@ -502,7 +523,11 @@ fun JoinScreen(
             partyRound = state.partyRound,
             nextMode = state.nextMode,
             onAgain = null,
-            waitingText = "Warte, ob der Host nochmal startet … ⏳",
+            waitingText = if (canStartRound()) {
+                "Warte, ob der Host nochmal startet … ⏳"
+            } else {
+                "Spielzeit leer ⏰ – Aufgaben warten auf dich! ⭐"
+            },
             onHome = onExit,
             homeLabel = "Lobby verlassen"
         )

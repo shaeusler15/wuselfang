@@ -1,6 +1,6 @@
 # Wuselfang – Spezifikation
 
-Stand: 2026-12-23 (alle vier Spiel-Modifier erledigt, v0.6.0) · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
+Stand: 2026-12-23 (Eltern-/Kinder-Modus MVP, v0.7.0) · Arbeitstitel „Wuselfang“ (von Simon bestätigt) ·
 Ton: niedlich-kindlich (Simon, 2026-12-18) · SDLC Phase 1–3
 
 ## Phase 1: Discovery (Zusammenfassung)
@@ -141,6 +141,31 @@ Sounds/Haptik-Definitionen für die neuen Ereignisse stehen in
 Sternchen/Effekte) und Wiedergabe verdrahtet die UI noch. Nebel
 bleibt offen.
 
+### Eltern-/Kinder-Modus (v0.7.0, opt-in)
+
+Implementiert als MVP, Konzept + Challenge-Runden in
+`docs/ELTERN-MODUS.md`, iOS-Beratung in `docs/IOS.md`. Keine
+Monetarisierung, Normalspiel ohne Eltern-Modus unverändert,
+Netzwerk-Protokoll unverändert (Regel gilt nur auf dem eigenen
+Gerät).
+
+- Eltern-PIN (setzen/ändern, gesalzen gehasht, Fehlversuch-
+  Verzögerung), Kinderprofile (Name, Figur, Guthaben in Minuten,
+  optionale Kind-PIN, Basisminuten, Tagesmaximum, Verlauf).
+- Aufgaben: Vorlagen + eigene, Minutenwert, einmalig/täglich/
+  wöchentlich, Kind markiert erledigt, Eltern genehmigen/ablehnen,
+  Auto-Genehmigung pro Aufgabe, „Alle genehmigen“, +15-Minuten-
+  schenken und Korrektur.
+- Kind-Ansicht: Profilauswahl beim Start, Name/Figur aus Profil,
+  Guthaben + Aufgaben, freundlicher Aufgaben-Bildschirm bei
+  leerem Guthaben.
+- Session nur mit ≥ 5 Minuten effektivem Guthaben, neue Runde
+  solange > 0, laufende Runde immer zu Ende, Timer sekundenweise
+  (monotone Vordergrund-Zeit in Spiel-Screens), Warnungen 5/1 Min.
+- Tageswechsel: Basis einmal pro Tag, Verbrauch zurückgesetzt,
+  wiederkehrende Aufgaben wieder verfügbar. Persistenz lokal
+  (`data/ParentModeStore`, Kernlogik `core/ParentMode.kt`).
+
 ### Nicht-funktionale Anforderungen
 
 - Kein Internet, kein Konto, keine Cloud; alle Daten lokal.
@@ -152,8 +177,9 @@ bleibt offen.
 
 ### Out of Scope (V1)
 
-Online-Multiplayer über Internet, Accounts, Chat, iOS, Skins-Shop,
-globale Ranglisten.
+Online-Multiplayer über Internet, Accounts, Chat, iOS (Beratung in
+docs/IOS.md, Entscheidung offen), Skins-Shop, globale Ranglisten,
+Monetarisierung.
 
 ## Phase 3: Architecture & Design
 

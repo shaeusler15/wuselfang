@@ -1948,7 +1948,8 @@ fun ResultScreen(
     game: Game,
     onAgain: () -> Unit,
     onHome: () -> Unit,
-    feedback: FeedbackPlayer? = null
+    feedback: FeedbackPlayer? = null,
+    againEnabled: Boolean = true
 ) {
     ResultScreen(
         feedback = feedback,
@@ -1988,7 +1989,9 @@ fun ResultScreen(
     /** Party-Mix: bisherige Gesamtpunkte (für Gesamt-Platz live). */
     partyTotals: List<Pair<Int, Double>> = emptyList(),
     /** Party-Mix: angekündigter nächster Modus. */
-    nextMode: GameModeType? = null
+    nextMode: GameModeType? = null,
+    /** Eltern-Modus: neue Runde nur mit Restspielzeit (laufende immer zu Ende). */
+    againEnabled: Boolean = true
 ) {
     val ranking = entries
     val humanRank = ranking.indexOfFirst { it.isOwn } + 1
@@ -2083,12 +2086,20 @@ fun ResultScreen(
         if (onAgain != null) {
             Button(
                 onClick = onAgain,
+                enabled = againEnabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp),
                 shape = RoundedCornerShape(30.dp)
             ) {
-                Text(againLabel, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (againEnabled) {
+                        againLabel
+                    } else {
+                        "Spielzeit leer ⏰ – Aufgaben warten! ⭐"
+                    },
+                    fontSize = 20.sp, fontWeight = FontWeight.Bold
+                )
             }
         }
         if (onSecondary != null) {

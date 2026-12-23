@@ -51,6 +51,7 @@ import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Mouth
+import com.github.shaeusler15.wuselfang.core.ChildProfile
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
 import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.data.JoystickSide
@@ -73,7 +74,12 @@ fun ProfileScreen(
     onChange: (StoredProfile) -> Unit,
     onPlay: () -> Unit,
     onCreateGame: () -> Unit,
-    onJoinGame: () -> Unit
+    onJoinGame: () -> Unit,
+    /** Aktives Kinderprofil (Eltern-Modus), null = Normalspiel. */
+    child: ChildProfile? = null,
+    onOpenTasks: () -> Unit = {},
+    onSwitchChild: () -> Unit = {},
+    onOpenParentMode: () -> Unit = {}
 ) {
     var section by remember { mutableStateOf(ProfileSection.HOME) }
     // System-Zurück führt aus Unterbereichen zurück zum Start.
@@ -89,7 +95,11 @@ fun ProfileScreen(
             onOpenSection = { section = it },
             onPlay = onPlay,
             onCreateGame = onCreateGame,
-            onJoinGame = onJoinGame
+            onJoinGame = onJoinGame,
+            child = child,
+            onOpenTasks = onOpenTasks,
+            onSwitchChild = onSwitchChild,
+            onOpenParentMode = onOpenParentMode
         )
 
         ProfileSection.FIGURE -> FigureEditorScreen(
@@ -109,6 +119,7 @@ fun ProfileScreen(
             stored = stored,
             feedback = feedback,
             onChange = onChange,
+            onOpenParentMode = onOpenParentMode,
             onBack = { section = ProfileSection.HOME }
         )
     }
@@ -124,7 +135,11 @@ private fun ProfileHome(
     onOpenSection: (ProfileSection) -> Unit,
     onPlay: () -> Unit,
     onCreateGame: () -> Unit,
-    onJoinGame: () -> Unit
+    onJoinGame: () -> Unit,
+    child: ChildProfile? = null,
+    onOpenTasks: () -> Unit = {},
+    onSwitchChild: () -> Unit = {},
+    onOpenParentMode: () -> Unit = {}
 ) {
     val profile = stored.profile
     Column(
@@ -145,7 +160,7 @@ private fun ProfileHome(
             )
             // Versionsanzeige, damit klar ist, welche Version läuft.
             Text(
-                text = "v0.6.0",
+                text = "v0.7.0",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF5D5348),
@@ -167,10 +182,44 @@ private fun ProfileHome(
             FigurePreview(figure = profile.figure, modifier = Modifier.size(150.dp))
         }
 
+        if (child != null) {
+            BalanceBanner(child)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onOpenTasks,
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(26.dp)
+                ) {
+                    Text(
+                        "Meine Aufgaben ⭐", fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                OutlinedButton(
+                    onClick = onSwitchChild,
+                    modifier = Modifier.height(52.dp),
+                    shape = RoundedCornerShape(26.dp)
+                ) { Text("Kind wechseln") }
+                OutlinedButton(
+                    onClick = onOpenParentMode,
+                    modifier = Modifier.height(52.dp),
+                    shape = RoundedCornerShape(26.dp)
+                ) { Text("🔐") }
+            }
+        }
+
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (child != null) {
+                Text(
+                    text = "Hallo ${profile.name}! 👋",
+                    fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF3B2F2F),
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
             OutlinedTextField(
                 value = profile.name,
                 onValueChange = { newName ->
@@ -189,6 +238,7 @@ private fun ProfileHome(
                 shape = RoundedCornerShape(18.dp)
             ) {
                 Text("🎲 Zufall", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
             }
         }
 
@@ -551,6 +601,7 @@ private fun SettingsScreen(
     stored: StoredProfile,
     feedback: FeedbackPlayer?,
     onChange: (StoredProfile) -> Unit,
+    onOpenParentMode: () -> Unit = {},
     onBack: () -> Unit
 ) {
     Column(
@@ -607,9 +658,28 @@ private fun SettingsScreen(
             }
         )
 
+        SectionLabel("Eltern-Modus 👨‍👩‍👧")
+        Text(
+            "Optional: Kinderprofile, Aufgaben und Spielzeit-Minuten " +
+                "nur für Wuselfang auf diesem Gerät. Ohne Eltern-Modus " +
+                "spielt sich alles wie immer.",
+            fontSize = 14.sp,
+            color = Color(0xFF5D5348)
+        )
+        OutlinedButton(
+            onClick = onOpenParentMode,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(27.dp)
+        ) {
+            Text(
+                "Eltern-Modus öffnen 🔐", fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
         Spacer(modifier = Modifier.weight(1f))
         Text(
-            "Wuselfang v0.6.0 🐾",
+            "Wuselfang v0.7.0 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )
