@@ -1,0 +1,53 @@
+# Test-Abdeckung (v0.10.0 Test-Pipeline)
+
+Jede Funktion → welche Testart sie abdeckt. Grundsatz: Keine
+Doppelung – was Unit-Tests schon beweisen, wird im Emulator
+nicht nochmal geprüft; Emulator-Tests sind komplette
+Nutzer-Reisen durch die echte App.
+
+| Funktion | Unit | UI/Screenshot | Emulator-Reise |
+|---|---|---|---|
+| Modi (Klassisch/Infektion/Versteinern/Kronenklau/Bombenfangen/Party) | ✅ ModeTest, Sprint4Test, CombinationTest (alle Modi × alle 32 Extra-Kombis) | – | Training starten/abbrechen |
+| Extras (Schrumpfen/Freimal/Hindernisse/Power-ups/Naschen) | ✅ ModifierTest, SnackCameraTest, CombinationTest | Arena-Screenshots mit Naschen | – |
+| Naschen: Spawn/Punkte/Item klauen/Bots/Balance | ✅ SnackCameraTest inkl. 3-Seed-Simulation | Arena-Screenshots (Item-Träger, gefallenes Item) | – |
+| Kamera Totale/Nah dran/Schräg (+3D ab v0.11) | ✅ Transformation, Glättung, Minimap, Rand-Pfeile, Tilt-Projektion | Arena-Screenshots alle Kameras × 4 Größen | Kamera-Knopf im Spiel, Einstellung persistiert nach Neustart |
+| Tab-Navigation (Home/Album/Figur/Einstellungen, Wischen) | ✅ TabLogic (Reihenfolge/Wischen) | Home-Screenshots 4 Größen | Tabs antippen + Wischen |
+| Figur-Editor, Zufalls-Charakter, Fang-Effekte | ✅ FigureBoundsTest, RandomCharacterTest, CatchParticlesTest | – | Figur-Tab öffnen |
+| Stickeralbum/Tagesüberraschung/Familien-Woche | ✅ KidsTest, Nasch-Sticker in SnackCameraTest | – | Album-Tab öffnen |
+| Eltern-Modus (PIN, Profile, Aufgaben, Timer) | ✅ ParentModeTest (39 Tests) | – | Lücke: komplette Eltern-Reise (siehe unten) |
+| LAN-Protokoll (alt/neu, Modifier, Naschen) | ✅ ProtocolTest, ModifierProtocolTest, SnackProtocolTest | – | Lobby erstellen/verlassen |
+| LAN-Multiplayer (TCP, Join, Späteinsteiger, Party) | ✅ MultiplayerIntegrationTest, ModifierIntegrationTest | – | Lücke: echtes WLAN mit 2 Geräten (manuell) |
+| Bots (Stärke, Verhalten, Naschen) | ✅ BotSkillTest, SnackCameraTest | – | Training mit Bots |
+| Sounds/Haptik/Musik-Definitionen | ✅ SoundTest | – | – |
+| Steuerung (Floating/Fixed Joystick, Dash) | ✅ ControlsTest | – | – |
+| Responsive Layout (Handy/quer/Foldable) | ✅ ResponsiveTest | ✅ Screenshots Außendisplay/Handy/quer/aufgeklappt | Drehen = Activity-Recreate in Persistenz-Reise |
+| Einstellungen/Persistenz | ✅ ProfileStoreTest | – | Kamera-Einstellung nach Neustart |
+| Hintergründe | ✅ BackgroundTest | Home-Screenshots | – |
+| Live-Rang, Rundendauer | ✅ LiveRankTest, RoundTimeTest | – | – |
+
+## Wo läuft was?
+
+- **Unit-Tests** (`app/src/test`): bei jedem Push/PR in
+  GitHub Actions (`build`-Job), schlank (~1–2 Min).
+- **Emulator-Tests** (`app/src/androidTest`): Journeys +
+  Screenshots, nur bei Release (Tag/Version) oder manuell
+  per Workflow-Input `run_emulator` (`emulator`-Job,
+  API 34, Pixel 6). Screenshots als Artefakt
+  `wuselfang-screenshots` (14 Tage). Repo ist public,
+  Actions sind kostenlos; Laufzeit bleibt trotzdem schlank,
+  weil der Emulator nicht bei jedem Push startet.
+
+## Bekannte Lücken (ehrlich)
+
+- Komplette Eltern-Modus-Reise im Emulator (PIN setzen →
+  Kind anlegen → Aufgabe → genehmigen → spielen) ist noch
+  nicht als Journey gebaut; die Logik ist per Unit-Tests
+  abgedeckt.
+- Alle Modi bis zum Podium als UI-Reise fehlt (Rundendauer
+  min. 30 s × 5 Modi); Modus-Logik + Podium sind unit-
+  getestet, Training-Start/-Abbruch ist Journey.
+- Echtes WLAN-Multiplayer mit zwei Geräten (NSD-Discovery)
+  bleibt manueller Test – kein Emulator kann das ehrlich
+  abbilden.
+- Screenshots sind Anschauungs-Artefakte, kein Pixel-
+  Vergleich (Golden Files wären fragil bei Emoji-Fonts).

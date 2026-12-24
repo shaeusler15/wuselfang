@@ -179,6 +179,22 @@ als ✨), Rand-Pfeile zu Fängern/Bombe (rot) und Item-Trägern
 Rand-Pfeil), Tests in `SnackCameraTest`. Funktioniert Handy
 hoch/quer, Foldable auf/zu, alle Modi/Extras.
 
+Erweitert in v0.10.0: dritte Ansicht **Schräg 📐** (2,5D):
+Arena als gekippte Ellipse (`TiltProjection`, y-Stauchung
+0,62), Figuren/Bäume/Insel/Futter mit Tiefen-Maßstab
+(hinten 0,78×, vorne 1,13×), Tiefensortierung per y,
+Schatten; Simulation/Protokoll unverändert, pro Spieler,
+Kamera-Knopf schaltet reihum Totale → Nah dran → Schräg.
+Dazu **Tab-Navigation** unten wie Magic Sort (🏠 Home,
+🏆 Album, 🎨 Figur, ⚙️ Einstellungen ganz rechts, Wischen
+wechselt Tab, `core/Tabs.kt` + HorizontalPager;
+Spiel-Einstellungen/Eltern/Lobby/Spiel bleiben eigene
+Seiten mit Zurück unten) und **Test-Pipeline**:
+parametrisierte Kombinations-Unit-Tests (alle Modi × alle
+32 Extra-Kombis), Emulator-Journeys + Screenshot-Tests in
+4 Größen (Außendisplay/Handy/quer/aufgeklappt) nur bei
+Release/Bedarf, Abdeckungsliste `docs/TEST-COVERAGE.md`.
+
 ### Eltern-/Kinder-Modus (v0.7.0, opt-in)
 
 Implementiert als MVP, Konzept + Challenge-Runden in

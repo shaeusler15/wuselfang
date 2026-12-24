@@ -49,19 +49,25 @@ fun StickerAlbumScreen(
     todayEpochDay: Long,
     feedback: FeedbackPlayer?,
     onClaimDailyGift: () -> DailyGiftResult,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** Als Tab: keine eigene Zurück-Leiste (Tab-Leiste unten). */
+    inTab: Boolean = false
 ) {
     var giftResult by remember { mutableStateOf<DailyGiftResult?>(null) }
     val canClaim = progress.canClaimDailyGift(todayEpochDay)
 
     Box(modifier = Modifier.fillMaxSize()) {
         AdaptiveContent(
-            bottomBar = {
-                ThumbNavBar(
-                    onBack = onBack,
-                    primaryLabel = "Fertig ✓",
-                    onPrimary = onBack
-                )
+            bottomBar = if (inTab) {
+                null
+            } else {
+                {
+                    ThumbNavBar(
+                        onBack = onBack,
+                        primaryLabel = "Fertig ✓",
+                        onPrimary = onBack
+                    )
+                }
             }
         ) {
             Column(

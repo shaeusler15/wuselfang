@@ -1,0 +1,166 @@
+package com.github.shaeusler15.wuselfang.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+/**
+ * Parametrisierte Kombinations-Tests (v0.10.0 Test-Pipeline):
+ * Jeder Modus × jede Extra-Kombination × jede Kamera läuft
+ * eine kurze Bot-Runde ohne Crash und mit plausiblem Zustand.
+ * Deckt Wechselwirkungen ab, die Einzeltests nicht sehen.
+ */
+class CombinationTest {
+
+    private fun modeFor(type: GameModeType): GameMode = when (type) {
+        GameModeType.CLASSIC -> ClassicMode()
+        GameModeType.INFECTION -> InfectionMode()
+        GameModeType.FREEZE -> FreezeMode()
+        GameModeType.CROWN -> CrownMode()
+        GameModeType.BOMB -> BombMode()
+        GameModeType.PARTY -> ClassicMode()
+    }
+
+    @Test
+    fun `Alle Modi mal alle Extra-Kombinationen laufen`() {
+        var combos = 0
+        for (type in GameModeType.entries) {
+            if (type == GameModeType.PARTY) continue
+            for (mask in 0..31) {
+                val modifiers = ModifierSettings.fromMask(mask)
+                val players = (0 until 6).map {
+                    PlayerState(
+                        it, "Spieler$it", FigureConfig(),
+                        isBot = true
+                    )
+                }
+                val game = Game(
+                    players, modeFor(type), 90.0,
+                    Random(1000 + mask), modifiers = modifiers
+                )
+                val bots = BotController(Random(mask))
+                repeat(5 * 30) {
+                    game.step(
+                        1.0 / 30.0,
+                        bots.inputsFor(game, 1.0 / 30.0)
+                    )
+                }
+                assertTrue(
+                    "$type Maske $mask: Zeit läuft",
+                    game.time > 4.9
+                )
+                assertTrue(
+                    "$type Maske $mask: Punkte plausibel",
+                    game.players.all { it.score >= 0.0 }
+                )
+                assertTrue(
+                    "$type Maske $mask: Figuren im Feld",
+                    game.players.all {
+                        it.pos.length <= game.fieldRadius + 0.01
+                    }
+                )
+                if (modifiers.snacks) {
+                    assertTrue(
+                        "$type Maske $mask: Futter da",
+                        game.snacks.isNotEmpty()
+                    )
+                    assertTrue(
+                        game.snacks.count { it.kind.special } <= 1
+                    )
+                } else {
+                    assertTrue(game.snacks.isEmpty())
+                }
+                combos++
+            }
+        }
+        assertEquals(5 * 32, combos)
+    }
+
+    @Test
+    fun `Alle Kameras mal alle Modi Transformationen`() {
+        for (mode in CameraMode.entries) {
+            val view = CameraLogic.viewFor(
+                mode, Vec2(10.0, -5.0), 67.0,
+                screenWidthPx = 1080.0, screenHeightPx = 2400.0
+            )
+            val back = view.screenToWorld(
+                view.worldToScreen(Vec2(20.0, 30.0))
+            )
+            assertEquals(20.0, back.x, 0.001)
+            assertEquals(30.0, back.y, 0.001)
+            assertEquals(
+                mode,
+                CameraMode.fromStored(mode.name)
+            )
+        }
+        // Kamera-Knopf schaltet reihum durch alle Ansichten.
+        var current = CameraMode.TOTAL
+        val seen = mutableSetOf<CameraMode>()
+        repeat(CameraMode.entries.size) {
+            seen += current
+            current = current.toggled()
+        }
+        assertEquals(CameraMode.entries.toSet(), seen)
+        assertEquals(CameraMode.TOTAL, current)
+    }
+
+    @Test
+    fun `Schraeg Projektion umkehrbar und Tiefe monoton`() {
+        val scale = TiltProjection.scale(67.0, 1080.0, 2400.0)
+        for (world in listOf(
+            Vec2(0.0, 0.0), Vec2(50.0, -60.0), Vec2(-67.0, 67.0)
+        )) {
+            val back = TiltProjection.unproject(
+                TiltProjection.project(world, 1080.0, 2400.0, scale),
+                1080.0, 2400.0, scale
+            )
+            assertEquals(world.x, back.x, 0.001)
+            assertEquals(world.y, back.y, 0.001)
+        }
+        // Arena-Ellipse passt ins Bild (Hoch- und Querformat).
+        for ((w, h) in listOf(1080.0 to 2400.0, 2400.0 to 1080.0)) {
+            val s = TiltProjection.scale(67.0, w, h)
+            val right = TiltProjection.project(
+                Vec2(67.0, 0.0), w, h, s
+            )
+            val front = TiltProjection.project(
+                Vec2(0.0, 67.0), w, h, s
+            )
+            assertTrue(right.x <= w)
+            assertTrue(front.y <= h)
+        }
+        // Hinten kleiner, vorne größer.
+        val back = TiltProjection.depthScale(-67.0, 67.0)
+        val middle = TiltProjection.depthScale(0.0, 67.0)
+        val front = TiltProjection.depthScale(67.0, 67.0)
+        assertTrue(back < middle && middle < front)
+        assertTrue(back in 0.7..0.85)
+        assertTrue(front in 1.05..1.2)
+    }
+
+    @Test
+    fun `Tab Reihenfolge und Wischen`() {
+        assertEquals(
+            listOf(
+                MainTab.HOME, MainTab.ALBUM,
+                MainTab.FIGURE, MainTab.SETTINGS
+            ),
+            TabLogic.tabs
+        )
+        assertEquals(
+            MainTab.ALBUM, TabLogic.swiped(MainTab.HOME, 1)
+        )
+        assertEquals(
+            MainTab.HOME, TabLogic.swiped(MainTab.HOME, -1)
+        )
+        assertEquals(
+            MainTab.SETTINGS,
+            TabLogic.swiped(MainTab.SETTINGS, 1)
+        )
+        assertEquals(
+            MainTab.FIGURE,
+            TabLogic.swiped(MainTab.SETTINGS, -1)
+        )
+    }
+}

@@ -66,6 +66,7 @@ import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.CameraView
 import com.github.shaeusler15.wuselfang.core.FieldSnack
 import com.github.shaeusler15.wuselfang.core.SnackKind
+import com.github.shaeusler15.wuselfang.core.TiltProjection
 import com.github.shaeusler15.wuselfang.core.preferredInput
 import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.ControlSettings
@@ -936,7 +937,22 @@ fun ArenaCanvas(
                             screenWidthPx = size.width.toDouble(),
                             screenHeightPx = size.height.toDouble()
                         )
-                        val ownPx = view.worldToScreen(ownPos).toOffset()
+                        val ownPx = if (
+                            cameraModeState.value == CameraMode.TILT
+                        ) {
+                            TiltProjection.project(
+                                ownPos,
+                                size.width.toDouble(),
+                                size.height.toDouble(),
+                                TiltProjection.scale(
+                                    displayRadiusState.value,
+                                    size.width.toDouble(),
+                                    size.height.toDouble()
+                                )
+                            ).toOffset()
+                        } else {
+                            view.worldToScreen(ownPos).toOffset()
+                        }
                         val delta = position - ownPx
                         val full = min(size.width, size.height) * 0.22f
                         onTouchInputState.value(
@@ -971,12 +987,63 @@ fun ArenaCanvas(
             screenWidthPx = size.width.toDouble(),
             screenHeightPx = size.height.toDouble()
         )
-        val scale = view.scale.toFloat()
-        val center = view.worldToScreen(Vec2.ZERO).toOffset()
+        // Schräg (v0.10.0): Arena als gekippte Ellipse,
+        // Figuren hinten kleiner, vorne größer.
+        val tilt = cameraMode == CameraMode.TILT
+        val groundY = if (tilt) {
+            TiltProjection.Y_FACTOR.toFloat()
+        } else {
+            1f
+        }
+        val scale = if (tilt) {
+            TiltProjection.scale(
+                displayRadius,
+                size.width.toDouble(),
+                size.height.toDouble()
+            ).toFloat()
+        } else {
+            view.scale.toFloat()
+        }
+        val center = Offset(size.width / 2f, size.height / 2f)
         val fieldPx = fieldRadius.toFloat() * scale
         val displayPx = displayRadius.toFloat() * scale
 
-        fun toPx(pos: Vec2): Offset = view.worldToScreen(pos).toOffset()
+        fun toPx(pos: Vec2): Offset = if (tilt) {
+            TiltProjection.project(
+                pos, size.width.toDouble(),
+                size.height.toDouble(), scale.toDouble()
+            ).toOffset()
+        } else {
+            view.worldToScreen(pos).toOffset()
+        }
+
+        // Boden-Kreis (in Schrägansicht Ellipse).
+        fun groundCircle(
+            color: Color,
+            radius: Float,
+            at: Offset = center,
+            style: androidx.compose.ui.graphics.drawscope.DrawStyle? =
+                null
+        ) {
+            if (style == null) {
+                drawOval(
+                    color = color,
+                    topLeft = Offset(
+                        at.x - radius, at.y - radius * groundY
+                    ),
+                    size = Size(radius * 2f, radius * 2f * groundY)
+                )
+            } else {
+                drawOval(
+                    color = color,
+                    topLeft = Offset(
+                        at.x - radius, at.y - radius * groundY
+                    ),
+                    size = Size(radius * 2f, radius * 2f * groundY),
+                    style = style
+                )
+            }
+        }
 
         // Nah dran: außerhalb der Arena dunkler, damit der
         // Arena-Rand im Ausschnitt klar erkennbar bleibt.
@@ -990,30 +1057,27 @@ fun ArenaCanvas(
         // Wiese: weiche Farbfläche mit Ringen und hellem Rand-Glanz.
         // Immer in Basisgröße – das Schrumpfen legt danach eine
         // dunkle Schraffur über den verlorenen Außenring.
-        drawCircle(Color(0xFF8FD694).copy(alpha = 0.35f), displayPx * 1.045f, center)
-        drawCircle(Color(0xFF9BD97E), displayPx, center)
-        drawCircle(Color(0xFFAEE39A), displayPx * 0.72f, center)
-        drawCircle(Color(0xFF9BD97E), displayPx * 0.45f, center)
-        drawCircle(Color(0xFFAEE39A), displayPx * 0.2f, center)
-        drawCircle(
-            color = Color.White.copy(alpha = 0.10f),
-            radius = displayPx * 0.55f,
-            center = Offset(
+        groundCircle(
+            Color(0xFF8FD694).copy(alpha = 0.35f), displayPx * 1.045f
+        )
+        groundCircle(Color(0xFF9BD97E), displayPx)
+        groundCircle(Color(0xFFAEE39A), displayPx * 0.72f)
+        groundCircle(Color(0xFF9BD97E), displayPx * 0.45f)
+        groundCircle(Color(0xFFAEE39A), displayPx * 0.2f)
+        groundCircle(
+            Color.White.copy(alpha = 0.10f),
+            displayPx * 0.55f,
+            Offset(
                 center.x - displayPx * 0.25f,
-                center.y - displayPx * 0.3f
+                center.y - displayPx * 0.3f * groundY
             )
         )
-        drawCircle(
-            color = Color.White,
-            radius = displayPx,
-            center = center,
-            style = Stroke(width = 5f)
+        groundCircle(
+            Color.White, displayPx, center, Stroke(width = 5f)
         )
-        drawCircle(
-            color = Color(0xFF57A773),
-            radius = displayPx,
-            center = center,
-            style = Stroke(width = 2.5f)
+        groundCircle(
+            Color(0xFF57A773), displayPx, center,
+            Stroke(width = 2.5f)
         )
 
         val flowerColors = listOf(Color(0xFFFFAFCC), Color(0xFFFFD93D), Color.White)
@@ -1070,14 +1134,18 @@ fun ArenaCanvas(
                 fillType = PathFillType.EvenOdd
                 addOval(
                     Rect(
-                        center.x - displayPx, center.y - displayPx,
-                        center.x + displayPx, center.y + displayPx
+                        center.x - displayPx,
+                        center.y - displayPx * groundY,
+                        center.x + displayPx,
+                        center.y + displayPx * groundY
                     )
                 )
                 addOval(
                     Rect(
-                        center.x - fieldPx, center.y - fieldPx,
-                        center.x + fieldPx, center.y + fieldPx
+                        center.x - fieldPx,
+                        center.y - fieldPx * groundY,
+                        center.x + fieldPx,
+                        center.y + fieldPx * groundY
                     )
                 )
             }
@@ -1103,34 +1171,25 @@ fun ArenaCanvas(
                 }
             }
             // Alter Rand nur noch blass, neuer Rand pulsiert rot.
-            drawCircle(
-                color = Color.White.copy(alpha = 0.35f),
-                radius = displayPx,
-                center = center,
-                style = Stroke(width = 3f)
+            groundCircle(
+                Color.White.copy(alpha = 0.35f), displayPx,
+                center, Stroke(width = 3f)
             )
             val edgePulse = (0.72 + 0.28 * sin(time * 4.0)).toFloat()
-            drawCircle(
-                color = Color(0xFFE63946).copy(alpha = 0.18f),
-                radius = fieldPx - 7f,
-                center = center,
-                style = Stroke(width = 12f)
+            groundCircle(
+                Color(0xFFE63946).copy(alpha = 0.18f),
+                fieldPx - 7f, center, Stroke(width = 12f)
             )
-            drawCircle(
-                color = Color.White,
-                radius = fieldPx,
-                center = center,
-                style = Stroke(width = 7f)
+            groundCircle(
+                Color.White, fieldPx, center, Stroke(width = 7f)
             )
-            drawCircle(
-                color = Color(0xFFE63946).copy(alpha = edgePulse),
-                radius = fieldPx,
-                center = center,
-                style = Stroke(width = 3.5f)
+            groundCircle(
+                Color(0xFFE63946).copy(alpha = edgePulse),
+                fieldPx, center, Stroke(width = 3.5f)
             )
         }
 
-        val playerPx = Balance.PLAYER_RADIUS.toFloat() * scale
+        val basePlayerPx = Balance.PLAYER_RADIUS.toFloat() * scale
         val nameStyle = TextStyle(
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
@@ -1154,19 +1213,28 @@ fun ArenaCanvas(
                 textMeasurer = textMeasurer
             )
         }
-        obstacles.forEachIndexed { index, obstacle ->
-            drawObstacle(
-                obstacle = obstacle,
-                index = index,
-                toPx = { pos -> toPx(pos) },
-                scale = scale
-            )
+        // Schräg: Bäume/Insel/Sternchen mit Tiefen-Maßstab,
+        // ihre Höhe (Stamm/Krone/Palme) wirkt dann räumlich.
+        fun depthScaleAt(worldY: Double): Float = scale * if (tilt) {
+            TiltProjection.depthScale(worldY, displayRadius)
+                .toFloat()
+        } else {
+            1f
         }
+        obstacles.sortedBy { it.pos.y }
+            .forEachIndexed { index, obstacle ->
+                drawObstacle(
+                    obstacle = obstacle,
+                    index = index,
+                    toPx = { pos -> toPx(pos) },
+                    scale = depthScaleAt(obstacle.pos.y)
+                )
+            }
         if (powerUp != null && powerUp.remainingSeconds > 0.0) {
             drawFieldPowerUp(
                 powerUp = powerUp,
                 toPx = { pos -> toPx(pos) },
-                scale = scale,
+                scale = depthScaleAt(powerUp.pos.y),
                 time = time,
                 density = density,
                 textMeasurer = textMeasurer
@@ -1181,7 +1249,8 @@ fun ArenaCanvas(
                 continue
             }
             drawSnack(
-                snack, { pos -> toPx(pos) }, scale, time,
+                snack, { pos -> toPx(pos) },
+                depthScaleAt(snack.pos.y), time,
                 density, textMeasurer
             )
         }
@@ -1199,9 +1268,17 @@ fun ArenaCanvas(
                 .firstOrNull { it.targetId == player.id }
                 ?.frame(effectTime)
             val squash = effectFrame?.squash?.toFloat() ?: 1f
-            val shakePx = (effectFrame?.shakeX?.toFloat() ?: 0f) * playerPx
+            val shakePx = (effectFrame?.shakeX?.toFloat() ?: 0f) * basePlayerPx
             val basePx = toPx(player.pos)
             val px = Offset(basePx.x + shakePx, basePx.y)
+            // Schräg: hinten kleiner, vorne größer.
+            val playerPx = basePlayerPx * if (tilt) {
+                TiltProjection.depthScale(
+                    player.pos.y, displayRadius
+                ).toFloat()
+            } else {
+                1f
+            }
             val figurePx = playerPx * squash
 
             // Schatten
@@ -1572,8 +1649,8 @@ fun ArenaCanvas(
         drawCatchEffects(
             effects = effects,
             nowSeconds = effectTime,
-            playerPx = playerPx,
-            fontSizeSp = playerPx / density * 0.95f,
+            playerPx = basePlayerPx,
+            fontSizeSp = basePlayerPx / density * 0.95f,
             textMeasurer = textMeasurer,
             toPx = { pos -> toPx(pos) }
         )
@@ -1583,8 +1660,8 @@ fun ArenaCanvas(
         drawModifierBursts(
             bursts = modifierBursts,
             nowSeconds = burstTime,
-            playerPx = playerPx,
-            fontSizeSp = playerPx / density * 0.95f,
+            playerPx = basePlayerPx,
+            fontSizeSp = basePlayerPx / density * 0.95f,
             textMeasurer = textMeasurer,
             toPx = { pos -> toPx(pos) },
             playerPositions = players.associate { it.id to it.pos }
@@ -1607,7 +1684,7 @@ fun ArenaCanvas(
             val layout = textMeasurer.measure(
                 AnnotatedString(popup.text),
                 TextStyle(
-                    fontSize = (playerPx / density * 0.95f).sp,
+                    fontSize = (basePlayerPx / density * 0.95f).sp,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF2E7D4F).copy(alpha = alpha),
                     shadow = Shadow(
@@ -1621,8 +1698,8 @@ fun ArenaCanvas(
                 layout,
                 topLeft = Offset(
                     base.x - layout.size.width / 2f,
-                    base.y - playerPx * 2.5f -
-                        (age * playerPx * 1.1).toFloat()
+                    base.y - basePlayerPx * 2.5f -
+                        (age * basePlayerPx * 1.1).toFloat()
                 )
             )
         }

@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
@@ -42,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +59,8 @@ import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.DailyGiftResult
 import com.github.shaeusler15.wuselfang.core.KidProgress
 import com.github.shaeusler15.wuselfang.core.KidSayings
+import com.github.shaeusler15.wuselfang.core.MainTab
+import com.github.shaeusler15.wuselfang.core.TabLogic
 import com.github.shaeusler15.wuselfang.core.Sticker
 import com.github.shaeusler15.wuselfang.core.ControlMode
 import com.github.shaeusler15.wuselfang.core.ControlSettings
@@ -106,58 +111,109 @@ fun ProfileScreen(
         DailyGiftResult(kidProgress, sticker = null)
     }
 ) {
-    var section by remember { mutableStateOf(ProfileSection.HOME) }
-    // System-Zurück führt aus Unterbereichen zurück zum Start.
-    BackHandler(enabled = section != ProfileSection.HOME) {
-        section = ProfileSection.HOME
+    // Tab-Navigation wie Magic Sort (v0.10.0): Home, Album,
+    // Figur, Einstellungen ganz rechts; Wischen wechselt den
+    // Tab. Spiel-Einstellungen bleiben eigene Seite mit
+    // Zurück unten (Unterbereich).
+    val pagerState = rememberPagerState(
+        pageCount = { TabLogic.tabs.size }
+    )
+    var gameSettingsOpen by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun goTab(tab: MainTab) {
+        scope.launch {
+            pagerState.animateScrollToPage(TabLogic.indexOf(tab))
+        }
+    }
+    BackHandler(enabled = gameSettingsOpen) {
+        gameSettingsOpen = false
+    }
+    BackHandler(
+        enabled = !gameSettingsOpen && pagerState.currentPage != 0
+    ) {
+        goTab(MainTab.HOME)
     }
 
-    when (section) {
-        ProfileSection.HOME -> ProfileHome(
-            stored = stored,
-            feedback = feedback,
-            onChange = onChange,
-            onOpenSection = { section = it },
-            onPlay = onPlay,
-            onCreateGame = onCreateGame,
-            onJoinGame = onJoinGame,
-            child = child,
-            onOpenTasks = onOpenTasks,
-            onSwitchChild = onSwitchChild,
-            onOpenParentMode = onOpenParentMode,
-            kidProgress = kidProgress,
-            todayEpochDay = todayEpochDay
-        )
-
-        ProfileSection.FIGURE -> FigureEditorScreen(
-            stored = stored,
-            feedback = feedback,
-            child = child,
-            onChange = onChange,
-            onBack = { section = ProfileSection.HOME }
-        )
-
-        ProfileSection.GAME -> GameSettingsScreen(
+    if (gameSettingsOpen) {
+        GameSettingsScreen(
             stored = stored,
             onChange = onChange,
-            onBack = { section = ProfileSection.HOME }
+            onBack = { gameSettingsOpen = false }
         )
+        return
+    }
 
-        ProfileSection.ALBUM -> StickerAlbumScreen(
-            progress = kidProgress,
-            familyWeek = familyWeek,
-            todayEpochDay = todayEpochDay,
-            feedback = feedback,
-            onClaimDailyGift = onClaimDailyGift,
-            onBack = { section = ProfileSection.HOME }
-        )
+    Column(modifier = Modifier.fillMaxSize()) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f),
+            beyondViewportPageCount = 1
+        ) { page ->
+            when (TabLogic.tabAt(page)) {
+                MainTab.HOME -> ProfileHome(
+                    stored = stored,
+                    feedback = feedback,
+                    onChange = onChange,
+                    onOpenSection = { section ->
+                        when (section) {
+                            ProfileSection.FIGURE ->
+                                goTab(MainTab.FIGURE)
+                            ProfileSection.ALBUM ->
+                                goTab(MainTab.ALBUM)
+                            ProfileSection.SETTINGS ->
+                                goTab(MainTab.SETTINGS)
+                            ProfileSection.GAME ->
+                                gameSettingsOpen = true
+                            ProfileSection.HOME ->
+                                goTab(MainTab.HOME)
+                        }
+                    },
+                    onPlay = onPlay,
+                    onCreateGame = onCreateGame,
+                    onJoinGame = onJoinGame,
+                    child = child,
+                    onOpenTasks = onOpenTasks,
+                    onSwitchChild = onSwitchChild,
+                    onOpenParentMode = onOpenParentMode,
+                    kidProgress = kidProgress,
+                    todayEpochDay = todayEpochDay
+                )
 
-        ProfileSection.SETTINGS -> SettingsScreen(
-            stored = stored,
-            feedback = feedback,
-            onChange = onChange,
-            onOpenParentMode = onOpenParentMode,
-            onBack = { section = ProfileSection.HOME }
+                MainTab.ALBUM -> StickerAlbumScreen(
+                    progress = kidProgress,
+                    familyWeek = familyWeek,
+                    todayEpochDay = todayEpochDay,
+                    feedback = feedback,
+                    onClaimDailyGift = onClaimDailyGift,
+                    onBack = { goTab(MainTab.HOME) },
+                    inTab = true
+                )
+
+                MainTab.FIGURE -> FigureEditorScreen(
+                    stored = stored,
+                    feedback = feedback,
+                    child = child,
+                    onChange = onChange,
+                    onBack = { goTab(MainTab.HOME) },
+                    inTab = true
+                )
+
+                MainTab.SETTINGS -> SettingsScreen(
+                    stored = stored,
+                    feedback = feedback,
+                    onChange = onChange,
+                    onOpenParentMode = onOpenParentMode,
+                    onBack = { goTab(MainTab.HOME) },
+                    inTab = true
+                )
+            }
+        }
+        MainTabBar(
+            selected = TabLogic.tabAt(pagerState.currentPage),
+            onSelect = { tab ->
+                feedback?.play(SoundId.CLICK)
+                goTab(tab)
+            }
         )
     }
 }
@@ -195,7 +251,7 @@ private fun ProfileHome(
             large = true,
             trailing = {
                 Text(
-                    text = "v0.8.0",
+                    text = "v0.10.0",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF5D5348)
@@ -586,7 +642,9 @@ private fun FigureEditorScreen(
     feedback: FeedbackPlayer?,
     onChange: (StoredProfile) -> Unit,
     onBack: () -> Unit,
-    child: ChildProfile? = null
+    child: ChildProfile? = null,
+    /** Als Tab: keine eigene Zurück-Leiste (Tab-Leiste unten). */
+    inTab: Boolean = false
 ) {
     val profile = stored.profile
     val figure = profile.figure
@@ -747,12 +805,16 @@ Spacer(modifier = Modifier.height(4.dp))
             // Foldable/Tablet/quer: Vorschau links, Optionen rechts.
             AdaptiveContent(
                 twoColumn = true,
-                bottomBar = {
-                    ThumbNavBar(
-                        onBack = onBack,
-                        primaryLabel = "Fertig ✓",
-                        onPrimary = onBack
-                    )
+                bottomBar = if (inTab) {
+                    null
+                } else {
+                    {
+                        ThumbNavBar(
+                            onBack = onBack,
+                            primaryLabel = "Fertig ✓",
+                            onPrimary = onBack
+                        )
+                    }
                 }
             ) {
                 Column(
@@ -803,12 +865,16 @@ Spacer(modifier = Modifier.height(4.dp))
             }
         } else {
             AdaptiveContent(
-                bottomBar = {
-                    ThumbNavBar(
-                        onBack = onBack,
-                        primaryLabel = "Fertig ✓",
-                        onPrimary = onBack
-                    )
+                bottomBar = if (inTab) {
+                    null
+                } else {
+                    {
+                        ThumbNavBar(
+                            onBack = onBack,
+                            primaryLabel = "Fertig ✓",
+                            onPrimary = onBack
+                        )
+                    }
                 }
             ) {
                 Column(
@@ -959,15 +1025,21 @@ private fun SettingsScreen(
     feedback: FeedbackPlayer?,
     onChange: (StoredProfile) -> Unit,
     onOpenParentMode: () -> Unit = {},
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** Als Tab: keine eigene Zurück-Leiste (Tab-Leiste unten). */
+    inTab: Boolean = false
 ) {
     AdaptiveContent(
-        bottomBar = {
-            ThumbNavBar(
-                onBack = onBack,
-                primaryLabel = "Fertig ✓",
-                onPrimary = onBack
-            )
+        bottomBar = if (inTab) {
+            null
+        } else {
+            {
+                ThumbNavBar(
+                    onBack = onBack,
+                    primaryLabel = "Fertig ✓",
+                    onPrimary = onBack
+                )
+            }
         }
     ) {
     Column(
@@ -1096,10 +1168,13 @@ private fun SettingsScreen(
 
         SettingsGroup(
             icon = "📷", title = "Kamera",
-            subtitle = if (stored.cameraMode == CameraMode.CLOSE) {
-                "Nah dran 🔍 – Kamera fährt mit deiner Figur mit"
-            } else {
-                "Totale 🗺️ – ganze Arena sichtbar"
+            subtitle = when (stored.cameraMode) {
+                CameraMode.CLOSE ->
+                    "Nah dran 🔍 – Kamera fährt mit deiner Figur mit"
+                CameraMode.TILT ->
+                    "Schräg 📐 – Arena gekippt wie eine Wiese"
+                CameraMode.TOTAL ->
+                    "Totale 🗺️ – ganze Arena sichtbar"
             }
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1121,10 +1196,21 @@ private fun SettingsScreen(
                     },
                     label = { Text("🔍 Nah dran") }
                 )
+                FilterChip(
+                    selected = stored.cameraMode == CameraMode.TILT,
+                    onClick = {
+                        onChange(
+                            stored.copy(cameraMode = CameraMode.TILT)
+                        )
+                    },
+                    label = { Text("📐 Schräg") }
+                )
             }
             Text(
                 "Nah dran zoomt auf deine Figur wie bei " +
                     "slither.io – mit Minimap und Rand-Pfeilen. " +
+                    "Schräg kippt die Arena wie eine Wiese: " +
+                    "hinten kleiner, vorne größer. " +
                     "Jeder Spieler stellt es für sich ein, auch " +
                     "mitten im Spiel über den Kamera-Knopf unten.",
                 fontSize = 14.sp,
@@ -1293,7 +1379,7 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Wuselfang v0.9.0 🐾",
+            "Wuselfang v0.10.0 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )

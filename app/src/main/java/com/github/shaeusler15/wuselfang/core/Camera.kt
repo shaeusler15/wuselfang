@@ -16,12 +16,14 @@ import kotlin.math.exp
  */
 enum class CameraMode(val label: String, val emoji: String) {
     TOTAL("Totale", "🗺️"),
-    CLOSE("Nah dran", "🔍");
+    CLOSE("Nah dran", "🔍"),
+    /** 2,5D-Schrägansicht (v0.10.0): Arena gekippt. */
+    TILT("Schräg", "📐");
 
     val displayName: String get() = "$label $emoji"
 
-    fun toggled(): CameraMode =
-        if (this == TOTAL) CLOSE else TOTAL
+    /** Knopf im Spiel schaltet reihum durch alle Ansichten. */
+    fun toggled(): CameraMode = entries[(ordinal + 1) % entries.size]
 
     companion object {
         /** Standard bleibt die Totale (bisheriges Spiel). */
@@ -112,6 +114,12 @@ object CameraLogic {
             ownPos, closeViewRadius(baseFieldRadius),
             screenWidthPx, screenHeightPx
         )
+        // Schräg zeigt wie die Totale die ganze Arena, nur
+        // gekippt projiziert (siehe TiltProjection).
+        CameraMode.TILT -> CameraView(
+            Vec2.ZERO, baseFieldRadius.coerceAtLeast(1.0),
+            screenWidthPx, screenHeightPx
+        )
     }
 
     /**
@@ -187,5 +195,68 @@ object CameraLogic {
             (0.5 + pos.x / (2.0 * radius)).coerceIn(0.0, 1.0),
             (0.5 + pos.y / (2.0 * radius)).coerceIn(0.0, 1.0)
         )
+    }
+}
+
+/**
+ * 2,5D-Schrägansicht (v0.10.0): Die Arena wird wie eine
+ * gekippte Wiese projiziert – hinten (negatives y) kleiner
+ * und höher im Bild, vorne größer. Reine Projektion, die
+ * Simulation bleibt unverändert 2D.
+ */
+object TiltProjection {
+
+    /** Stauchung der y-Achse (1 = Totale, 0 = flach). */
+    const val Y_FACTOR = 0.62
+
+    /**
+     * Maßstab für die gekippte Arena: Im Querformat darf die
+     * Ellipse breiter werden, weil sie flacher ist.
+     */
+    fun scale(
+        baseFieldRadius: Double,
+        screenWidthPx: Double,
+        screenHeightPx: Double
+    ): Double {
+        val radius = baseFieldRadius.coerceAtLeast(1.0) * 1.02
+        val byWidth = (screenWidthPx / 2.0) / radius
+        val byHeight = (screenHeightPx / 2.0) / (radius * Y_FACTOR)
+        return minOf(byWidth, byHeight)
+    }
+
+    /** Welt → Bildschirm-Pixel in der Schrägansicht. */
+    fun project(
+        pos: Vec2,
+        screenWidthPx: Double,
+        screenHeightPx: Double,
+        scale: Double
+    ): Vec2 = Vec2(
+        screenWidthPx / 2.0 + pos.x * scale,
+        screenHeightPx / 2.0 + pos.y * scale * Y_FACTOR
+    )
+
+    /** Bildschirm-Pixel → Welt (Umkehrung, für Touch). */
+    fun unproject(
+        screenPos: Vec2,
+        screenWidthPx: Double,
+        screenHeightPx: Double,
+        scale: Double
+    ): Vec2 {
+        val safeScale = scale.coerceAtLeast(1e-9)
+        return Vec2(
+            (screenPos.x - screenWidthPx / 2.0) / safeScale,
+            (screenPos.y - screenHeightPx / 2.0) /
+                (safeScale * Y_FACTOR)
+        )
+    }
+
+    /**
+     * Tiefen-Maßstab einer Figur: hinten ~0,78×, vorne ~1,13×
+     * (linear über den Feldradius, geklemmt).
+     */
+    fun depthScale(worldY: Double, baseFieldRadius: Double): Double {
+        val radius = baseFieldRadius.coerceAtLeast(1.0)
+        val t = ((worldY / radius) + 1.0) / 2.0
+        return 0.78 + 0.35 * t.coerceIn(0.0, 1.0)
     }
 }

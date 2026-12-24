@@ -1,0 +1,135 @@
+package com.github.shaeusler15.wuselfang
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.FigureConfig
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
+import com.github.shaeusler15.wuselfang.core.Role
+import com.github.shaeusler15.wuselfang.core.SnackKind
+import com.github.shaeusler15.wuselfang.core.Vec2
+import com.github.shaeusler15.wuselfang.data.StoredProfile
+import com.github.shaeusler15.wuselfang.ui.ArenaCanvas
+import com.github.shaeusler15.wuselfang.ui.ProfileScreen
+import com.github.shaeusler15.wuselfang.ui.RenderPlayer
+import com.github.shaeusler15.wuselfang.ui.RenderSnack
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Screenshot-Tests (v0.10.0): Home + Arena (Totale/Nah dran/
+ * Schräg) in vier Größen – Außendisplay, Handy, quer,
+ * aufgeklappt. Bilder landen als CI-Artefakt zum Anschauen,
+ * sie sind kein Pixel-Vergleich (kein fragiles Golden-File).
+ */
+class ScreenshotTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val sizes = listOf(
+        "aussendisplay" to (360 to 420),
+        "handy" to (400 to 800),
+        "quer" to (800 to 400),
+        "aufgeklappt" to (800 to 720)
+    )
+
+    private fun save(name: String) {
+        val bitmap = composeRule.onRoot().captureToImage()
+            .asAndroidBitmap()
+        val context = InstrumentationRegistry
+            .getInstrumentation().targetContext
+        val dir = File(
+            context.getExternalFilesDir(null), "screenshots"
+        )
+        dir.mkdirs()
+        FileOutputStream(File(dir, "$name.png")).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+    }
+
+    @Test
+    fun homeInVierGroessen() {
+        for ((label, size) in sizes) {
+            composeRule.setContent {
+                Box(Modifier.size(size.first.dp, size.second.dp)) {
+                    ProfileScreen(
+                        stored = StoredProfile(),
+                        onChange = {},
+                        onPlay = {},
+                        onCreateGame = {},
+                        onJoinGame = {}
+                    )
+                }
+            }
+            composeRule.waitForIdle()
+            save("home-$label")
+        }
+    }
+
+    @Test
+    fun arenaKamerasInVierGroessen() {
+        val players = listOf(
+            RenderPlayer(
+                0, "Simon", FigureConfig(), Vec2(0.0, 10.0),
+                Vec2.ZERO, Role.RUNNER, immune = false,
+                carriedTreat = SnackKind.CAKE
+            ),
+            RenderPlayer(
+                1, "Bot", FigureConfig(), Vec2(-25.0, -20.0),
+                Vec2.ZERO, Role.CATCHER, immune = false
+            ),
+            RenderPlayer(
+                2, "Wusel", FigureConfig(), Vec2(30.0, -35.0),
+                Vec2.ZERO, Role.RUNNER, immune = false
+            )
+        )
+        val snacks = listOf(
+            RenderSnack(1, Vec2(8.0, 0.0), SnackKind.BERRY, 20.0),
+            RenderSnack(2, Vec2(-12.0, 18.0), SnackKind.COOKIE, 20.0),
+            RenderSnack(
+                3, Vec2(18.0, -12.0), SnackKind.GOLD_BERRY, 12.0,
+                dropped = true
+            )
+        )
+        for (camera in CameraMode.entries) {
+            for ((label, size) in sizes) {
+                composeRule.setContent {
+                    Box(
+                        Modifier.size(size.first.dp, size.second.dp)
+                    ) {
+                        ArenaCanvas(
+                            players = players,
+                            fieldRadius = 67.0,
+                            baseFieldRadius = 67.0,
+                            time = 10.0,
+                            ownId = 0,
+                            inputVector = Vec2.ZERO,
+                            onTouchInput = {},
+                            modifiers = ModifierSettings(snacks = true),
+                            snacks = snacks,
+                            cameraMode = camera,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+                composeRule.waitForIdle()
+                save(
+                    "arena-${camera.name.lowercase()}-$label"
+                )
+            }
+        }
+    }
+}

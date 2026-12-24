@@ -82,3 +82,11 @@ entschieden von einer reinen Funktion
   aufgehellt (Arena ist Fokus).
 
 Mehr wird erst mal nicht optimiert.
+
+- **Tab-Leiste** (v0.10.0): unten volle Fensterbreite,
+  🏠 Home links, 🏆 Album, 🎨 Figur, ⚙️ Einstellungen ganz
+  rechts (Foldable: Home/Einstellungen bei den Daumen).
+  Wischen wechselt den Tab (HorizontalPager); Slider und
+  vertikales Scrollen in den Tabs bleiben bedienbar.
+  Unterbereiche (Spiel-Einstellungen, Eltern, Lobby, Spiel)
+  sind eigene Seiten mit Zurück unten, ohne Tab-Leiste.

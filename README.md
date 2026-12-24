@@ -183,6 +183,12 @@ eine **Minimap** oben links in der Arena (alle Spieler als Punkte,
 Fänger rot, Item-Träger golden, du weiß umringt) und **Rand-Pfeile**
 zu Fängern und Item-Trägern außerhalb des Bildes. Die Einstellung
 gilt nur für dein Handy, alle anderen sehen ihre eigene Ansicht.
+**Schräg 📐** kippt die Arena wie eine Wiese (2,5D): hinten sind
+die Figuren kleiner, vorne größer, Bäume und Insel haben Höhe.
+
+Unten gibt es eine **Tab-Leiste** wie bei Magic Sort: 🏠 Home,
+🏆 Album, 🎨 Figur und ⚙️ Einstellungen ganz rechts – antippen
+oder wischen wechselt den Tab.
 
 ## 👨‍👩‍👧 Eltern-Modus (optional)
 
