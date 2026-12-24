@@ -638,10 +638,11 @@ data class FeedbackSettings(
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
     /**
-     * Leise Menü-Musik (v0.8.0): Default dezent an,
-     * abschaltbar; im Spiel aus. Nur mit Sounds an.
+     * Leise Menü-Musik (v0.8.0): seit v0.12.2 standardmäßig
+     * AUS (Simons Wunsch), in Einstellungen einschaltbar;
+     * im Spiel aus. Nur mit Sounds an.
      */
-    val musicEnabled: Boolean = true
+    val musicEnabled: Boolean = false
 )
 
 /**

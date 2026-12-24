@@ -498,3 +498,9 @@ Modi bis zum Podium als Journey.
   Abstand 8 statt 10 dp – prozentual weniger
   Bildschirmhöhe, Touch-Ziel bleibt ≥ 48 dp, federnder
   Look und Daumenzone unverändert.
+- Zufall-Schutz: 🎲 auf Home und im Figur-Editor fragt
+  erst („Figur wirklich zufällig ändern? …“,
+  Abbrechen/Ändern), danach „Rückgängig“ für die alte
+  Figur. Hintergrundmusik standardmäßig aus (einmalige
+  Migration schaltet sie aus, danach zählt die eigene
+  Einstellung; Schalter bleibt in den Einstellungen).

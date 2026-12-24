@@ -108,6 +108,20 @@ class ProfileStore(context: Context) {
                 .putBoolean(KEY_JOYSTICK_RIGHT_MIGRATION, true)
                 .apply()
         }
+        // Einmalige Migration (v0.12.2): Hintergrundmusik
+        // standardmäßig aus. Danach zählt die eigene
+        // Einstellung im Menü wieder ganz normal.
+        val musicMigrationDone =
+            prefs.getBoolean(KEY_MUSIC_OFF_MIGRATION, false)
+        val musicEnabled = if (musicMigrationDone) {
+            prefs.getBoolean(KEY_MUSIC_ENABLED, false)
+        } else {
+            prefs.edit()
+                .putBoolean(KEY_MUSIC_ENABLED, false)
+                .putBoolean(KEY_MUSIC_OFF_MIGRATION, true)
+                .apply()
+            false
+        }
         return StoredProfile(
         profile = loadProfile(),
         joystickSide = joystickSide,
@@ -123,7 +137,7 @@ class ProfileStore(context: Context) {
         feedback = FeedbackSettings(
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
             vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true),
-            musicEnabled = prefs.getBoolean(KEY_MUSIC_ENABLED, true)
+            musicEnabled = musicEnabled
         ),
         // Modifier-Maske: fehlend/kaputt = keine Modifier.
         modifiers = ModifierSettings.fromMask(
@@ -249,6 +263,7 @@ class ProfileStore(context: Context) {
         const val KEY_SOUND_ENABLED = "sound_enabled"
         const val KEY_VIBRATION_ENABLED = "vibration_enabled"
         const val KEY_MUSIC_ENABLED = "music_enabled"
+    const val KEY_MUSIC_OFF_MIGRATION = "music_off_migration_v0122"
         const val KEY_MODIFIER_MASK = "modifier_mask"
         const val KEY_CONTROL_MODE = "control_mode"
         const val KEY_CONTROL_SENSITIVITY = "control_sensitivity"

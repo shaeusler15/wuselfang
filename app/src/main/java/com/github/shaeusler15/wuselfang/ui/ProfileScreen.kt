@@ -30,7 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -282,6 +284,26 @@ private fun ProfileHome(
     onDismissSessionSummary: () -> Unit = {}
 ) {
     val profile = stored.profile
+    // Zufall-Schutz (v0.12.2): erst fragen, danach Undo.
+    var showRandomConfirm by remember { mutableStateOf(false) }
+    var randomUndo by remember {
+        mutableStateOf<com.github.shaeusler15.wuselfang.core.RandomUndo?>(null)
+    }
+    if (showRandomConfirm) {
+        RandomConfirmDialog(
+            onCancel = { showRandomConfirm = false },
+            onConfirm = {
+                showRandomConfirm = false
+                randomUndo =
+                    com.github.shaeusler15.wuselfang.core.RandomUndo(profile)
+                onChange(
+                    stored.copy(
+                        profile = com.github.shaeusler15.wuselfang.core.RandomCharacter.create()
+                    )
+                )
+            }
+        )
+    }
 
     // Einheitliche Kopfzeile (v0.7.4): Titel + Version rechts.
     val header: @Composable () -> Unit = {
@@ -563,9 +585,7 @@ private fun ProfileHome(
                 OutlinedButton(
                     onClick = {
                         feedback?.play(SoundId.CLICK)
-                        onChange(
-                            stored.copy(profile = RandomCharacter.create())
-                        )
+                        showRandomConfirm = true
                     },
                     modifier = Modifier.height(56.dp),
                     shape = RoundedCornerShape(18.dp)
@@ -575,6 +595,24 @@ private fun ProfileHome(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+        }
+    }
+    val undoRow: @Composable () -> Unit = {
+        randomUndo?.let { undo ->
+            OutlinedButton(
+                onClick = {
+                    onChange(stored.copy(profile = undo.undo()))
+                    randomUndo = null
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+                    .testTag("random_undo_button"),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Text(
+                    com.github.shaeusler15.wuselfang.core.RandomGuard.UNDO,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
@@ -720,6 +758,7 @@ private fun ProfileHome(
                         header()
                         Spacer(modifier = Modifier.weight(1f))
                         figureAndName()
+                        undoRow()
                         Spacer(modifier = Modifier.weight(1.4f))
                     }
                     Column(
@@ -758,6 +797,7 @@ private fun ProfileHome(
                 ) {
                     header()
                     figureAndName()
+                    undoRow()
                     entries()
                 }
             }
@@ -798,6 +838,31 @@ private fun FigureEditorScreen(
     val profile = stored.profile
     val figure = profile.figure
     var effectPreviewTrigger by remember { mutableIntStateOf(0) }
+    // Zufall-Schutz (v0.12.2) auch im Editor.
+    var showRandomConfirm by remember { mutableStateOf(false) }
+    var randomUndo by remember {
+        mutableStateOf<com.github.shaeusler15.wuselfang.core.RandomUndo?>(null)
+    }
+    if (showRandomConfirm) {
+        RandomConfirmDialog(
+            onCancel = { showRandomConfirm = false },
+            onConfirm = {
+                showRandomConfirm = false
+                randomUndo =
+                    com.github.shaeusler15.wuselfang.core.RandomUndo(profile)
+                val random = RandomCharacter.create()
+                onChange(
+                    stored.copy(
+                        profile = if (child != null) {
+                            profile.copy(figure = random.figure)
+                        } else {
+                            random
+                        }
+                    )
+                )
+            }
+        )
+    }
 
     fun updateFigure(newFigure: FigureConfig) {
         onChange(stored.copy(profile = profile.copy(figure = newFigure)))
@@ -811,16 +876,7 @@ private fun FigureEditorScreen(
         OutlinedButton(
             onClick = {
                 feedback?.play(SoundId.CLICK)
-                val random = RandomCharacter.create()
-                onChange(
-                    stored.copy(
-                        profile = if (child != null) {
-                            profile.copy(figure = random.figure)
-                        } else {
-                            random
-                        }
-                    )
-                )
+                showRandomConfirm = true
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(20.dp)
@@ -834,6 +890,22 @@ private fun FigureEditorScreen(
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
+        }
+        randomUndo?.let { undo ->
+            OutlinedButton(
+                onClick = {
+                    onChange(stored.copy(profile = undo.undo()))
+                    randomUndo = null
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+                    .testTag("random_undo_button"),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Text(
+                    com.github.shaeusler15.wuselfang.core.RandomGuard.UNDO,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 
@@ -1826,4 +1898,49 @@ fun ConfettiRain() {
             )
         }
     }
+}
+
+/** Zufall-Schutz-Dialog (v0.12.2), kinderfreundlich. */
+@Composable
+private fun RandomConfirmDialog(
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = {
+            Text(
+                com.github.shaeusler15.wuselfang.core.RandomGuard.TITLE,
+                fontWeight = FontWeight.ExtraBold
+            )
+        },
+        text = {
+            Text(
+                com.github.shaeusler15.wuselfang.core.RandomGuard.MESSAGE,
+                fontSize = 16.sp
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                modifier = Modifier.testTag("random_confirm_button")
+            ) {
+                Text(
+                    com.github.shaeusler15.wuselfang.core.RandomGuard.CONFIRM,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onCancel,
+                modifier = Modifier.testTag("random_cancel_button")
+            ) {
+                Text(
+                    com.github.shaeusler15.wuselfang.core.RandomGuard.CANCEL,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    )
 }
