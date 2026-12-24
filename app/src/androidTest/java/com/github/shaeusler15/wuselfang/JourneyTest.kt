@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import org.junit.Rule
@@ -60,26 +61,41 @@ class JourneyTest {
         composeRule.onNodeWithTag("training_button")
             .performScrollTo()
             .performClick()
-        // Spiel läuft in Echtzeit: Kamera-Pille, Abbrechen
-        // oder (bei langsamer CI) schon das Podium zählt.
+        // Bot-Runde läuft in Echtzeit: Kamera-/Abbrechen-
+        // Icon oben (v0.12.4) oder schon das Podium zählt.
         composeRule.waitUntil(timeoutMillis = 15_000) {
-            listOf("Kamera:", "Abbrechen", "Nochmal").any { text ->
-                composeRule.onAllNodesWithText(
-                    text, substring = true,
-                    useUnmergedTree = true
-                ).fetchSemanticsNodes().isNotEmpty()
-            }
-        }
-        val cameraNodes = composeRule.onAllNodesWithText(
-            "Kamera:", substring = true, useUnmergedTree = true
-        ).fetchSemanticsNodes()
-        if (cameraNodes.isNotEmpty()) {
-            composeRule.onNodeWithText(
-                "Kamera:", substring = true,
+            composeRule.onAllNodesWithText(
+                "Nochmal", substring = true,
                 useUnmergedTree = true
-            ).performClick()
+            ).fetchSemanticsNodes().isNotEmpty() ||
+                try {
+                    composeRule.onNodeWithTag("camera_button")
+                        .fetchSemanticsNode() != null
+                } catch (e: AssertionError) {
+                    false
+                }
+        }
+        val inGame = try {
+            composeRule.onNodeWithTag("camera_button")
+                .fetchSemanticsNode() != null
+        } catch (e: AssertionError) {
+            false
+        }
+        if (inGame) {
+            // Gegen Bots steuern: Wisch in der unteren
+            // Hälfte (Floating Joystick) darf nichts
+            // blockieren, Kamera oben schaltet um.
+            composeRule.onRoot().performTouchInput {
+                swipeUp(
+                    startY = height * 0.85f,
+                    endY = height * 0.6f
+                )
+            }
             composeRule.waitForIdle()
-            composeRule.onNodeWithText("Abbrechen")
+            composeRule.onNodeWithTag("camera_button")
+                .performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("exit_button")
                 .performClick()
         } else {
             composeRule.onNodeWithText(

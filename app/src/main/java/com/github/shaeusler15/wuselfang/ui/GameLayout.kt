@@ -14,14 +14,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -52,8 +57,11 @@ import com.github.shaeusler15.wuselfang.data.JoystickSide
  *   Querformat/Foldable: kleinere Seite maximal, Kopfzeile
  *   und Steuerung als halbtransparentes Overlay in den
  *   Ecken, damit kein Spielfeld-Abschnitt verdeckt wird.
- * - Unten überlappt nichts: Joystick-Hinweis/Flitz in den
- *   Ecken über der Abbrechen-Pille in der Mitte.
+ * - Unten nur Steuerung (v0.12.4, Papas Handy/kleine
+ *   Auflösung): Kamera + Abbrechen sind kleine Icon-Knöpfe
+ *   in der Kopfzeile statt gestapelter Pillen unten in der
+ *   Mitte, Flitz/Hinweis kompakt – die Joystick-Fläche in
+ *   der unteren Hälfte bleibt maximal frei.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -87,6 +95,9 @@ fun GameLayout(
         val widthDp = maxWidth.value.toInt()
         val heightDp = maxHeight.value.toInt()
         val landscape = ResponsiveLogic.isLandscape(widthDp, heightDp)
+        val compact = ResponsiveLogic.compactGameHud(
+            widthDp, heightDp, LocalDensity.current.fontScale
+        )
         val diameter = ResponsiveLogic.arenaDiameterDp(
             widthDp, heightDp, landscape
         ).dp
@@ -101,8 +112,13 @@ fun GameLayout(
                         hintAlert = hintAlert,
                         parentTimerText = parentTimerText,
                         parentTimerAlert = parentTimerAlert,
+                        compact = compact,
+                        cameraMode = cameraMode,
+                        onToggleCamera = onToggleCamera,
+                        exitLabel = exitLabel,
+                        onExit = onExit,
                         modifier = Modifier.padding(
-                            start = 12.dp, end = 12.dp, top = 6.dp
+                            start = 8.dp, end = 8.dp, top = 4.dp
                         )
                     )
                     // Arena direkt unter der Kopfzeile, fast
@@ -122,7 +138,8 @@ fun GameLayout(
                         ControlsRow(
                             joystickSide, joystickValue,
                             dashReady, dashRemainingSeconds, onDash,
-                            controls.sensitivity, onSwipeDash
+                            controls.sensitivity, onSwipeDash,
+                            compact = compact
                         )
                     }
                 }
@@ -133,12 +150,11 @@ fun GameLayout(
                         onSwipeDash = onSwipeDash,
                         hintOnLeft = joystickSide == JoystickSide.LEFT,
                         roundKey = roundKey,
-                        // Über der Abbrechen-Pille, kein Überlappen.
-                        hintBottomPadding = 64.dp
+                        hintBottomPadding = 14.dp,
+                        compact = compact
                     )
                     // Dash-Button über der Steuer-Ebene, Ecke
-                    // gegenüber der Joystick-Seite, ebenfalls
-                    // über der Abbrechen-Pille.
+                    // gegenüber der Joystick-Seite.
                     Box(
                         modifier = Modifier
                             .align(
@@ -149,19 +165,18 @@ fun GameLayout(
                                 }
                             )
                             .padding(
-                                start = 16.dp, end = 16.dp,
-                                bottom = 64.dp
+                                start = 12.dp, end = 12.dp,
+                                bottom = 14.dp
                             )
                     ) {
                         DashButton(
                             ready = dashReady,
                             remainingSeconds = dashRemainingSeconds,
-                            onDash = onDash
+                            onDash = onDash,
+                            compact = compact
                         )
                     }
                 }
-                ExitPill(exitLabel, onExit)
-                CameraPill(cameraMode, onToggleCamera)
             }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -181,7 +196,8 @@ fun GameLayout(
                         hintOnLeft =
                             joystickSide == JoystickSide.LEFT,
                         roundKey = roundKey,
-                        hintBottomPadding = 12.dp
+                        hintBottomPadding = 10.dp,
+                        compact = compact
                     )
                 }
                 // Kompakte Kopfzeile als Overlay oben, dezent
@@ -193,6 +209,11 @@ fun GameLayout(
                     hintAlert = hintAlert,
                     parentTimerText = parentTimerText,
                     parentTimerAlert = parentTimerAlert,
+                    compact = compact,
+                    cameraMode = cameraMode,
+                    onToggleCamera = onToggleCamera,
+                    exitLabel = exitLabel,
+                    onExit = onExit,
                     overlay = true,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -209,6 +230,9 @@ fun GameLayout(
                     ) {
                         Joystick(
                             value = joystickValue,
+                            modifier = Modifier.size(
+                                if (compact) 104.dp else 120.dp
+                            ),
                             sensitivity = controls.sensitivity,
                             onSwipeDash = onSwipeDash
                         )
@@ -218,7 +242,8 @@ fun GameLayout(
                         DashButton(
                             ready = dashReady,
                             remainingSeconds = dashRemainingSeconds,
-                            onDash = onDash
+                            onDash = onDash,
+                            compact = compact
                         )
                     }
                 }
@@ -231,18 +256,20 @@ fun GameLayout(
                         DashButton(
                             ready = dashReady,
                             remainingSeconds = dashRemainingSeconds,
-                            onDash = onDash
+                            onDash = onDash,
+                            compact = compact
                         )
                     } else if (!floating) {
                         Joystick(
                             value = joystickValue,
+                            modifier = Modifier.size(
+                                if (compact) 104.dp else 120.dp
+                            ),
                             sensitivity = controls.sensitivity,
                             onSwipeDash = onSwipeDash
                         )
                     }
                 }
-                ExitPill(exitLabel, onExit)
-                CameraPill(cameraMode, onToggleCamera)
             }
         }
     }
@@ -264,6 +291,11 @@ private fun GameHeader(
     hintAlert: Boolean,
     parentTimerText: String?,
     parentTimerAlert: Boolean,
+    compact: Boolean = false,
+    cameraMode: CameraMode = CameraMode.DEFAULT,
+    onToggleCamera: (() -> Unit)? = null,
+    exitLabel: String? = null,
+    onExit: (() -> Unit)? = null,
     overlay: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -282,10 +314,15 @@ private fun GameHeader(
             ),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth()
+        ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.weight(1f)
         ) {
             hud()
             pills()
@@ -320,10 +357,29 @@ private fun GameHeader(
                 }
             }
         }
+        // Kamera + Abbrechen als Icon-Knöpfe oben (v0.12.4):
+        // unten bleibt die Joystick-Fläche frei.
+        if (onToggleCamera != null) {
+            HeaderIconButton(
+                text = cameraMode.emoji,
+                description = "Kamera: ${cameraMode.displayName}",
+                tag = "camera_button",
+                onClick = onToggleCamera
+            )
+        }
+        if (exitLabel != null && onExit != null) {
+            HeaderIconButton(
+                text = "✕",
+                description = exitLabel,
+                tag = "exit_button",
+                onClick = onExit
+            )
+        }
+        }
         // Rollen-Hinweis dezent als schmale Zeile.
         Text(
             hintText,
-            fontSize = 14.sp,
+            fontSize = if (compact) 12.sp else 13.sp,
             fontWeight = FontWeight.Bold,
             color = if (hintAlert) {
                 Color(0xFFB3261E)
@@ -331,7 +387,7 @@ private fun GameHeader(
                 Color(0xFF2E7D4F)
             },
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .fillMaxWidth()
@@ -343,60 +399,38 @@ private fun GameHeader(
                         Color(0xFFEAF7E3).copy(alpha = 0.85f)
                     }
                 )
-                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .padding(
+                    horizontal = 8.dp,
+                    vertical = if (compact) 2.dp else 3.dp
+                )
         )
     }
 }
 
 /**
- * Kamera-Knopf (v0.9.0): klein, Daumen-nah über der
- * Abbrechen-Pille unten in der Mitte, schaltet zwischen
- * Totale und Nah dran um. Liegt über der Steuer-Ebene,
- * damit der Floating Joystick ihn nicht schluckt.
+ * Kleiner runder Icon-Knopf in der Kopfzeile (v0.12.4):
+ * Kamera wechseln / Abbrechen, 48 dp Touch-Ziel, nimmt
+ * unten keine Joystick-Fläche weg.
  */
 @Composable
-private fun BoxScope.CameraPill(
-    cameraMode: CameraMode,
-    onToggleCamera: (() -> Unit)?
+private fun HeaderIconButton(
+    text: String,
+    description: String,
+    tag: String,
+    onClick: () -> Unit
 ) {
-    if (onToggleCamera == null) return
     Box(
         modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = 56.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .size(48.dp)
+            .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.92f))
-            .border(
-                1.5.dp, Color(0xFFB8E4C0), RoundedCornerShape(16.dp)
-            )
+            .border(1.5.dp, Color(0xFFB8E4C0), CircleShape)
+            .clickable { onClick() }
+            .testTag(tag)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
     ) {
-        TextButton(onClick = onToggleCamera) {
-            Text(
-                "Kamera: ${cameraMode.displayName}",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF2E7D4F)
-            )
-        }
-    }
-}
-
-/** Abbrechen/Verlassen unten in der Mitte zwischen den Daumen. */
-@Composable
-private fun BoxScope.ExitPill(
-    exitLabel: String?,
-    onExit: (() -> Unit)?
-) {
-    if (exitLabel != null && onExit != null) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 6.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.9f))
-        ) {
-            TextButton(onClick = onExit) { Text(exitLabel) }
-        }
+        Text(text = text, fontSize = 20.sp)
     }
 }
 
@@ -408,17 +442,21 @@ private fun ControlsRow(
     dashRemainingSeconds: Double,
     onDash: () -> Unit,
     sensitivity: Float,
-    onSwipeDash: (Vec2) -> Unit
+    onSwipeDash: (Vec2) -> Unit,
+    compact: Boolean = false
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 56.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (joystickSide == JoystickSide.LEFT) {
             Joystick(
                 value = joystickValue,
+                modifier = Modifier.size(
+                    if (compact) 104.dp else 120.dp
+                ),
                 sensitivity = sensitivity,
                 onSwipeDash = onSwipeDash
             )
@@ -426,17 +464,22 @@ private fun ControlsRow(
             DashButton(
                 ready = dashReady,
                 remainingSeconds = dashRemainingSeconds,
-                onDash = onDash
+                onDash = onDash,
+                compact = compact
             )
         } else {
             DashButton(
                 ready = dashReady,
                 remainingSeconds = dashRemainingSeconds,
-                onDash = onDash
+                onDash = onDash,
+                compact = compact
             )
             Spacer(modifier = Modifier.weight(1f))
             Joystick(
                 value = joystickValue,
+                modifier = Modifier.size(
+                    if (compact) 104.dp else 120.dp
+                ),
                 sensitivity = sensitivity,
                 onSwipeDash = onSwipeDash
             )

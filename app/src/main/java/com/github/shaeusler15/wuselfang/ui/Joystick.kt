@@ -3,6 +3,7 @@ package com.github.shaeusler15.wuselfang.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -44,7 +45,7 @@ fun Joystick(
 
     Box(
         modifier = modifier
-            .size(132.dp)
+            .size(120.dp)
             .pointerInput(Unit) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val maxOffset = min(size.width, size.height) / 2f * 0.62f
@@ -126,7 +127,7 @@ fun Joystick(
                 }
             }
     ) {
-        Canvas(modifier = Modifier.size(132.dp)) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension / 2f
             // Basis

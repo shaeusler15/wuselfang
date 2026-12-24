@@ -73,7 +73,8 @@ fun FloatingJoystickLayer(
     /** Neue Runde = neuer Schlüssel, Hinweis darf wieder zeigen. */
     roundKey: Any = Unit,
     /** Abstand unten, damit der Hinweis nichts überlappt. */
-    hintBottomPadding: androidx.compose.ui.unit.Dp = 30.dp
+    hintBottomPadding: androidx.compose.ui.unit.Dp = 30.dp,
+    compact: Boolean = false
 ) {
     var hasTouched by remember(roundKey) { mutableStateOf(false) }
     var origin by remember { mutableStateOf<Offset?>(null) }
@@ -211,6 +212,7 @@ fun FloatingJoystickLayer(
             )
         ) {
             JoystickHintArea(
+                compact = compact,
                 modifier = Modifier
                     .align(
                         if (hintOnLeft) {
@@ -235,7 +237,10 @@ fun FloatingJoystickLayer(
  * Daumen darf direkt hier (oder überall unten) aufsetzen.
  */
 @Composable
-private fun JoystickHintArea(modifier: Modifier = Modifier) {
+private fun JoystickHintArea(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
     val transition = rememberInfiniteTransition(label = "joystickHint")
     val pulse by transition.animateFloat(
         initialValue = 0.55f,
@@ -254,8 +259,12 @@ private fun JoystickHintArea(modifier: Modifier = Modifier) {
         // Text über dem Kreis, damit unten nichts überlappt
         // (v0.7.4: Hinweis vs. Abbrechen-Pille).
         Text(
-            text = "👍 Daumen hierher & ziehen",
-            fontSize = 14.sp,
+            text = if (compact) {
+                "👍 Ziehen"
+            } else {
+                "👍 Daumen hierher & ziehen"
+            },
+            fontSize = if (compact) 12.sp else 14.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF2E7D4F),
             modifier = Modifier
@@ -265,7 +274,7 @@ private fun JoystickHintArea(modifier: Modifier = Modifier) {
         )
         Box(
             modifier = Modifier
-                .size(112.dp)
+                .size(if (compact) 76.dp else 92.dp)
                 .clip(CircleShape)
                 .background(Color(0xFFD8F3DC).copy(alpha = 0.55f))
                 .border(
@@ -276,7 +285,7 @@ private fun JoystickHintArea(modifier: Modifier = Modifier) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(if (compact) 34.dp else 42.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.85f))
                     .border(

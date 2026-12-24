@@ -730,13 +730,18 @@ fun GameScreen(
 }
 
 @Composable
-fun DashButton(ready: Boolean, remainingSeconds: Double, onDash: () -> Unit) {
+fun DashButton(
+    ready: Boolean,
+    remainingSeconds: Double,
+    onDash: () -> Unit,
+    compact: Boolean = false
+) {
     val remaining = remainingSeconds
     val fraction = if (ready) 1f else (1.0 - remaining / Balance.DASH_COOLDOWN_SECONDS).toFloat()
 
     Box(
         modifier = Modifier
-            .size(88.dp)
+            .size(if (compact) 60.dp else 68.dp)
             .clip(CircleShape)
             .background(if (ready) Color(0xFFFFB84D) else Color(0xFFE8DFCF))
             .border(3.dp, Color(0xFFE08A2E), CircleShape)
@@ -755,8 +760,8 @@ fun DashButton(ready: Boolean, remainingSeconds: Double, onDash: () -> Unit) {
             }
         }
         Text(
-            text = if (ready) "Flitz! 💨" else ceil(remaining).toInt().toString(),
-            fontSize = if (ready) 17.sp else 24.sp,
+            text = if (ready) "💨" else ceil(remaining).toInt().toString(),
+            fontSize = if (ready) 26.sp else 22.sp,
             fontWeight = FontWeight.ExtraBold,
             color = Color(0xFF3B2F2F)
         )

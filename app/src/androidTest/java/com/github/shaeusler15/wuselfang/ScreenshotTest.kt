@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +28,11 @@ import com.github.shaeusler15.wuselfang.core.SnackKind
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.StoredProfile
 import com.github.shaeusler15.wuselfang.ui.ArenaCanvas
+import com.github.shaeusler15.wuselfang.ui.GameLayout
+import com.github.shaeusler15.wuselfang.data.JoystickSide
+import androidx.compose.material3.Text
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import com.github.shaeusler15.wuselfang.ui.ProfileScreen
 import com.github.shaeusler15.wuselfang.ui.RenderPlayer
 import com.github.shaeusler15.wuselfang.ui.RenderSnack
@@ -151,6 +157,62 @@ class ScreenshotTest {
         }
         composeRule.mainClock.advanceTimeBy(600)
         save("home-opa-grosse-schrift")
+    }
+
+    @Test
+    fun spielSteuerungKleinUndNormal() {
+        // v0.12.4: unten nur Steuerung, Kamera/Abbrechen
+        // als Icons oben. Klein+große Schrift (Papas
+        // Handy), Handy normal, quer.
+        composeRule.mainClock.autoAdvance = false
+        var current by mutableStateOf(
+            Triple("opa", 320 to 560, 1.35f)
+        )
+        composeRule.setContent {
+            val (name, size, fontScale) = current
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = density.density,
+                    fontScale = fontScale
+                )
+            ) {
+                Box(Modifier.size(size.first.dp, size.second.dp)) {
+                    GameLayout(
+                        joystickSide = JoystickSide.RIGHT,
+                        joystickValue = remember {
+                            mutableStateOf(Vec2.ZERO)
+                        },
+                        dashReady = true,
+                        dashRemainingSeconds = 0.0,
+                        onDash = {},
+                        hud = { Text("⏱ 1:23 · Platz 2") },
+                        pills = { Text("Klassisch 🏃") },
+                        hintText = "Du bist der Fänger!",
+                        hintAlert = true,
+                        exitLabel = "Abbrechen",
+                        onExit = {},
+                        cameraMode = CameraMode.TOTAL,
+                        onToggleCamera = {}
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFFB8E4C0))
+                        )
+                    }
+                }
+            }
+        }
+        for (entry in listOf(
+            Triple("opa", 320 to 560, 1.35f),
+            Triple("handy", 400 to 800, 1.0f),
+            Triple("quer", 800 to 400, 1.0f)
+        )) {
+            composeRule.runOnIdle { current = entry }
+            composeRule.mainClock.advanceTimeBy(600)
+            save("spiel-steuerung-${entry.first}")
+        }
     }
 
     @Test

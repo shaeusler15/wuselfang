@@ -54,13 +54,16 @@ entschieden von einer reinen Funktion
   Kopfzeile/Steuerung als halbtransparentes Overlay in
   den Ecken, kein Spielfeld-Abschnitt verdeckt.
 - **Im Spiel** sind Joystick(-Fläche) und Flitz immer in
-  gegenüberliegenden unteren Ecken über der
-  Abbrechen/Verlassen-Pille unten in der Mitte zwischen
-  den Daumen – nichts überlappt.
-- **Kamera-Knopf** (v0.9.0): kleine Pille unten in der Mitte
-  über der Abbrechen-Pille („Kamera: Totale 🗺️/Nah dran 🔍“),
-  Daumen-nah, über der Steuer-Ebene (Floating Joystick schluckt
-  ihn nicht), verdeckt weder Joystick noch Flitz. Im Zoom
+  gegenüberliegenden unteren Ecken – unten sonst nichts,
+  damit die Joystick-Fläche frei bleibt (v0.12.4).
+- **Kamera + Abbrechen** (v0.12.4, Papas Handy/kleine
+  Auflösung): kleine runde Icon-Knöpfe (48 dp) rechts in
+  der Kopfzeile statt gestapelter Pillen unten in der
+  Mitte. Flitz 68 dp (kompakt 60 dp, nur 💨), Hinweisfläche
+  92 dp (kompakt 76 dp), fester Joystick 120 dp (kompakt
+  104 dp). Kompakt = Breite < 370 dp, Höhe < 640 dp oder
+  fontScale > 1,15 (`compactGameHud`); Kopfzeilen-Hinweis
+  dann einzeilig. Im Zoom
   sitzt die Minimap kompakt oben links in der Arena
   (24 % der kleineren Arena-Seite, 64–120 dp), Rand-Pfeile
   am Arena-Rand – Steuerung/HUD bleiben unverändert.

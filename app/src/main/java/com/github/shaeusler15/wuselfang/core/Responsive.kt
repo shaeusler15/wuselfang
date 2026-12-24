@@ -43,6 +43,19 @@ object ResponsiveLogic {
         widthDp > heightDp
 
     /**
+     * Schlanke Spiel-Steuerung (v0.12.4, Papas Handy): kleines
+     * Display oder große System-Schrift. Dann nur Icon-Knöpfe
+     * in der Kopfzeile, kleiner Flitz/Hinweis, Joystick-Fläche
+     * unten maximal frei statt gestapelter Pillen.
+     */
+    fun compactGameHud(
+        widthDp: Int,
+        heightDp: Int,
+        fontScale: Float
+    ): Boolean =
+        widthDp < 370 || heightDp < 640 || fontScale > 1.15f
+
+    /**
      * Zwei Spalten (z. B. Figur links, Aktionen rechts) nur,
      * wo es natürlich ist: auf LARGE immer, im Handy-
      * Querformat nur mit genug Breite, sonst eine Spalte.

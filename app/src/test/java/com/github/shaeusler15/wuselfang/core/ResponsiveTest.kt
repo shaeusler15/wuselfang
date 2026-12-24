@@ -148,6 +148,24 @@ class ResponsiveTest {
     }
 
     @Test
+    fun `Schlanke Spiel-Steuerung auf kleinem Display`() {
+        // Papas Handy: schmal + große Schrift (v0.12.4).
+        assertTrue(
+            ResponsiveLogic.compactGameHud(320, 560, 1.35f)
+        )
+        assertTrue(
+            ResponsiveLogic.compactGameHud(320, 800, 1.0f)
+        )
+        assertTrue(
+            ResponsiveLogic.compactGameHud(400, 800, 1.3f)
+        )
+        // Normales Handy bleibt normal.
+        assertFalse(
+            ResponsiveLogic.compactGameHud(400, 800, 1.0f)
+        )
+    }
+
+    @Test
     fun `Arena bleibt bei niedrigen Fenstern spielbar`() {
         // Niedriges Hochformat: Kopfzeile + Daumenzone
         // bleiben frei, Arena schrumpft statt zu überlappen.
