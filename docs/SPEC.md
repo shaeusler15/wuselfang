@@ -521,3 +521,8 @@ Modi bis zum Podium als Journey.
   Broadcast kodiert einmal statt pro Client, keine
   Listen-Allokationen pro Frame im Net-Game-View,
   Text-Messungen (Namen/Badges/Marker) gecacht.
+- Versteinern: Sind alle Läufer versteinert (zu zweit
+  schon nach dem einzigen Läufer), kurze Feier-Pause
+  (2,5 s) statt abruptem Podium; Podium erklärt
+  „Alle versteinert!“, Versteinerte sehen den
+  Befrei-Hinweis.

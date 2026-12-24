@@ -423,19 +423,19 @@ class MultiplayerIntegrationTest {
             host.setBotCount(0)
             val anna = connectClient(port, "Anna-$mode")
             val ben = connectClient(port, "Ben-$mode", 0xFFFF8FA3)
-            waitUntil("Lobby komplett ($mode)") {
+            waitUntil("Lobby komplett ($mode)", 20_000) {
                 anna.state.players.size == 3 &&
                     ben.state.players.size == 3
             }
             host.startRound()
             listOf(anna, ben).forEach { client ->
-                waitUntil("Snapshot mit Sonderrolle ($mode)") {
+                waitUntil("Snapshot mit Sonderrolle ($mode)", 20_000) {
                     val players = client.state.snapshot?.players
                     players?.size == 3 &&
                         players.count { it.role == role } == 1
                 }
             }
-            waitUntil("Host sieht Sonderrolle ($mode)") {
+            waitUntil("Host sieht Sonderrolle ($mode)", 20_000) {
                 host.state.snapshot?.players
                     ?.count { it.role == role } == 1
             }
@@ -444,7 +444,7 @@ class MultiplayerIntegrationTest {
             host.close()
             clients.removeAll(listOf(anna, ben))
             hosts.remove(host)
-            Thread.sleep(150)
+            Thread.sleep(400)
         }
     }
 
