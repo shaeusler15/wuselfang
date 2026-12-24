@@ -73,7 +73,7 @@ fun WarmButton(
     )
     val edgeOffset = if (pressed) 1.dp else 4.dp
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .height(heightDp.dp)
             .scale(scale)
@@ -88,7 +88,7 @@ fun WarmButton(
                 .background(bottomColor)
         )
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .height(heightDp.dp)
                 .shadow(6.dp, RoundedCornerShape(32.dp))
