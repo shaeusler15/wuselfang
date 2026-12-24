@@ -86,7 +86,6 @@ class ScreenshotTest {
                 ProfileScreen(
                     stored = StoredProfile(),
                     onChange = {},
-                    onPlay = {},
                     onCreateGame = {},
                     onJoinGame = {}
                 )
@@ -110,7 +109,6 @@ class ScreenshotTest {
                 ProfileScreen(
                     stored = StoredProfile(),
                     onChange = {},
-                    onPlay = {},
                     onCreateGame = {},
                     onJoinGame = {},
                     updateVersion = "0.13.0",
@@ -148,8 +146,7 @@ class ScreenshotTest {
                     ProfileScreen(
                         stored = StoredProfile(),
                         onChange = {},
-                        onPlay = {},
-                        onCreateGame = {},
+                            onCreateGame = {},
                         onJoinGame = {}
                     )
                 }

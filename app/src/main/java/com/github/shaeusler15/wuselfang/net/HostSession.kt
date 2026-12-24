@@ -40,6 +40,8 @@ class HostSession(
     private val minRoundSeconds: Int =
         com.github.shaeusler15.wuselfang.core.Balance.MIN_ROUND_SECONDS,
     initialBotSkill: BotSkill = BotSkill.FLOTT,
+    /** Bot-Anzahl aus den Spiel-Einstellungen (Startwert). */
+    initialBotCount: Int = 4,
     initialMode: GameModeType = GameModeType.CLASSIC,
     // Nur für Tests abweichend: 0 = Runde startet ohne Countdown.
     private val countdownSeconds: Double = RoundCountdown.DURATION_SECONDS,
@@ -92,6 +94,7 @@ class HostSession(
 
     var state: State by mutableStateOf(
         State(
+            botCount = initialBotCount.coerceIn(0, 8),
             botSkill = initialBotSkill, mode = initialMode,
             modifiers = initialModifiers
         )

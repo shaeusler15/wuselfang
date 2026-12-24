@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,6 +89,9 @@ fun HostScreen(
     controls: ControlSettings = ControlSettings(),
     initialBotSkill: BotSkill = BotSkill.FLOTT,
     onBotSkillChange: (BotSkill) -> Unit = {},
+    /** Bot-Anzahl aus den Spiel-Einstellungen (Startwert). */
+    initialBotCount: Int = 4,
+    onBotCountChange: (Int) -> Unit = {},
     initialMode: GameModeType = GameModeType.CLASSIC,
     onModeChange: (GameModeType) -> Unit = {},
     initialModifiers: ModifierSettings = ModifierSettings.NONE,
@@ -112,6 +116,7 @@ fun HostScreen(
         HostSession(
             profile,
             initialBotSkill = initialBotSkill,
+            initialBotCount = initialBotCount,
             initialMode = initialMode,
             initialModifiers = initialModifiers
         )
@@ -164,7 +169,10 @@ fun HostScreen(
         NetPhase.LOBBY -> HostLobby(
             state = state,
             onRoundSeconds = session::setRoundSeconds,
-            onBotCount = session::setBotCount,
+            onBotCount = { count ->
+                session.setBotCount(count)
+                onBotCountChange(count)
+            },
             onBotSkill = { skill ->
                 session.setBotSkill(skill)
                 onBotSkillChange(skill)
@@ -370,6 +378,78 @@ private fun HostLobby(
         Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
         PlayerList(players = state.players, ownId = HostSession.HOST_ID)
 
+        // Bots immer sichtbar (v0.13.0): allein gegen Bots
+        // geht auch – Bots dazunehmen und unten losspielen,
+        // kein Warten auf Mitspieler nötig.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White)
+                .border(1.5.dp, SAND_BORDER, RoundedCornerShape(20.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                "Bot-Wusel dazunehmen 🤖",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = INK
+            )
+            Text(
+                if (state.players.size <= 1 && state.botCount > 0) {
+                    "Du bist allein? Kein Problem: Mit " +
+                        "${state.botCount} Bots kannst du " +
+                        "direkt unten losspielen!"
+                } else {
+                    "Bots füllen die Runde auf – auch allein " +
+                        "gegen Bots geht's unten los."
+                },
+                fontSize = 14.sp,
+                color = Color(0xFF5D5348)
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { onBotCount(state.botCount - 1) },
+                    enabled = state.botCount > 0,
+                    modifier = Modifier.size(52.dp),
+                    shape = RoundedCornerShape(18.dp)
+                ) { Text("−", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                Text(
+                    state.botCount.toString(),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = INK
+                )
+                OutlinedButton(
+                    onClick = { onBotCount(state.botCount + 1) },
+                    enabled = state.botCount < 8,
+                    modifier = Modifier.size(52.dp)
+                        .testTag("lobby_bot_plus"),
+                    shape = RoundedCornerShape(18.dp)
+                ) { Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                Text(
+                    if (state.botCount == 1) "Bot" else "Bots",
+                    fontSize = 15.sp,
+                    color = Color(0xFF5D5348)
+                )
+            }
+            if (state.botCount > 0) {
+                Text(
+                    "Wie gut sind die Bots? 🤖",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = GREEN_DARK
+                )
+                BotSkillPicker(
+                    selected = state.botSkill, onSelect = onBotSkill
+                )
+            }
+        }
+
         // Aufklappbare Spiel-Einstellungen mit Zusammenfassung.
         Column(
             modifier = Modifier
@@ -441,40 +521,6 @@ private fun HostLobby(
                     onRoundSeconds = onRoundSeconds
                 )
 
-                Text("Bots zum Auffüllen 🤖", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onBotCount(state.botCount - 1) },
-                        enabled = state.botCount > 0,
-                        modifier = Modifier.size(52.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) { Text("−", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-                    Text(
-                        state.botCount.toString(),
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = INK
-                    )
-                    OutlinedButton(
-                        onClick = { onBotCount(state.botCount + 1) },
-                        enabled = state.botCount < 8,
-                        modifier = Modifier.size(52.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) { Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-                    Text(
-                        "macht auch zu zweit Spaß!",
-                        fontSize = 15.sp,
-                        color = Color(0xFF5D5348)
-                    )
-                }
-
-                if (state.botCount > 0) {
-                    Text("Wie gut sind die Bots? 🤖", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
-                    BotSkillPicker(selected = state.botSkill, onSelect = onBotSkill)
-                }
             }
         }
         }

@@ -649,18 +649,6 @@ private fun WuselfangApp() {
                             )
                         }
                     },
-                    onPlay = {
-                        enterSession(Screen.GAME) {
-                            party = if (stored.gameMode == GameModeType.PARTY) {
-                                PartySession()
-                            } else {
-                                null
-                            }
-                            partyTotals = emptyList()
-                            partyNextMode = null
-                            gameKey++
-                        }
-                    },
                     onCreateGame = {
                         enterSession(Screen.HOST) {}
                     },
@@ -754,6 +742,12 @@ private fun WuselfangApp() {
                     feedback = feedback,
                     joystickSide = stored.joystickSide,
                     controls = stored.controls,
+                    initialBotCount = stored.botCount,
+                    onBotCountChange = { count ->
+                        val newStored = stored.copy(botCount = count)
+                        stored = newStored
+                        store.save(newStored)
+                    },
                     initialBotSkill = stored.botSkill,
                     onBotSkillChange = { skill ->
                         val newStored = stored.copy(botSkill = skill)
@@ -960,7 +954,6 @@ private fun WuselfangApp() {
                         stored = newStored
                         store.save(newStored)
                     },
-                    onPlay = { screen = Screen.GAME },
                     onCreateGame = { screen = Screen.HOST },
                     onJoinGame = { screen = Screen.JOIN }
                 )

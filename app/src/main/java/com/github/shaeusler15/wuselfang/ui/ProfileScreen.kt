@@ -107,7 +107,6 @@ fun ProfileScreen(
     stored: StoredProfile,
     feedback: FeedbackPlayer? = null,
     onChange: (StoredProfile) -> Unit,
-    onPlay: () -> Unit,
     onCreateGame: () -> Unit,
     onJoinGame: () -> Unit,
     /** Aktives Kinderprofil (Eltern-Modus), null = Normalspiel. */
@@ -193,7 +192,6 @@ fun ProfileScreen(
                                 goTab(MainTab.HOME)
                         }
                     },
-                    onPlay = onPlay,
                     onCreateGame = onCreateGame,
                     onJoinGame = onJoinGame,
                     child = child,
@@ -270,7 +268,6 @@ private fun ProfileHome(
     feedback: FeedbackPlayer?,
     onChange: (StoredProfile) -> Unit,
     onOpenSection: (ProfileSection) -> Unit,
-    onPlay: () -> Unit,
     onCreateGame: () -> Unit,
     onJoinGame: () -> Unit,
     child: ChildProfile? = null,
@@ -649,17 +646,6 @@ private fun ProfileHome(
                 onCreateGame()
             }
         )
-        WarmButton(
-            text = "Spiel beitreten 🐾",
-            topColor = Color(0xFFFFC46B),
-            bottomColor = Color(0xFFE08A2E),
-            contentColor = WarmInk,
-            heightDp = 54,
-            onClick = {
-                feedback?.play(SoundId.CLICK)
-                onJoinGame()
-            }
-        )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -667,27 +653,25 @@ private fun ProfileHome(
             WarmButton(
                 modifier = Modifier
                     .weight(1f)
-                    .testTag("training_button"),
-                text = if (stored.botCount == 1) {
-                    "Mit 1 Bot üben 🤖"
-                } else {
-                    "Mit ${stored.botCount} Bots üben 🤖"
-                },
-                topColor = WarmCard,
-                bottomColor = WarmPeach,
-                contentColor = WarmMeadowDark,
-                heightDp = 50,
+                    .testTag("join_game_button"),
+                text = "Spiel beitreten 🐾",
+                topColor = Color(0xFFFFC46B),
+                bottomColor = Color(0xFFE08A2E),
+                contentColor = WarmInk,
+                heightDp = 54,
                 fillWidth = false,
                 onClick = {
                     feedback?.play(SoundId.CLICK)
-                    onPlay()
+                    onJoinGame()
                 }
             )
-            // Spiel-Einstellungen als Icon-Knopf rechts daneben
-            // (v0.13.0, Simon) statt eigener Zeile auf Home.
+            // Spiel-Einstellungen als Icon-Knopf rechts neben
+            // der unteren Zeile (v0.13.0, Simon). Bots gibt
+            // es in der Lobby beim Erstellen – auch allein
+            // gegen Bots startbar, kein eigener Üben-Knopf.
             Box(
                 modifier = Modifier
-                    .size(50.dp)
+                    .size(54.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(WarmCard)
                     .border(1.5.dp, WarmBorder, RoundedCornerShape(18.dp))
@@ -1120,7 +1104,7 @@ Spacer(modifier = Modifier.height(4.dp))
     }
 }
 
-/** Spiel-Einstellungen: Modus, Dauer, Bots (Training + Host-Startwert). */
+/** Spiel-Einstellungen: Modus, Dauer, Bots (Startwert für die Lobby). */
 @Composable
 private fun GameSettingsScreen(
     stored: StoredProfile,
@@ -1154,7 +1138,8 @@ private fun GameSettingsScreen(
             spacing = 16.dp
         ) {
             Text(
-                "Fürs Bot-Training und als Startwert in der Lobby.",
+                "Startwert für deine Lobby. Bots nimmst du dort dazu –\n" +
+                    "auch allein gegen Bots kannst du losspielen.",
                 fontSize = 15.sp,
                 color = Color(0xFF5D5348)
             )
@@ -1215,9 +1200,9 @@ private fun GameSettingsScreen(
                 Text(
                     text = "Mit Freunden: Einer erstellt das Spiel, alle " +
                         "anderen treten im gleichen WLAN bei (oder per " +
-                        "Handy-Hotspot). Der Host wählt den Modus in " +
-                        "der Lobby. Zum Üben gibt es Bot-Wusel wie " +
-                        "Mimi, Poldi und Lotti.",
+                        "Handy-Hotspot). Allein? Spiel erstellen, " +
+                        "Bot-Wusel wie Mimi, Poldi und Lotti " +
+                        "dazunehmen und losspielen.",
                     modifier = Modifier.padding(16.dp),
                     fontSize = 15.sp,
                     color = Color(0xFF5D5348)

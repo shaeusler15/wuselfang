@@ -57,13 +57,23 @@ class JourneyTest {
     }
 
     @Test
-    fun trainingStartenUndAbbrechen() {
-        composeRule.onNodeWithTag("training_button")
+    fun alleinGegenBotsUeberErstellenStartenUndAbbrechen() {
+        // v0.13.0: kein „Mit Bots üben“-Knopf mehr – Bots
+        // laufen über „Spiel erstellen“ (Lobby), allein
+        // gegen Bots muss klar startbar sein.
+        composeRule.onNodeWithTag("create_game_button")
             .performScrollTo()
             .performClick()
-        // Bot-Runde läuft in Echtzeit: Kamera-/Abbrechen-
-        // Icon oben (v0.12.4) oder schon das Podium zählt.
-        composeRule.waitUntil(timeoutMillis = 15_000) {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(
+            "Bot-Wusel dazunehmen", substring = true
+        ).assertExists()
+        composeRule.onNodeWithText(
+            "Los geht's!", substring = true
+        ).performClick()
+        // Bot-Runde läuft (Countdown + Spiel): Kamera-/
+        // Abbrechen-Icon oben oder schon das Podium zählt.
+        composeRule.waitUntil(timeoutMillis = 20_000) {
             composeRule.onAllNodesWithText(
                 "Nochmal", substring = true,
                 useUnmergedTree = true
@@ -82,9 +92,6 @@ class JourneyTest {
             false
         }
         if (inGame) {
-            // Gegen Bots steuern: Wisch in der unteren
-            // Hälfte (Floating Joystick) darf nichts
-            // blockieren, Kamera oben schaltet um.
             composeRule.onRoot().performTouchInput {
                 swipeUp(
                     startY = height * 0.85f,
@@ -99,7 +106,7 @@ class JourneyTest {
                 .performClick()
         } else {
             composeRule.onNodeWithText(
-                "Zum Start", substring = true
+                "Lobby verlassen", substring = true
             ).performClick()
         }
         composeRule.waitUntil(timeoutMillis = 10_000) {

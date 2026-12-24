@@ -531,9 +531,15 @@ Modi bis zum Podium als Journey.
 
 - Home ohne doppelte Knöpfe: Figur/Album/Optionen nur
   unten im Menü (Reihenfolge Home, Figur, Album,
-  Optionen). Spiel-Einstellungen als ⚙️-Icon-Knopf
-  rechts neben „Mit Bots üben“. Auf Home bleiben Bühne,
-  Hinweis-Karten (Update/Sitzung) und die Spiel-Buttons.
+  Optionen). Nur noch „Spiel erstellen“ und „Spiel
+  beitreten“; Spiel-Einstellungen als ⚙️-Icon-Knopf
+  rechts neben der unteren Zeile (Beitreten). Kein
+  „Mit Bots üben“ mehr: Bots nimmt man in der Lobby
+  beim Erstellen dazu (Anzahl/Stärke, Startwert aus den
+  Spiel-Einstellungen, Änderungen bleiben gespeichert),
+  allein gegen Bots ist direkt startbar. Auf Home
+  bleiben Bühne, Hinweis-Karten (Update/Sitzung) und
+  die zwei Spiel-Buttons.
 - Name auf Home nicht änderbar: steht links oben auf der
   Figuren-Bühne (einzeilig, große Schrift schneidet
   nichts ab); Ändern geht im Figur-Bereich.
