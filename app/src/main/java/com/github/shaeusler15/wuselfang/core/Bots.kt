@@ -384,7 +384,7 @@ class BotController(
         }
         val threatDistance = threatFor(game, bot)
             ?.pos?.distanceTo(bot.pos) ?: Double.MAX_VALUE
-        if (threatDistance < 15.0) return null
+        if (threatDistance < 17.0) return null
         if (bot.role == Role.BOMB && game.bombUrgency > 0.6) {
             return null
         }
@@ -402,7 +402,7 @@ class BotController(
             }
             .minOfOrNull { it.pos.distanceTo(bot.pos) }
             ?: Double.MAX_VALUE
-        if (targetDistance < 12.0) return null
+        if (targetDistance < 14.0) return null
         val snack = game.snacks
             .filter { snack ->
                 snack.canPickUp(bot.id, game.time) &&
@@ -410,7 +410,7 @@ class BotController(
             }
             .filter { snack ->
                 val dist = bot.pos.distanceTo(snack.pos)
-                if (snack.kind.special) dist < 48.0 else dist < 34.0
+                if (snack.kind.special) dist < 44.0 else dist < 28.0
             }
             .minByOrNull { snack ->
                 val dist = bot.pos.distanceTo(snack.pos)
@@ -418,7 +418,7 @@ class BotController(
                 if (snack.kind.special) dist * 0.4 else dist
             } ?: return null
         val distance = bot.pos.distanceTo(snack.pos)
-        if (threatDistance < 24.0 && distance > 16.0 &&
+        if (threatDistance < 26.0 && distance > 15.0 &&
             !snack.kind.special
         ) {
             return null

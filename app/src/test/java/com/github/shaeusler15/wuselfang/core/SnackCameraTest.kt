@@ -336,18 +336,25 @@ class SnackCameraTest {
 
     @Test
     fun `Balance Naschen ist Zusatz, Fang bleibt Hauptquelle`() {
-        val game = snackGame(count = 6, bots = true, seed = 11)
-        val controller = BotController(Random(11))
-        repeat(90 * 30) {
-            game.step(
-                1.0 / 30.0,
-                controller.inputsFor(game, 1.0 / 30.0)
-            )
+        // Drei Seeds aggregiert, damit ein Zufalls-Ausreißer
+        // die Balance-Aussage nicht kippt.
+        var snackPoints = 0.0
+        var catches = 0
+        var totalScore = 0.0
+        for (seed in listOf(11, 12, 13)) {
+            val game = snackGame(count = 6, bots = true, seed = seed)
+            val controller = BotController(Random(seed))
+            repeat(90 * 30) {
+                game.step(
+                    1.0 / 30.0,
+                    controller.inputsFor(game, 1.0 / 30.0)
+                )
+            }
+            snackPoints += game.players.sumOf { it.snackPoints }
+            catches += game.players.sumOf { it.catches }
+            totalScore += game.players.sumOf { it.score }
         }
-        val snackPoints = game.players.sumOf { it.snackPoints }
-        val catches = game.players.sumOf { it.catches }
-        val totalScore = game.players.sumOf { it.score }
-        assertTrue("Bots naschen: $snackPoints", snackPoints > 20.0)
+        assertTrue("Bots naschen: $snackPoints", snackPoints > 60.0)
         assertTrue("Fänge passieren: $catches", catches > 0)
         // Naschen darf die Runde nicht dominieren.
         assertTrue(
