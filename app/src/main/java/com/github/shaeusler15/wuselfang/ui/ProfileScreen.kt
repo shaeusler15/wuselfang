@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -511,6 +512,7 @@ private fun ProfileHome(
         // große grüne Haupt-Knopf, Beitreten Honig, Üben
         // ruhig daneben – Farben statt Text erklären.
         WarmButton(
+            modifier = Modifier.testTag("create_game_button"),
             text = "Spiel erstellen 🎉",
             onClick = {
                 feedback?.play(SoundId.CLICK)
@@ -528,6 +530,7 @@ private fun ProfileHome(
             }
         )
         WarmButton(
+            modifier = Modifier.testTag("training_button"),
             text = if (stored.botCount == 1) {
                 "Mit 1 Bot üben 🤖"
             } else {

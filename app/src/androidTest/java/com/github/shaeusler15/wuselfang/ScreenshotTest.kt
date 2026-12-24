@@ -65,6 +65,7 @@ class ScreenshotTest {
 
     @Test
     fun homeInVierGroessen() {
+        composeRule.mainClock.autoAdvance = false
         var current by mutableStateOf(sizes.first())
         composeRule.setContent {
             val size = current.second
@@ -87,6 +88,9 @@ class ScreenshotTest {
 
     @Test
     fun arenaKamerasInVierGroessen() {
+        // 3D-Renderer animiert endlos (Frame-Loop): Uhr anhalten,
+        // sonst wird Compose nie idle.
+        composeRule.mainClock.autoAdvance = false
         val players = listOf(
             RenderPlayer(
                 0, "Simon", FigureConfig(), Vec2(0.0, 10.0),

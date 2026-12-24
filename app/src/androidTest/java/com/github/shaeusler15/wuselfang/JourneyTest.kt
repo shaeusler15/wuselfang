@@ -53,7 +53,7 @@ class JourneyTest {
 
     @Test
     fun trainingStartenUndAbbrechen() {
-        composeRule.onNodeWithText("Bots üben", substring = true)
+        composeRule.onNodeWithTag("training_button")
             .performScrollTo()
             .performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
@@ -74,7 +74,7 @@ class JourneyTest {
 
     @Test
     fun lobbyErstellenUndVerlassen() {
-        composeRule.onNodeWithText("Spiel erstellen", substring = true)
+        composeRule.onNodeWithTag("create_game_button")
             .performScrollTo()
             .performClick()
         composeRule.waitForIdle()
