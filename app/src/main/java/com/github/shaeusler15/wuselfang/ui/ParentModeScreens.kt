@@ -97,18 +97,12 @@ private fun ScreenColumn(
             null
         }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            CenteredScrollColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) { content() }
-        }
+        // Scrollfläche volle Breite bis an die Ränder
+        // (v0.7.5), Inhaltsabstand innen in der Spalte.
+        CenteredScrollColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalPadding = 16.dp
+        ) { content() }
     }
 }
 

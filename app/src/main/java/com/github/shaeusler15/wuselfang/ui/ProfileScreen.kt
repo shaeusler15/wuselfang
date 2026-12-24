@@ -163,7 +163,7 @@ private fun ProfileHome(
             large = true,
             trailing = {
                 Text(
-                    text = "v0.7.4",
+                    text = "v0.7.5",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF5D5348)
@@ -359,7 +359,11 @@ private fun ProfileHome(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(
+                            horizontal =
+                                LocalContentSidePadding.current,
+                            vertical = 16.dp
+                        ),
                     horizontalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     Column(
@@ -400,7 +404,11 @@ private fun ProfileHome(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(
+                            horizontal =
+                                LocalContentSidePadding.current,
+                            vertical = 16.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     header()
@@ -610,10 +618,20 @@ Spacer(modifier = Modifier.height(4.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(
+                            start = LocalContentSidePadding.current,
+                            top = 16.dp, bottom = 16.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    SectionHeader("Figur gestalten 🎨")
+                    // Kopfzeile endet am Inhaltsrand, die
+                    // Optionen-Scrollfläche rechts reicht bis
+                    // an den Bildschirmrand (v0.7.5).
+                    Box(
+                        modifier = Modifier.padding(
+                            end = LocalContentSidePadding.current
+                        )
+                    ) { SectionHeader("Figur gestalten 🎨") }
                     Row(
                         modifier = Modifier
                             .weight(1f)
@@ -635,7 +653,10 @@ Spacer(modifier = Modifier.height(4.dp))
                         CenteredScrollColumn(
                             modifier = Modifier
                                 .weight(1.4f)
-                                .fillMaxHeight()
+                                .fillMaxHeight(),
+                            startPadding = 0.dp,
+                            endPadding =
+                                LocalContentSidePadding.current
                         ) { options() }
                     }
                 }
@@ -653,14 +674,23 @@ Spacer(modifier = Modifier.height(4.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    SectionHeader("Figur gestalten 🎨")
-                    // Handy quer: kleinere Vorschau, mehr Platz für
-                    // die Optionen darunter.
-                    preview(if (heightDp < 500) 96 else 132)
-                    randomButton()
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal =
+                                LocalContentSidePadding.current
+                        ),
+                        verticalArrangement =
+                            Arrangement.spacedBy(12.dp)
+                    ) {
+                        SectionHeader("Figur gestalten 🎨")
+                        // Handy quer: kleinere Vorschau, mehr
+                        // Platz für die Optionen darunter.
+                        preview(if (heightDp < 500) 96 else 132)
+                        randomButton()
+                    }
                     CenteredScrollColumn(
                         modifier = Modifier
                             .weight(1f)
@@ -691,10 +721,14 @@ private fun GameSettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SectionHeader("Spiel-Einstellungen ⚙️")
+        Box(
+            modifier = Modifier.padding(
+                horizontal = LocalContentSidePadding.current
+            )
+        ) { SectionHeader("Spiel-Einstellungen ⚙️") }
         CenteredScrollColumn(
             modifier = Modifier
                 .weight(1f)
@@ -799,10 +833,14 @@ private fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        SectionHeader("Einstellungen")
+        Box(
+            modifier = Modifier.padding(
+                horizontal = LocalContentSidePadding.current
+            )
+        ) { SectionHeader("Einstellungen") }
         CenteredScrollColumn(
             modifier = Modifier
                 .weight(1f)
@@ -965,7 +1003,7 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Wuselfang v0.7.4 🐾",
+            "Wuselfang v0.7.5 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )

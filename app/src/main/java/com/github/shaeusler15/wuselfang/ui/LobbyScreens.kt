@@ -250,15 +250,18 @@ private fun HostLobby(
         }
     ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = LocalContentSidePadding.current,
+                    vertical = 16.dp
+                ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
         AppHeader(
@@ -596,8 +599,11 @@ private fun JoinSearch(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(
+                horizontal = LocalContentSidePadding.current,
+                vertical = 16.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         AppHeader(
@@ -724,8 +730,11 @@ private fun ClientLobby(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(
+                horizontal = LocalContentSidePadding.current,
+                vertical = 16.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         AppHeader(
@@ -856,7 +865,10 @@ private fun MessageScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 24.dp),
+            .padding(
+                horizontal = LocalContentSidePadding.current + 4.dp,
+                vertical = 24.dp
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {

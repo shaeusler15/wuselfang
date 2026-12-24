@@ -1,6 +1,6 @@
 # Layout-Regeln (Mobile First)
 
-Bewusst einfach gehalten (v0.7.3, Kopfzeile/Arena v0.7.4). Es gibt genau drei Modi,
+Bewusst einfach gehalten (v0.7.3, Kopfzeile/Arena v0.7.4, Scroll-Ränder v0.7.5). Es gibt genau drei Modi,
 entschieden von einer reinen Funktion
 (`core/Responsive.kt`, Tests in `ResponsiveTest`):
 
@@ -23,6 +23,16 @@ entschieden von einer reinen Funktion
   720 dp, zweispaltig max. 1040 dp, statt endlos breit
   gezogen zu werden. Kurze Inhalte werden vertikal
   zentriert, lange scrollen (`CenteredScrollColumn`).
+- **Scrollflächen spannen die volle Fensterbreite**
+  (v0.7.5): Wischen ganz links/rechts am Bildschirmrand
+  scrollt genauso wie in der Mitte. Der Inhaltsabstand
+  (Zentrier-Rand + 20 dp, `LocalContentSidePadding`) wird
+  deshalb erst innen im Scroll-Inhalt angewendet, nicht
+  als äußerer Container/Padding um die Scrollfläche –
+  sonst sind die cremefarbenen Ränder tote Fläche. Feste
+  Teile (Kopfzeile, Vorschau) nutzen denselben Abstand
+  als Padding; die untere Aktionsleiste bleibt fest und
+  ist nicht Teil der Scrollfläche.
 - **Zwei Spalten** nur auf LARGE und im breiten
   Handy-Querformat (≥ 720 dp), sonst eine Spalte.
 - **Einheitliche Kopfzeile auf allen Seiten** (`AppHeader`):
