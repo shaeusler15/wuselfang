@@ -4,7 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToLog
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -65,8 +65,11 @@ class JourneyTest {
                 ).fetchSemanticsNodes().isNotEmpty()
             }
         } catch (error: Throwable) {
-            composeRule.onRoot().printToLog("WUSEL_JOURNEY")
-            throw error
+            throw AssertionError(
+                "Kamera-Pille fehlt. Baum:\n" +
+                    composeRule.onRoot().printToString(),
+                error
+            )
         }
         // Im Spiel: Kamera-Knopf + Abbrechen unten.
         composeRule.onNodeWithText("Kamera:", substring = true)
