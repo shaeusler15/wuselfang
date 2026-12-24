@@ -407,6 +407,48 @@ class MultiplayerIntegrationTest {
     }
 
     @Test
+    fun `Alle Modi starten ueber TCP mit sichtbarer Sonderrolle`() {
+        // v0.12.3: Klassisch lief bei der Familie ohne Fänger.
+        // Jeder Modus muss Host und Clients genau eine
+        // Sonderrolle zeigen (Fänger/Infizierter/Träger).
+        val expected = mapOf(
+            GameModeType.CLASSIC to Role.CATCHER,
+            GameModeType.INFECTION to Role.CATCHER,
+            GameModeType.FREEZE to Role.CATCHER,
+            GameModeType.CROWN to Role.CROWN,
+            GameModeType.BOMB to Role.BOMB
+        )
+        expected.forEach { (mode, role) ->
+            val (host, port) = startHost(initialMode = mode)
+            host.setBotCount(0)
+            val anna = connectClient(port, "Anna-$mode")
+            val ben = connectClient(port, "Ben-$mode", 0xFFFF8FA3)
+            waitUntil("Lobby komplett ($mode)") {
+                anna.state.players.size == 3 &&
+                    ben.state.players.size == 3
+            }
+            host.startRound()
+            listOf(anna, ben).forEach { client ->
+                waitUntil("Snapshot mit Sonderrolle ($mode)") {
+                    val players = client.state.snapshot?.players
+                    players?.size == 3 &&
+                        players.count { it.role == role } == 1
+                }
+            }
+            waitUntil("Host sieht Sonderrolle ($mode)") {
+                host.state.snapshot?.players
+                    ?.count { it.role == role } == 1
+            }
+            anna.leave()
+            ben.leave()
+            host.close()
+            clients.removeAll(listOf(anna, ben))
+            hosts.remove(host)
+            Thread.sleep(150)
+        }
+    }
+
+    @Test
     fun `Rundenende sendet sortiertes Ranking an Client und Host`() {
         val (host, port) = startHost(minRoundSeconds = 2)
         host.setRoundSeconds(3)

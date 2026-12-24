@@ -211,6 +211,85 @@ class Game(
         updateFieldRadius()
         player.pos = lateSpawnPosition(random)
         mutablePlayers += player
+        // Reconnect nach Abbruch des Fängers (v0.12.3): War nur
+        // noch ein Läufer übrig, kam der Rückkehrer als Läufer
+        // dazu – dann gab es gar keinen Fänger mehr und die
+        // Klassisch-Runde lief ins Leere (Realgeräte-Befund).
+        ensureRoles()
+    }
+
+    /**
+     * Rollen-Invariante (v0.12.3): Jeder Modus hat jederzeit
+     * seine Sonderrolle besetzt, solange mindestens zwei
+     * Spieler da sind – Klassisch/Infektion/Versteinern
+     * mindestens einen Fänger (Klassisch ab 7 Spielern zwei),
+     * Kronenklau/Bombenfangen genau einen Träger. Geht der
+     * Rolleninhaber durch einen Verbindungsabbruch verloren
+     * (auch wenn kurz nur ein Spieler übrig war und der
+     * Rückkehrer als Läufer einsteigt), wird die Rolle hier
+     * neu vergeben statt die Runde ohne Fänger laufen zu
+     * lassen. Wird bei jedem Schritt und jedem Einstieg
+     * geprüft, kostet ohne Lücke nur einen Zähldurchlauf.
+     */
+    internal fun ensureRoles() {
+        if (mutablePlayers.size < 2 || phase == GamePhase.FINISHED) {
+            return
+        }
+        when (modeType) {
+            GameModeType.CLASSIC -> {
+                val wanted = Balance.catcherCountFor(mutablePlayers.size)
+                    .coerceAtMost(mutablePlayers.size - 1)
+                    .coerceAtLeast(1)
+                var catchers = mutablePlayers.count {
+                    it.role == Role.CATCHER
+                }
+                while (catchers < wanted) {
+                    if (!promoteRunnerTo(Role.CATCHER)) break
+                    catchers++
+                }
+            }
+
+            GameModeType.INFECTION, GameModeType.FREEZE -> {
+                if (mutablePlayers.none { it.role == Role.CATCHER } &&
+                    mutablePlayers.any { it.role == Role.RUNNER }
+                ) {
+                    promoteRunnerTo(Role.CATCHER)
+                }
+            }
+
+            GameModeType.CROWN -> ensureSingleCarrier(Role.CROWN)
+            GameModeType.BOMB -> ensureSingleCarrier(Role.BOMB)
+            GameModeType.PARTY -> Unit // läuft als Klassisch-Fallback
+        }
+    }
+
+    /** Genau ein Träger; fehlender wird ernannt, doppelte abgesetzt. */
+    private fun ensureSingleCarrier(role: Role) {
+        val carriers = mutablePlayers.filter { it.role == role }
+        when {
+            carriers.isEmpty() -> promoteRunnerTo(role)
+            carriers.size > 1 -> carriers.drop(1).forEach {
+                it.role = Role.RUNNER
+            }
+        }
+    }
+
+    /**
+     * Einen Läufer zur Sonderrolle ernennen. Nicht-immune
+     * Spieler bevorzugt (Späteinsteiger-Schutz soll nicht
+     * gleich wieder weg sein), Schrecksekunde wie beim
+     * Rollenwechsel, damit es fair bleibt.
+     */
+    private fun promoteRunnerTo(role: Role): Boolean {
+        val runners = mutablePlayers.filter { it.role == Role.RUNNER }
+        val next = runners.filter { !it.isImmune(time) }
+            .randomOrNull(random)
+            ?: runners.randomOrNull(random)
+            ?: return false
+        next.role = role
+        next.immuneUntil = time
+        next.slowUntil = time + Balance.SLOW_SECONDS
+        return true
     }
 
     /** Freie Spawn-Position am Rand des aktuellen Felds. */
@@ -270,6 +349,7 @@ class Game(
             return
         }
         mode.onPlayerRemoved(this, leaving, random)
+        ensureRoles()
     }
 
     /**
@@ -296,6 +376,8 @@ class Game(
         val stepDt = dt.coerceIn(0.0, 0.05)
         if (stepDt == 0.0) return
         time += stepDt
+        // Nie ohne Fänger/Träger spielen (v0.12.3).
+        ensureRoles()
 
         // Schrumpfendes Feld: Radius folgt der Zeit, Figuren am
         // Rand werden sanft nach innen geschoben (nie Ausscheiden).
