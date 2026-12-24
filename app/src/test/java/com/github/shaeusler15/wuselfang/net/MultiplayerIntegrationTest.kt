@@ -248,6 +248,55 @@ class MultiplayerIntegrationTest {
     }
 
     @Test
+    fun `Spielstart mit Countdown Party-Mix und Abbruch Runde laeuft weiter`() {
+        // Realgeräte-Befund v0.12.1: Host startet, Countdown
+        // läuft, Runde sofort zu Ende / Spieler fliegen raus.
+        val (host, port) = startHost(countdownSeconds = 3.0)
+        host.setBotCount(0)
+        host.setRoundSeconds(60)
+        val anna = connectClient(port, "Anna")
+        val ben = connectClient(port, "Ben", 0xFFFF8FA3)
+        waitUntil("Lobby komplett") { host.state.players.size == 3 }
+
+        // Modus in der Lobby wechseln, dann Party-Mix starten.
+        host.setMode(GameModeType.INFECTION)
+        waitUntil("Clients sehen Infektion") {
+            anna.state.mode == GameModeType.INFECTION
+        }
+        host.setMode(GameModeType.PARTY)
+        waitUntil("Clients sehen Party-Mix") {
+            ben.state.mode == GameModeType.PARTY
+        }
+        host.startRound()
+        waitUntil("Alle sehen Spielfeld mit Countdown") {
+            anna.state.phase == NetPhase.RUNNING &&
+                ben.state.phase == NetPhase.RUNNING &&
+                anna.state.countdownSeconds > 0.0
+        }
+        // Countdown abwarten + Spiel läuft danach wirklich.
+        waitUntil("Snapshot nach Countdown", 12_000) {
+            (anna.state.snapshot?.time ?: 0.0) > 0.5
+        }
+        assertEquals(NetPhase.RUNNING, host.state.phase)
+        assertEquals(NetPhase.RUNNING, anna.state.phase)
+        assertEquals(NetPhase.RUNNING, ben.state.phase)
+        val leftBefore = anna.state.snapshot!!.timeLeft
+        assertTrue(leftBefore in 50.0..60.0)
+
+        // Abbruch eines Clients mitten in der Runde:
+        // Reconnect als Späteinsteiger, Runde endet nicht.
+        host.dropClientConnectionForTest(ben.state.ownId)
+        waitUntil("Ben ist wieder drin, Runde läuft", 15_000) {
+            ben.state.phase == NetPhase.RUNNING &&
+                (ben.state.snapshot?.players?.size ?: 0) == 3 &&
+                host.state.phase == NetPhase.RUNNING
+        }
+        Thread.sleep(1_000)
+        assertEquals(NetPhase.RUNNING, host.state.phase)
+        assertTrue(anna.state.snapshot!!.timeLeft < leftBefore)
+    }
+
+    @Test
     fun `Rundenstart uebertraegt Dauer Bots und Snapshots mit sinkender Restzeit`() {
         val (host, port) = startHost()
         host.setRoundSeconds(105)

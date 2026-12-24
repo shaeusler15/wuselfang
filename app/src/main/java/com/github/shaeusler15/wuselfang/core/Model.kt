@@ -470,6 +470,9 @@ object Balance {
     /** Power-ups: alle so viele Sekunden ein neues Sternchen. */
     const val POWER_UP_INTERVAL_SECONDS = 15.0
 
+    /** Gnadenfrist bei <2 Spielern (Reconnect, v0.12.1). */
+    const val TOO_FEW_GRACE_SECONDS = 12.0
+
     /** Power-ups: Sternchen verschwindet nach so vielen Sekunden. */
     const val POWER_UP_LIFETIME_SECONDS = 10.0
 

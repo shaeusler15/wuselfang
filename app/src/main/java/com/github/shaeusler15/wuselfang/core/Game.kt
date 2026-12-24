@@ -248,6 +248,17 @@ class Game(
      * ob Rollen neu vergeben werden oder die Runde endet
      * (z. B. Infektion: letzter Läufer übrig).
      */
+    /**
+     * Gnadenfrist (v0.12.1): Fällt die Spielerzahl durch einen
+     * Verbindungsabbruch unter 2, endet die Runde nicht sofort
+     * – der Client verbindet sich automatisch neu und steigt
+     * als Späteinsteiger wieder ein. Erst nach
+     * [Balance.TOO_FEW_GRACE_SECONDS] ohne Rückkehr ist Schluss.
+     * (Realgeräte-Befund: Countdown lief, dann war die Runde
+     * sofort zu Ende, weil ein Client kurz weg war.)
+     */
+    private var tooFewSince: Double? = null
+
     fun removePlayer(id: Int, random: Random = Random.Default) {
         val leaving = mutablePlayers.firstOrNull { it.id == id } ?: return
         // Getragenes Item fällt zu Boden und bleibt klaubar.
@@ -255,7 +266,7 @@ class Game(
         mutablePlayers.remove(leaving)
         if (phase == GamePhase.FINISHED) return
         if (mutablePlayers.size < 2) {
-            finishNow(EndReason.TOO_FEW)
+            if (tooFewSince == null) tooFewSince = time
             return
         }
         mode.onPlayerRemoved(this, leaving, random)
@@ -305,8 +316,19 @@ class Game(
         // summieren sich zu 89,999… statt 90,0 – die Runde wäre
         // sonst einen Tick zu spät zu Ende. 1e-9 s liegt weit über
         // dem Akkumulationsfehler (~1e-11) und weit unter jedem dt.
-        val modeReason = mode.endReason(this)
+        if (players.size >= 2) {
+            tooFewSince = null
+        }
+        val tooFew = tooFewSince
+        val modeReason = if (players.size >= 2) {
+            mode.endReason(this)
+        } else {
+            null
+        }
         when {
+            tooFew != null &&
+                time - tooFew >= Balance.TOO_FEW_GRACE_SECONDS ->
+                finishNow(EndReason.TOO_FEW)
             modeReason != null -> finishNow(modeReason)
             time >= roundSeconds - 1e-9 -> finishNow(EndReason.TIME_UP)
         }
