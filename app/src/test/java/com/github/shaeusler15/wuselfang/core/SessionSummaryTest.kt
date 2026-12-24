@@ -27,7 +27,7 @@ class SessionSummaryTest {
                 SessionRoundEntry("Simon", 50, false, 1, 2),
                 SessionRoundEntry("Mia", 90, true, 4, 6)
             ),
-            start + 20 * 60_000L
+            start + 5 * 60_000L
         )
         return state
     }
@@ -50,7 +50,7 @@ class SessionSummaryTest {
             state.lastRoundAtMillis + SessionLogic.GAP_MILLIS + 1
         )
         assertEquals("Mia", summary?.winnerName)
-        assertEquals(20, summary?.durationMinutes)
+        assertEquals(5, summary?.durationMinutes)
         assertEquals(2, summary?.rounds)
         assertEquals(320, summary?.totalPoints)
     }
