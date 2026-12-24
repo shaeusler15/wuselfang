@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -358,7 +360,7 @@ private fun ProfileHome(
                         )
                 )
                 .border(2.dp, WarmBorder, RoundedCornerShape(32.dp))
-                .androidx.compose.foundation.combinedClickable(
+                .combinedClickable(
                     onClick = {
                         tapCount++
                         feedback?.play(SoundId.GIGGLE)
@@ -400,7 +402,7 @@ private fun ProfileHome(
                 modifier = Modifier
                     .size(172.dp)
                     .offset(y = (-7 * hop).dp)
-                    .androidx.compose.ui.draw.rotate(
+                    .rotate(
                         somersault.value
                     )
             )
