@@ -37,7 +37,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.AppVersion
 import com.github.shaeusler15.wuselfang.core.ChildProfile
+import com.github.shaeusler15.wuselfang.core.UpdateLogic
 import com.github.shaeusler15.wuselfang.core.SessionState
 import com.github.shaeusler15.wuselfang.core.SessionRoundEntry
 import com.github.shaeusler15.wuselfang.core.SessionLogic
@@ -59,6 +61,8 @@ import com.github.shaeusler15.wuselfang.core.TimeCountMode
 import com.github.shaeusler15.wuselfang.core.TimerScreenKind
 import com.github.shaeusler15.wuselfang.core.TimeWarning
 import com.github.shaeusler15.wuselfang.data.KidStore
+import com.github.shaeusler15.wuselfang.data.UpdateFetcher
+import com.github.shaeusler15.wuselfang.data.UpdateStore
 import com.github.shaeusler15.wuselfang.data.SessionStore
 import com.github.shaeusler15.wuselfang.data.ParentModeStore
 import com.github.shaeusler15.wuselfang.data.ProfileStore
@@ -79,7 +83,9 @@ import com.github.shaeusler15.wuselfang.ui.crownDetail
 import com.github.shaeusler15.wuselfang.ui.snackDetail
 import com.github.shaeusler15.wuselfang.ui.ResultScreen
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private enum class Screen {
     PROFILE, GAME, RESULT, HOST, JOIN,
@@ -141,6 +147,31 @@ private fun WuselfangApp() {
     val sessionStore = remember {
         SessionStore(context.applicationContext)
     }
+    // Sitzungs-Abschluss-Karte (v0.12.0): Stand für Home.
+    var sessionState by remember {
+        mutableStateOf(sessionStore.load())
+    }
+    // Update-Hinweis (v0.12.0): bekannte neueste Version,
+    // Prüfung höchstens 1x/Tag, offline still.
+    val updateStore = remember {
+        UpdateStore(context.applicationContext)
+    }
+    var latestUpdateVersion by remember {
+        mutableStateOf(updateStore.latestKnownVersion)
+    }
+    var dismissedUpdateVersion by remember {
+        mutableStateOf(updateStore.dismissedVersion)
+    }
+    LaunchedEffect(Unit) {
+        val now = System.currentTimeMillis()
+        if (UpdateLogic.checkDue(updateStore.lastCheckMillis, now)) {
+            val fetched = withContext(Dispatchers.IO) {
+                UpdateFetcher.fetchLatestVersion()
+            }
+            updateStore.recordCheck(now, fetched)
+            if (fetched != null) latestUpdateVersion = fetched
+        }
+    }
     var kidProgress by remember { mutableStateOf(KidProgress()) }
     var familyWeek by remember {
         mutableStateOf<List<KidProgress>>(emptyList())
@@ -195,6 +226,7 @@ private fun WuselfangApp() {
             System.currentTimeMillis()
         )
         sessionStore.save(updated)
+        sessionState = updated
         return updated
     }
     fun awardFriendJoined() {
@@ -659,6 +691,46 @@ private fun WuselfangApp() {
                     },
                     onOpenParentMode = {
                         openParentArea(Screen.PROFILE)
+                    },
+                    updateVersion = latestUpdateVersion?.takeIf {
+                        UpdateLogic.shouldShow(
+                            latestVersion = it,
+                            currentVersion = AppVersion.NAME,
+                            dismissedVersion =
+                                dismissedUpdateVersion,
+                            parentModeActive = parentActive
+                        )
+                    },
+                    onOpenUpdate = {
+                        try {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent
+                                        .ACTION_VIEW,
+                                    android.net.Uri.parse(
+                                        AppVersion.DOWNLOAD_URL
+                                    )
+                                )
+                            )
+                        } catch (e: Exception) {
+                            // Kein Browser: still nichts tun.
+                        }
+                    },
+                    onDismissUpdate = {
+                        latestUpdateVersion?.let { version ->
+                            updateStore.dismiss(version)
+                            dismissedUpdateVersion = version
+                        }
+                    },
+                    sessionSummary = SessionLogic.summaryToShow(
+                        sessionState,
+                        System.currentTimeMillis()
+                    ),
+                    onDismissSessionSummary = {
+                        val dismissed =
+                            SessionLogic.dismissSummary(sessionState)
+                        sessionStore.save(dismissed)
+                        sessionState = dismissed
                     }
                 )
 

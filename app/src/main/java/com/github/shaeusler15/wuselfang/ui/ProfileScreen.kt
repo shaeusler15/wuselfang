@@ -57,6 +57,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.AppVersion
+import com.github.shaeusler15.wuselfang.core.SessionSummary
 import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.DailyGiftResult
@@ -114,7 +116,14 @@ fun ProfileScreen(
     onClaimDailyGift: () -> DailyGiftResult = {
         DailyGiftResult(kidProgress, sticker = null)
     },
-    onEasterEgg: (Sticker) -> Unit = {}
+    onEasterEgg: (Sticker) -> Unit = {},
+    /** Update-Hinweis (v0.12.0), null = keine Karte. */
+    updateVersion: String? = null,
+    onOpenUpdate: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
+    /** Sitzungs-Abschluss (v0.12.0), null = keine Karte. */
+    sessionSummary: SessionSummary? = null,
+    onDismissSessionSummary: () -> Unit = {}
 ) {
     // Tab-Navigation wie Magic Sort (v0.10.0): Home, Album,
     // Figur, Einstellungen ganz rechts; Wischen wechselt den
@@ -182,7 +191,13 @@ fun ProfileScreen(
                     onOpenParentMode = onOpenParentMode,
                     kidProgress = kidProgress,
                     todayEpochDay = todayEpochDay,
-                        onEasterEgg = onEasterEgg
+                    onEasterEgg = onEasterEgg,
+                    updateVersion = updateVersion,
+                    onOpenUpdate = onOpenUpdate,
+                    onDismissUpdate = onDismissUpdate,
+                    sessionSummary = sessionSummary,
+                    onDismissSessionSummary =
+                        onDismissSessionSummary
                 )
 
                 MainTab.ALBUM -> StickerAlbumScreen(
@@ -250,7 +265,12 @@ private fun ProfileHome(
     onOpenParentMode: () -> Unit = {},
     kidProgress: KidProgress = KidProgress(),
     todayEpochDay: Long = 0,
-    onEasterEgg: (Sticker) -> Unit = {}
+    onEasterEgg: (Sticker) -> Unit = {},
+    updateVersion: String? = null,
+    onOpenUpdate: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
+    sessionSummary: SessionSummary? = null,
+    onDismissSessionSummary: () -> Unit = {}
 ) {
     val profile = stored.profile
 
@@ -261,7 +281,7 @@ private fun ProfileHome(
             large = true,
             trailing = {
                 Text(
-                    text = "v0.11.2",
+                    text = "v${AppVersion.NAME}",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF5D5348)
@@ -543,6 +563,21 @@ private fun ProfileHome(
         }
     }
     val entries: @Composable () -> Unit = {
+        // Hinweis-Karten (v0.12.0) oben bei den Einstiegen,
+        // in beiden Layouts gleich, nie über den Spiel-Knöpfen.
+        if (updateVersion != null) {
+            UpdateCard(
+                newVersion = updateVersion,
+                onOpen = onOpenUpdate,
+                onDismiss = onDismissUpdate
+            )
+        }
+        if (sessionSummary != null) {
+            SessionSummaryCard(
+                summary = sessionSummary,
+                onDismiss = onDismissSessionSummary
+            )
+        }
         EntryRow(
             icon = "🎨",
             title = "Figur gestalten",
@@ -1488,7 +1523,7 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Wuselfang v0.11.0 🐾",
+            "Wuselfang v${AppVersion.NAME} 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )

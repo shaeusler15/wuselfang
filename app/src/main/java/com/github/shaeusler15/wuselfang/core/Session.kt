@@ -21,7 +21,9 @@ data class SessionState(
     val startedAtMillis: Long = 0,
     val lastRoundAtMillis: Long = 0,
     val rounds: Int = 0,
-    val players: Map<String, SessionPlayerTotals> = emptyMap()
+    val players: Map<String, SessionPlayerTotals> = emptyMap(),
+    /** Letzte Runde, deren Abschluss-Karte weggeklickt wurde. */
+    val summaryDismissedForLastRound: Long = 0
 ) {
     val active: Boolean get() = rounds > 0
 
@@ -44,6 +46,7 @@ data class SessionState(
     fun encode(): String = buildString {
         append("start=$startedAtMillis;last=$lastRoundAtMillis")
         append(";rounds=$rounds")
+        append(";dismissed=$summaryDismissedForLastRound")
         for ((name, totals) in players) {
             append(";p=")
             append(name.replace(";", " ").replace("=", " ")
@@ -60,6 +63,7 @@ data class SessionState(
             var start = 0L
             var last = 0L
             var rounds = 0
+            var dismissed = 0L
             val players = mutableMapOf<String, SessionPlayerTotals>()
             for (part in text.split(";")) {
                 val idx = part.indexOf('=')
@@ -70,6 +74,8 @@ data class SessionState(
                     "start" -> start = value.toLongOrNull() ?: 0
                     "last" -> last = value.toLongOrNull() ?: 0
                     "rounds" -> rounds = value.toIntOrNull() ?: 0
+                    "dismissed" ->
+                        dismissed = value.toLongOrNull() ?: 0
                     "p" -> {
                         val fields = value.split(",")
                         if (fields.size == 6) {
@@ -86,7 +92,9 @@ data class SessionState(
                     }
                 }
             }
-            return SessionState(start, last, rounds, players)
+            return SessionState(
+                start, last, rounds, players, dismissed
+            )
         }
     }
 }
@@ -147,4 +155,46 @@ object SessionLogic {
     fun isOver(session: SessionState, nowMillis: Long): Boolean =
         session.active &&
             nowMillis - session.lastRoundAtMillis > GAP_MILLIS
+
+    /**
+     * Abschluss-Karte für Home (v0.12.0): nur nach beendeter
+     * Sitzung, nur einmal (weggeklickt = weg), nur das
+     * Wesentliche – Sieger, Dauer, Runden, Gesamtpunkte.
+     */
+    fun summaryToShow(
+        session: SessionState,
+        nowMillis: Long
+    ): SessionSummary? {
+        if (!isOver(session, nowMillis)) return null
+        if (session.summaryDismissedForLastRound ==
+            session.lastRoundAtMillis
+        ) {
+            return null
+        }
+        val winner = session.ranking().firstOrNull() ?: return null
+        val duration = (
+            (session.lastRoundAtMillis - session.startedAtMillis) /
+                60_000L
+            ).toInt().coerceAtLeast(1)
+        return SessionSummary(
+            winnerName = winner.name,
+            durationMinutes = duration,
+            rounds = session.rounds,
+            totalPoints = session.players.values.sumOf { it.points }
+        )
+    }
+
+    /** Abschluss-Karte wegklicken/wischen. */
+    fun dismissSummary(session: SessionState): SessionState =
+        session.copy(
+            summaryDismissedForLastRound = session.lastRoundAtMillis
+        )
 }
+
+/** Kurze Sitzungs-Bilanz für die Home-Karte. */
+data class SessionSummary(
+    val winnerName: String,
+    val durationMinutes: Int,
+    val rounds: Int,
+    val totalPoints: Int
+)
