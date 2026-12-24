@@ -41,11 +41,20 @@ import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
  * - Erklärtexte kurz, nur wo sie wirklich helfen.
  */
 
-private val INK = Color(0xFF3B2F2F)
-private val MUTED = Color(0xFF5D5348)
-private val GREEN_DARK = Color(0xFF2E7D4F)
-private val CARD_BORDER = Color(0xFFE8DFCF)
-private val ICON_BG = Color(0xFFEAF7E3)
+private val INK = WarmInk
+private val MUTED = WarmMuted
+private val GREEN_DARK = WarmMeadowDark
+private val CARD_BORDER = WarmBorder
+
+/** Icon-Farbkreis je Bereich: Wiedererkennung durch Farbe. */
+private fun iconBackground(icon: String): Color = when (icon) {
+    "🎨" -> WarmBerrySoft
+    "⚙️", "🔧" -> WarmPeach
+    "⭐", "🏆" -> Color(0xFFFFF3C4)
+    "📷" -> Color(0xFFDFF2FB)
+    "🔊" -> WarmMeadowSoft
+    else -> WarmPeachSoft
+}
 
 /** Gruppen-Karte mit Icon + Titel, Inhalt darunter. */
 @Composable
@@ -58,9 +67,9 @@ fun SettingsGroup(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White)
-            .border(1.5.dp, CARD_BORDER, RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
+            .background(WarmCard)
+            .border(1.5.dp, CARD_BORDER, RoundedCornerShape(28.dp))
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -72,7 +81,7 @@ fun SettingsGroup(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(ICON_BG),
+                    .background(iconBackground(icon)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(icon, fontSize = 22.sp)
@@ -102,9 +111,9 @@ fun SettingsNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White)
-            .border(1.5.dp, CARD_BORDER, RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
+            .background(WarmCard)
+            .border(1.5.dp, CARD_BORDER, RoundedCornerShape(28.dp))
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -114,7 +123,7 @@ fun SettingsNavRow(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(ICON_BG),
+                .background(iconBackground(icon)),
             contentAlignment = Alignment.Center
         ) {
             Text(icon, fontSize = 24.sp)
@@ -239,7 +248,7 @@ fun ThumbNavBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.92f))
+                    .background(WarmCard.copy(alpha = 0.96f))
                     .border(
                         1.5.dp, CARD_BORDER,
                         RoundedCornerShape(24.dp)

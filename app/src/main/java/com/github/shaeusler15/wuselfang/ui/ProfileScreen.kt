@@ -300,11 +300,11 @@ private fun ProfileHome(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.White.copy(alpha = 0.94f))
+                .clip(RoundedCornerShape(24.dp))
+                .background(WarmPeachSoft.copy(alpha = 0.97f))
                 .border(
-                    1.5.dp, Color(0xFFE8DFCF),
-                    RoundedCornerShape(20.dp)
+                    1.5.dp, WarmBorder,
+                    RoundedCornerShape(24.dp)
                 )
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
@@ -318,10 +318,18 @@ private fun ProfileHome(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(192.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFFEAF7E3).copy(alpha = 0.82f))
-                .border(2.dp, Color(0xFFB8E4C0), RoundedCornerShape(28.dp))
+                .height(208.dp)
+                .clip(RoundedCornerShape(32.dp))
+                .background(
+                    androidx.compose.ui.graphics.Brush
+                        .verticalGradient(
+                            listOf(
+                                Color(0xFFFFE3C2),
+                                Color(0xFFE3F4DC)
+                            )
+                        )
+                )
+                .border(2.dp, WarmBorder, RoundedCornerShape(32.dp))
                 .clickable {
                     tapCount++
                     saying = KidSayings.tapSaying(tapCount.toLong())
@@ -495,55 +503,41 @@ private fun ProfileHome(
         )
     }
     val actions: @Composable () -> Unit = {
-        Button(
+        // Ein klarer nächster Schritt: Erstellen ist der
+        // große grüne Haupt-Knopf, Beitreten Honig, Üben
+        // ruhig daneben – Farben statt Text erklären.
+        WarmButton(
+            text = "Spiel erstellen 🎉",
             onClick = {
                 feedback?.play(SoundId.CLICK)
                 onCreateGame()
-            },
-            modifier = Modifier.fillMaxWidth().height(62.dp),
-            shape = RoundedCornerShape(31.dp)
-        ) {
-            Text(
-                "Spiel erstellen 🎉", fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Button(
+            }
+        )
+        WarmButton(
+            text = "Spiel beitreten 🐾",
+            topColor = Color(0xFFFFC46B),
+            bottomColor = Color(0xFFE08A2E),
+            contentColor = WarmInk,
             onClick = {
                 feedback?.play(SoundId.CLICK)
                 onJoinGame()
+            }
+        )
+        WarmButton(
+            text = if (stored.botCount == 1) {
+                "Mit 1 Bot üben 🤖"
+            } else {
+                "Mit ${stored.botCount} Bots üben 🤖"
             },
-            modifier = Modifier.fillMaxWidth().height(62.dp),
-            shape = RoundedCornerShape(31.dp),
-            colors = androidx.compose.material3.ButtonDefaults
-                .buttonColors(
-                    containerColor = Color(0xFFFFB84D),
-                    contentColor = Color(0xFF3B2F2F)
-                )
-        ) {
-            Text(
-                "Spiel beitreten 🐾", fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        OutlinedButton(
+            topColor = WarmCard,
+            bottomColor = WarmPeach,
+            contentColor = WarmMeadowDark,
+            heightDp = 58,
             onClick = {
                 feedback?.play(SoundId.CLICK)
                 onPlay()
-            },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(28.dp)
-        ) {
-            Text(
-                if (stored.botCount == 1) {
-                    "Mit 1 Bot üben 🤖"
-                } else {
-                    "Mit ${stored.botCount} Bots üben 🤖"
-                },
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+            }
+        )
     }
 
     WithWindowSize { widthDp, heightDp ->

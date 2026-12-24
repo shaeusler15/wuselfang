@@ -186,7 +186,7 @@ gilt nur für dein Handy, alle anderen sehen ihre eigene Ansicht.
 **Schräg 📐** kippt die Arena wie eine Wiese (2,5D): hinten sind
 die Figuren kleiner, vorne größer, Bäume und Insel haben Höhe.
 
-Unten gibt es eine **Tab-Leiste** wie bei Magic Sort: 🏠 Home,
+Die App ist warm gestaltet wie ein Kinderzimmer: Creme, Pfirsich und Wiesen-Grün, runde Knöpfe, die beim Drücken federn, und deine Figur im Mittelpunkt. Unten gibt es eine **Tab-Leiste** wie bei Magic Sort: 🏠 Home,
 🏆 Album, 🎨 Figur und ⚙️ Einstellungen ganz rechts – antippen
 oder wischen wechselt den Tab.
 

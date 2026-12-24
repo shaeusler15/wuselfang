@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,8 +44,8 @@ fun MainTabBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.White.copy(alpha = 0.94f))
-            .border(1.dp, Color(0xFFE8DFCF))
+            .background(WarmCard.copy(alpha = 0.97f))
+            .border(1.dp, WarmBorder)
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag("main_tab_bar"),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -58,7 +59,7 @@ fun MainTabBar(
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         if (isSelected) {
-                            Color(0xFFEAF7E3)
+                            WarmPeach
                         } else {
                             Color.Transparent
                         }
@@ -73,10 +74,21 @@ fun MainTabBar(
                     .padding(vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val emojiScale by androidx.compose.animation.core
+                    .animateFloatAsState(
+                        targetValue = if (isSelected) 1.18f else 1f,
+                        animationSpec = androidx.compose.animation
+                            .core.spring(dampingRatio = 0.45f),
+                        label = "tabEmojiBounce"
+                    )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(tab.emoji, fontSize = 22.sp)
+                    Text(
+                        tab.emoji, fontSize = 23.sp,
+                        modifier = Modifier
+                            .androidx.compose.ui.draw.scale(emojiScale)
+                    )
                     Text(
                         tab.label,
                         fontSize = 12.sp,
@@ -86,9 +98,9 @@ fun MainTabBar(
                             FontWeight.Bold
                         },
                         color = if (isSelected) {
-                            Color(0xFF2E7D4F)
+                            WarmInk
                         } else {
-                            Color(0xFF5D5348)
+                            WarmMuted
                         }
                     )
                 }

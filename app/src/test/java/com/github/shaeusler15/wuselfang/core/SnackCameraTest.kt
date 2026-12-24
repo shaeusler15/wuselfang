@@ -414,8 +414,12 @@ class SnackCameraTest {
         assertEquals(
             CameraMode.CLOSE, CameraMode.TOTAL.toggled()
         )
+        // Knopf schaltet reihum: Totale -> Nah dran -> Schräg.
         assertEquals(
-            CameraMode.TOTAL, CameraMode.CLOSE.toggled()
+            CameraMode.TILT, CameraMode.CLOSE.toggled()
+        )
+        assertEquals(
+            CameraMode.TOTAL, CameraMode.TILT.toggled()
         )
     }
 

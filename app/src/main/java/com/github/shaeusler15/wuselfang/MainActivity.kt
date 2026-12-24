@@ -435,14 +435,25 @@ private fun WuselfangApp() {
         }
     }
 
+    // Warmes Farbsystem (v0.10.0, core/Design.kt): Creme,
+    // Wiesen-Grün, Honig – keine kalten Grauflächen.
     val colors = lightColorScheme(
-        primary = Color(0xFF57A773),
+        primary = Color(0xFF43A85C),
         onPrimary = Color.White,
+        primaryContainer = Color(0xFFE3F4DC),
+        onPrimaryContainer = Color(0xFF2E7D4F),
         secondary = Color(0xFFFFB84D),
-        background = Color(0xFFFFF9EC),
-        surface = Color.White,
+        onSecondary = Color(0xFF3B2F2F),
+        secondaryContainer = Color(0xFFFFE3C2),
+        onSecondaryContainer = Color(0xFF6B5B4A),
+        tertiary = Color(0xFFFF8FA3),
+        background = Color(0xFFFFF6E8),
+        surface = Color(0xFFFFFCF4),
+        surfaceVariant = Color(0xFFFFF0DC),
         onBackground = Color(0xFF3B2F2F),
-        onSurface = Color(0xFF3B2F2F)
+        onSurface = Color(0xFF3B2F2F),
+        onSurfaceVariant = Color(0xFF6B5B4A),
+        outline = Color(0xFFF0DEC3)
     )
 
     MaterialTheme(colorScheme = colors) {

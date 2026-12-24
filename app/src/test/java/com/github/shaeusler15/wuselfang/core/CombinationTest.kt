@@ -61,9 +61,12 @@ class CombinationTest {
                     }
                 )
                 if (modifiers.snacks) {
+                    // Futter liegt da oder wurde schon genascht
+                    // (Bots können in 5 s viel wegfuttern).
                     assertTrue(
-                        "$type Maske $mask: Futter da",
-                        game.snacks.isNotEmpty()
+                        "$type Maske $mask: Futter da/genascht",
+                        game.snacks.isNotEmpty() ||
+                            game.players.any { it.snacksEaten > 0 }
                     )
                     assertTrue(
                         game.snacks.count { it.kind.special } <= 1
@@ -162,5 +165,33 @@ class CombinationTest {
             MainTab.FIGURE,
             TabLogic.swiped(MainTab.SETTINGS, -1)
         )
+    }
+
+    @Test
+    fun `Warmes Design Kontrast und Touch-Ziele`() {
+        // Tinte auf Creme/Karte: gut lesbar für Kinder + Eltern.
+        assertTrue(
+            WarmPalette.contrastRatio(
+                WarmPalette.INK, WarmPalette.CREAM
+            ) >= 7.0
+        )
+        assertTrue(
+            WarmPalette.contrastRatio(
+                WarmPalette.INK, WarmPalette.CARD
+            ) >= 7.0
+        )
+        // Weiß auf Wiesen-Grün (Haupt-Knopf) lesbar.
+        assertTrue(
+            WarmPalette.contrastRatio(
+                0xFFFFFFFF, WarmPalette.MEADOW_DARK
+            ) >= 4.5
+        )
+        // Tinte auf Honig (zweiter Knopf) lesbar.
+        assertTrue(
+            WarmPalette.contrastRatio(
+                WarmPalette.INK, WarmPalette.HONEY
+            ) >= 4.5
+        )
+        assertTrue(WarmPalette.MIN_TOUCH_DP >= 56)
     }
 }

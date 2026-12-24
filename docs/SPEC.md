@@ -367,3 +367,21 @@ Monetarisierung.
 - Entschieden (Simon, 2026-12-18): Ton niedlich-kindlich, Arbeitstitel
   „Wuselfang“ passt. Offen: finaler App-Name, Repo-Name (Vorschlag:
   `shaeusler15/wuselfang`).
+
+
+### Design-Überarbeitung warm (v0.10.0)
+
+Simons Wunsch: Magic Sort fühlt sich wärmer an, Wuselfang
+wirkte noch kalt. Umgesetzt als warmes Design-System
+(`core/Design.kt` WarmPalette + `ui/WarmDesign.kt`):
+Creme/Pfirsich/Honig/Wiesen-Grün statt Grau, runde Formen,
+weiche Schatten, Knöpfe mit 3D-Kante die beim Drücken
+federt (sofortiges Feedback), Tab-Icons hüpfen, Home als
+Herzstück (Figur auf warmer Bühne mit Farbverlauf,
+Sprechblase in Pfirsich, ein klarer Haupt-Knopf grün,
+Beitreten Honig, Üben ruhig), Karten cremefarben mit
+farbigen Icon-Kreisen je Bereich (Wiedererkennung durch
+Farbe/Icon statt Text), große Touch-Ziele ≥ 56 dp in der
+Daumenzone, keine Sackgassen (Tabs/Zurück immer sichtbar),
+Kontrast Tinte-auf-Creme ≥ 7:1 per Test geprüft.
+Screenshot-Tests zeigen Home/Arena in 4 Größen als Beleg.

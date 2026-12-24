@@ -1,0 +1,81 @@
+package com.github.shaeusler15.wuselfang.core
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/**
+ * Warmes Design-System (v0.10.0, Simons Wunsch: „Magic Sort
+ * fühlt sich wärmer an, Wuselfang wirkt noch etwas kalt“).
+ *
+ * Kinderpsychologie dahinter:
+ * - Warme Farben (Creme, Pfirsich, Honig, Wiesen-Grün) statt
+ *   kalter Grauflächen: wirkt wie ein Kinderzimmer, nicht wie
+ *   ein Büro-Programm. Passt zu den gezeichneten Hintergründen.
+ * - Große Touch-Ziele (mind. 56 dp hoch) in der Daumenzone:
+ *   Kinder-Motorik ist grob, Fehl-Tipps frustrieren.
+ * - Wiedererkennung durch Farben + Icons statt Text: Jede
+ *   Aktion hat ihre eigene warme Farbe und ein Emoji.
+ * - Runde Formen + weiche Schatten: nichts Spitzes, nichts
+ *   Strenges. Knöpfe sehen „drückbar“ aus (3D-Kante unten).
+ * - Sofortiges freundliches Feedback: Knöpfe federn beim
+ *   Drücken, Tabs hüpfen, Sounds/Haptik bestätigen.
+ * - Keine Sackgassen: Jede Seite hat einen klaren nächsten
+ *   Schritt und einen sichtbaren Weg zurück (Tab/Zurück).
+ * - Lesbarkeit bleibt: dunkle warme Tinte auf Creme, Kontrast
+ *   per Test geprüft (WCAG-Verhältnis).
+ */
+object WarmPalette {
+    /** Warme Tinte statt Schwarz/Grau. */
+    const val INK: Long = 0xFF3B2F2F
+    const val MUTED: Long = 0xFF6B5B4A
+
+    /** Creme-Hintergrund wie warmes Papier. */
+    const val CREAM: Long = 0xFFFFF6E8
+    const val CARD: Long = 0xFFFFFCF4
+    const val CARD_BORDER: Long = 0xFFF0DEC3
+
+    /** Wiesen-Grün: Hauptaktion (Los geht's). */
+    const val MEADOW: Long = 0xFF43A85C
+    const val MEADOW_DARK: Long = 0xFF2E7D4F
+    const val MEADOW_SOFT: Long = 0xFFE3F4DC
+
+    /** Honig/Orange: zweite Aktion, Wärme. */
+    const val HONEY: Long = 0xFFFFB84D
+    const val HONEY_DARK: Long = 0xFFB26A00
+    const val PEACH: Long = 0xFFFFE3C2
+    const val PEACH_SOFT: Long = 0xFFFFF0DC
+
+    /** Beeren-Rosa: Herz/Album, sparsam als Akzent. */
+    const val BERRY: Long = 0xFFFF8FA3
+    const val BERRY_SOFT: Long = 0xFFFFE4EA
+
+    /** Himmel als ruhiger Gegenpol, nie kalt-grau. */
+    const val SKY_SOFT: Long = 0xFFDFF2FB
+
+    /** Mindest-Höhe für Kinder-Touch-Ziele in dp. */
+    const val MIN_TOUCH_DP = 56
+
+    /** WCAG-Kontrastverhältnis zweier ARGB-Farben (1..21). */
+    fun contrastRatio(firstArgb: Long, secondArgb: Long): Double {
+        val l1 = relativeLuminance(firstArgb)
+        val l2 = relativeLuminance(secondArgb)
+        val lighter = max(l1, l2)
+        val darker = min(l1, l2)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    private fun relativeLuminance(argb: Long): Double {
+        fun channel(shift: Int): Double {
+            val value = ((argb shr shift) and 0xFF).toDouble() / 255.0
+            return if (value <= 0.03928) {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).pow(2.4)
+            }
+        }
+        return 0.2126 * channel(16) +
+            0.7152 * channel(8) +
+            0.0722 * channel(0)
+    }
+}
