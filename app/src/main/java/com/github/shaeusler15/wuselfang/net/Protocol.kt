@@ -120,7 +120,13 @@ object Protocol {
         val score: Double,
         /** Kronenklau-Statistik fürs Podium (optional). */
         val crownSeconds: Double = 0.0,
-        val crownSteals: Int = 0
+        val crownSteals: Int = 0,
+        /** Rundenstatistik für Titel/Sticker (v0.8.0, optional). */
+        val catches: Int = 0,
+        val frees: Int = 0,
+        val bombPasses: Int = 0,
+        val bombExplosions: Int = 0,
+        val dashes: Int = 0
     )
 
     sealed interface Message {
@@ -644,7 +650,12 @@ object Protocol {
         entry.id.toString(),
         fmt(entry.score),
         fmt(entry.crownSeconds),
-        entry.crownSteals.toString()
+        entry.crownSteals.toString(),
+        entry.catches.toString(),
+        entry.frees.toString(),
+        entry.bombPasses.toString(),
+        entry.bombExplosions.toString(),
+        entry.dashes.toString()
     ).joinToString(",")
 
     private fun decodeRanking(text: String): List<RankEntry>? {
@@ -656,7 +667,12 @@ object Protocol {
                 id = f[0].toInt(),
                 score = f[1].toDouble(),
                 crownSeconds = f.getOrNull(2)?.toDoubleOrNull() ?: 0.0,
-                crownSteals = f.getOrNull(3)?.toIntOrNull() ?: 0
+                crownSteals = f.getOrNull(3)?.toIntOrNull() ?: 0,
+                catches = f.getOrNull(4)?.toIntOrNull() ?: 0,
+                frees = f.getOrNull(5)?.toIntOrNull() ?: 0,
+                bombPasses = f.getOrNull(6)?.toIntOrNull() ?: 0,
+                bombExplosions = f.getOrNull(7)?.toIntOrNull() ?: 0,
+                dashes = f.getOrNull(8)?.toIntOrNull() ?: 0
             )
         }
     }

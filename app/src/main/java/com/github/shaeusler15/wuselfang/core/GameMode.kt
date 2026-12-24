@@ -187,6 +187,7 @@ class ClassicMode : GameMode {
         a.immuneUntil = game.time + Balance.IMMUNE_SECONDS
         b.role = Role.CATCHER
         b.slowUntil = game.time + Balance.SLOW_SECONDS
+        a.catches++
         game.emit(GameEvent.Caught(catcherId = a.id, caughtId = b.id))
         return true
     }
@@ -229,6 +230,7 @@ class InfectionMode : GameMode {
         b.role = Role.CATCHER
         b.slowUntil = game.time + Balance.SLOW_SECONDS
         infections++
+        a.catches++
         game.emit(GameEvent.Caught(catcherId = a.id, caughtId = b.id))
         return true
     }
@@ -306,6 +308,7 @@ class FreezeMode : GameMode {
             a.slowUntil = game.time + Balance.SLOW_SECONDS
             b.role = Role.FROZEN
             b.vel = Vec2.ZERO
+            a.catches++
             game.emit(GameEvent.Caught(catcherId = a.id, caughtId = b.id))
             return true
         }
@@ -314,6 +317,7 @@ class FreezeMode : GameMode {
             game.awardPoints(a, Balance.POINTS_PER_RESCUE)
             b.role = Role.RUNNER
             b.immuneUntil = game.time + Balance.FREED_IMMUNE_SECONDS
+            a.frees++
             game.emit(GameEvent.Freed(rescuerId = a.id, freedId = b.id))
             return true
         }
@@ -499,6 +503,7 @@ class BombMode(
             .coerceAtLeast(0.0)
         carrier.slowUntil = game.time + Balance.SLOW_SECONDS
         carrier.role = Role.RUNNER
+        carrier.bombExplosions++
         game.emit(GameEvent.BombExploded(playerId = carrier.id))
         val next = game.players
             .filter { it.id != carrier.id }

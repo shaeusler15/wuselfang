@@ -350,6 +350,7 @@ class Game(
         val move = input.move.clamped(1.0)
 
         if (input.dash && player.dashReady(time) && move.length > 0.1) {
+            player.dashes++
             player.dashUntil = time + Balance.DASH_DURATION_SECONDS
             player.dashReadyAt = time + Balance.DASH_COOLDOWN_SECONDS
         }

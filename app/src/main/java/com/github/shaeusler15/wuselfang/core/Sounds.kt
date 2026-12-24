@@ -69,7 +69,10 @@ enum class SoundId {
     SHIELD_BLOCK,   // Schild prallt einen Fang ab (Boing)
     SAFE_ISLAND,    // Freimal betreten (sanftes Plätschern)
     SAFE_ISLAND_END,// Freimal-Schutz endet (kleines „Hopp!“)
-    FIELD_SHRINK    // Feld beginnt zu schrumpfen (Wirbel)
+    FIELD_SHRINK,   // Feld beginnt zu schrumpfen (Wirbel)
+    CHEER,          // Jubel (Aufgabe geschafft, Sticker, Geschenk)
+    GIGGLE,         // Kichern beim Antippen der Figur
+    START_CALL      // Start-Ruf „Auf die Plätze … Los!“-Jingle
 }
 
 private fun note(
@@ -386,7 +389,76 @@ val EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
             note(587.33, 0.30, 0.40, 0.34, endFreq = 440.0)
         ),
         minIntervalSeconds = 1.0
+    ),
+    // Jubel (v0.8.0): fröhliche Fanfare + Glitzer.
+    SoundId.CHEER to SoundDef(
+        "Jubel",
+        listOf(
+            note(523.25, 0.00, 0.22, 0.50, Waveform.TRIANGLE),
+            note(659.25, 0.12, 0.22, 0.50, Waveform.TRIANGLE),
+            note(783.99, 0.24, 0.22, 0.52, Waveform.TRIANGLE),
+            note(1046.5, 0.36, 0.45, 0.58, Waveform.TRIANGLE),
+            note(1318.5, 0.48, 0.40, 0.38),
+            note(1568.0, 0.60, 0.45, 0.32)
+        ),
+        minIntervalSeconds = 0.8
+    ),
+    // Kichern: kurze hüpfende Töne nach oben.
+    SoundId.GIGGLE to SoundDef(
+        "Kichern",
+        listOf(
+            note(880.0, 0.00, 0.10, 0.42, endFreq = 1174.7),
+            note(987.8, 0.12, 0.10, 0.42, endFreq = 1318.5),
+            note(1174.7, 0.24, 0.16, 0.45, endFreq = 1568.0)
+        ),
+        minIntervalSeconds = 0.35
+    ),
+    // Start-Ruf: zwei kurze Trompeten-Stöße + Los!
+    SoundId.START_CALL to SoundDef(
+        "Start-Ruf",
+        listOf(
+            note(392.0, 0.00, 0.16, 0.50, Waveform.TRIANGLE),
+            note(392.0, 0.22, 0.16, 0.50, Waveform.TRIANGLE),
+            note(523.25, 0.44, 0.20, 0.55, Waveform.TRIANGLE),
+            note(783.99, 0.66, 0.50, 0.58, Waveform.TRIANGLE)
+        ),
+        minIntervalSeconds = 1.0
     )
+)
+
+/**
+ * Leise Menü-Musik (v0.8.0): synthetisierte, fröhliche
+ * Pentatonik-Schleife, keine Audiodatei. Wiedergabe als
+ * Loop in ui/MusicPlayer.kt, nur im Menü (im Spiel aus),
+ * Default dezent an und in den Einstellungen abschaltbar.
+ */
+val MENU_MUSIC: SoundDef = SoundDef(
+    "Menü-Musik",
+    listOf(
+        // Melodie (C-Dur-Pentatonik, hüpfend, leise).
+        note(523.25, 0.0, 0.42, 0.20, Waveform.TRIANGLE),
+        note(659.25, 0.5, 0.42, 0.20, Waveform.TRIANGLE),
+        note(783.99, 1.0, 0.42, 0.20, Waveform.TRIANGLE),
+        note(659.25, 1.5, 0.42, 0.18, Waveform.TRIANGLE),
+        note(880.0, 2.0, 0.42, 0.20, Waveform.TRIANGLE),
+        note(783.99, 2.5, 0.42, 0.18, Waveform.TRIANGLE),
+        note(659.25, 3.0, 0.42, 0.18, Waveform.TRIANGLE),
+        note(587.33, 3.5, 0.42, 0.18, Waveform.TRIANGLE),
+        note(523.25, 4.0, 0.42, 0.20, Waveform.TRIANGLE),
+        note(659.25, 4.5, 0.42, 0.20, Waveform.TRIANGLE),
+        note(783.99, 5.0, 0.42, 0.20, Waveform.TRIANGLE),
+        note(1046.5, 5.5, 0.42, 0.18, Waveform.TRIANGLE),
+        note(880.0, 6.0, 0.42, 0.18, Waveform.TRIANGLE),
+        note(783.99, 6.5, 0.42, 0.16, Waveform.TRIANGLE),
+        note(659.25, 7.0, 0.42, 0.16, Waveform.TRIANGLE),
+        note(523.25, 7.5, 0.46, 0.18, Waveform.TRIANGLE),
+        // Sanfte Bass-Grundtöne darunter.
+        note(130.81, 0.0, 1.9, 0.14),
+        note(174.61, 2.0, 1.9, 0.12),
+        note(196.0, 4.0, 1.9, 0.12),
+        note(130.81, 6.0, 1.9, 0.14)
+    ),
+    minIntervalSeconds = 0.0
 )
 
 /** Sound zu einem Ereignis. */
@@ -521,7 +593,12 @@ class SoundRateLimiter {
 /** Sound/Vibration an-aus (persistiert, Default an). */
 data class FeedbackSettings(
     val soundEnabled: Boolean = true,
-    val vibrationEnabled: Boolean = true
+    val vibrationEnabled: Boolean = true,
+    /**
+     * Leise Menü-Musik (v0.8.0): Default dezent an,
+     * abschaltbar; im Spiel aus. Nur mit Sounds an.
+     */
+    val musicEnabled: Boolean = true
 )
 
 /**

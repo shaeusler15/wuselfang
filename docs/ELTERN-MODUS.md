@@ -258,3 +258,29 @@ Screen – Eltern entscheiden die Familienregel, Kinder können
 sie vorhersagen. Global statt pro Kind hält die Einstellung
 einfach; pro Kind kann später kommen, wenn der Alltag es
 verlangt.
+
+
+## Kinder-Paket (v0.8.0)
+
+- **Figur bleibt erhalten** (pro Kind wie bisher über das
+  Kinderprofil; ohne Eltern-Modus lokal gespeichert).
+  Begrüßung mit Name, wechselnde Sprüche, Hüpfen,
+  Antippen = Kichern/Herzchen, Jubel bei genehmigten
+  Aufgaben und auf dem Podium, Trost bei leerem Guthaben.
+- **Stickeralbum + Tagesüberraschung** pro Kinderprofil
+  (lokal ohne Eltern-Modus): Sticker für Fänge, Krone,
+  Bombe, Rettungen, Modi, Aufgaben und Mitspieler;
+  einmal pro Tag ein kleines Geschenk, kein Streak-Zwang,
+  kein Shop/Geld.
+- **Jeder gewinnt etwas**: Podium-Titel für alle Spieler
+  aus der Rundenstatistik, Konfetti für alle.
+- **Musik + Jingles**: leise synthetisierte Menü-Musik
+  (Default dezent an, Einstellungen → Musik abschaltbar,
+  im Spiel aus, Sounds-aus schaltet sie mit ab),
+  Jubel-/Start-Jingles und Sprechblasen statt TTS
+  (Stimmenqualität geräteabhängig, Blasen sind kindgerecht).
+- **Familien-Wochenübersicht** im Album (Runden, Fänge,
+  Aufgaben pro Kind der Woche, positiv formuliert) und
+  Feier-Moment „<Name> ist da! 🎉“, wenn ein echter
+  Mitspieler per WLAN beitritt.
+- Eltern-Regeln (PIN, Timer, Guthaben) unverändert.

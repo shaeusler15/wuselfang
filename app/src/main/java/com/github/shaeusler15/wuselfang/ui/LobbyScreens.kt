@@ -49,6 +49,8 @@ import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.FREED_EFFECT_PARTICLES
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Haptics
+import com.github.shaeusler15.wuselfang.core.OwnRoundStats
+import com.github.shaeusler15.wuselfang.core.Sticker
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.liveRank
 import com.github.shaeusler15.wuselfang.core.partyLiveRank
@@ -93,6 +95,8 @@ fun HostScreen(
     /** Eltern-Timer für die Kopfzeile, falls aktiv (v0.7.4). */
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
+    onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
+    onFriendJoined: () -> Unit = {},
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -115,6 +119,34 @@ fun HostScreen(
     }
 
     val state = session.state
+    // Feier-Moment (v0.8.0): echter Mitspieler tritt bei.
+    var celebration by remember { mutableStateOf<String?>(null) }
+    var knownPlayerIds by remember {
+        mutableStateOf<Set<Int>?>(null)
+    }
+    LaunchedEffect(state.players) {
+        val humans = state.players.filter { !it.isBot }
+        val known = knownPlayerIds
+        if (known == null) {
+            knownPlayerIds = humans.map { it.id }.toSet()
+        } else {
+            val joined = humans.firstOrNull {
+                it.id !in known && it.id != session.ownId
+            }
+            if (joined != null) {
+                celebration = "${joined.name} ist da! 🎉"
+                feedback?.play(SoundId.CHEER)
+                onFriendJoined()
+            }
+            knownPlayerIds = humans.map { it.id }.toSet()
+        }
+    }
+    LaunchedEffect(celebration) {
+        if (celebration != null) {
+            kotlinx.coroutines.delay(4500)
+            celebration = null
+        }
+    }
     // Spiel im WLAN ankündigen, inkl. gewählter Extras; bei
     // Änderung in der Lobby wird die Ankündigung erneuert.
     LaunchedEffect(state.modifiers) {
@@ -193,7 +225,8 @@ fun HostScreen(
             secondaryLabel = "Zur Lobby",
             onHome = onExit,
             homeLabel = "Lobby verlassen",
-            parentTimerText = parentTimerText
+            parentTimerText = parentTimerText,
+            onRoundAwarded = onRoundAwarded
         )
 
         NetPhase.ERROR -> MessageScreen(
@@ -209,6 +242,9 @@ fun HostScreen(
             buttonLabel = "Zum Start",
             onButton = onExit
         )
+    }
+    celebration?.let { text ->
+        FriendCelebration(text)
     }
 }
 
@@ -448,6 +484,8 @@ fun JoinScreen(
     /** Eltern-Timer für die Kopfzeile, falls aktiv (v0.7.4). */
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
+    onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
+    onFriendJoined: () -> Unit = {},
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -488,6 +526,36 @@ fun JoinScreen(
     }
 
     val state = currentSession.state
+    // Feier-Moment (v0.8.0): weiterer Mitspieler tritt bei.
+    var celebration by remember { mutableStateOf<String?>(null) }
+    var knownPlayerIds by remember {
+        mutableStateOf<Set<Int>?>(null)
+    }
+    LaunchedEffect(state.players) {
+        val humans = state.players.filter { !it.isBot }
+        val known = knownPlayerIds
+        if (known == null) {
+            if (humans.isNotEmpty()) {
+                knownPlayerIds = humans.map { it.id }.toSet()
+            }
+        } else {
+            val joined = humans.firstOrNull {
+                it.id !in known && it.id != state.ownId
+            }
+            if (joined != null) {
+                celebration = "${joined.name} ist da! 🎉"
+                feedback?.play(SoundId.CHEER)
+                onFriendJoined()
+            }
+            knownPlayerIds = humans.map { it.id }.toSet()
+        }
+    }
+    LaunchedEffect(celebration) {
+        if (celebration != null) {
+            kotlinx.coroutines.delay(4500)
+            celebration = null
+        }
+    }
     // Eltern-Modus: startet der Host eine neue Runde, obwohl die
     // Spielzeit leer ist, verlässt das Kind freundlich das Spiel
     // (die laufende Runde wurde immer zu Ende gespielt).
@@ -559,7 +627,8 @@ fun JoinScreen(
             },
             onHome = onExit,
             homeLabel = "Lobby verlassen",
-            parentTimerText = parentTimerText
+            parentTimerText = parentTimerText,
+            onRoundAwarded = onRoundAwarded
         )
 
         NetPhase.DISCONNECTED, NetPhase.ERROR -> MessageScreen(
@@ -577,6 +646,36 @@ fun JoinScreen(
             buttonLabel = "Zum Start",
             onButton = onExit
         )
+    }
+    celebration?.let { text ->
+        FriendCelebration(text)
+    }
+}
+
+/** Feier-Banner + Konfetti, wenn ein Mitspieler beitritt. */
+@Composable
+private fun FriendCelebration(text: String) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        ConfettiOverlay(modifier = Modifier.fillMaxSize())
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 72.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                .background(Color(0xFFFFF3D6))
+                .border(
+                    2.dp, Color(0xFFFFB84D),
+                    androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+                )
+                .padding(horizontal = 22.dp, vertical = 14.dp)
+        ) {
+            Text(
+                text = "🎉 $text",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = INK
+            )
+        }
     }
 }
 
@@ -890,7 +989,14 @@ private fun resultEntries(
         figure = player?.figure ?: com.github.shaeusler15.wuselfang.core.FigureConfig(),
         score = entry.score,
         isOwn = entry.id == ownId,
-        detail = crownDetail(mode, entry.crownSeconds, entry.crownSteals)
+        detail = crownDetail(mode, entry.crownSeconds, entry.crownSteals),
+        catches = entry.catches,
+        frees = entry.frees,
+        crownSeconds = entry.crownSeconds,
+        crownSteals = entry.crownSteals,
+        bombPasses = entry.bombPasses,
+        bombExplosions = entry.bombExplosions,
+        dashes = entry.dashes
     )
 }
 

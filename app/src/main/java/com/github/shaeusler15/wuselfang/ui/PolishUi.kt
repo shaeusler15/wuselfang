@@ -89,6 +89,8 @@ fun FeedbackPlayer.onCountdownCrossed(oldRemaining: Double, newRemaining: Double
             play(SoundId.COUNTDOWN_GO)
             vibrate(Haptics.COUNTDOWN_GO)
         } else {
+            // Start-Ruf bei der 3 (v0.8.0), sonst Tick.
+            if (step == 3) play(SoundId.START_CALL)
             play(SoundId.COUNTDOWN_TICK)
             vibrate(Haptics.COUNTDOWN_TICK)
         }

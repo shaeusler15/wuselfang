@@ -150,7 +150,7 @@ fun BalanceBanner(child: ChildProfile) {
         Text(
             text = when {
                 remaining <= 0 ->
-                    "⏰ Spielzeit leer – verdiene dir neue Minuten! ⭐"
+                    "💪 Fast geschafft – noch eine Aufgabe, dann geht's weiter! ⭐"
                 minutes == 1L -> "⏰ Noch 1 Minute Spielzeit"
                 else -> "⏰ Noch $minutes Minuten Spielzeit"
             },

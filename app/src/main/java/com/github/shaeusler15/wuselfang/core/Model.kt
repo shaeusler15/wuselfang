@@ -221,6 +221,12 @@ class PlayerState(
     /** Bombenfangen-Statistik: erfolgreiche Weitergaben. */
     var bombPasses: Int = 0
 
+    /** Rundenstatistik für Sticker/Titel (v0.8.0). */
+    var catches: Int = 0
+    var frees: Int = 0
+    var bombExplosions: Int = 0
+    var dashes: Int = 0
+
     /** Rest-Schutzzeit auf dem Freimal in Sekunden (0 = kein Schutz). */
     fun islandProtectionLeft(now: Double): Double =
         if (islandProtected) {

@@ -1,6 +1,12 @@
 package com.github.shaeusler15.wuselfang.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +52,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BackgroundTheme
+import com.github.shaeusler15.wuselfang.core.DailyGiftResult
+import com.github.shaeusler15.wuselfang.core.KidProgress
+import com.github.shaeusler15.wuselfang.core.KidSayings
+import com.github.shaeusler15.wuselfang.core.Sticker
 import com.github.shaeusler15.wuselfang.core.ControlMode
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.Balance
@@ -71,7 +81,7 @@ import com.github.shaeusler15.wuselfang.data.StoredProfile
  * Spiel-Buttons unten (daumenfreundlich); alles andere liegt in
  * klar getrennten Bereichen, einen Tipp entfernt.
  */
-private enum class ProfileSection { HOME, FIGURE, GAME, SETTINGS }
+private enum class ProfileSection { HOME, FIGURE, GAME, SETTINGS, ALBUM }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,7 +96,14 @@ fun ProfileScreen(
     child: ChildProfile? = null,
     onOpenTasks: () -> Unit = {},
     onSwitchChild: () -> Unit = {},
-    onOpenParentMode: () -> Unit = {}
+    onOpenParentMode: () -> Unit = {},
+    /** Stickeralbum-Fortschritt (v0.8.0). */
+    kidProgress: KidProgress = KidProgress(),
+    familyWeek: List<KidProgress> = emptyList(),
+    todayEpochDay: Long = 0,
+    onClaimDailyGift: () -> DailyGiftResult = {
+        DailyGiftResult(kidProgress, sticker = null)
+    }
 ) {
     var section by remember { mutableStateOf(ProfileSection.HOME) }
     // System-Zurück führt aus Unterbereichen zurück zum Start.
@@ -106,7 +123,9 @@ fun ProfileScreen(
             child = child,
             onOpenTasks = onOpenTasks,
             onSwitchChild = onSwitchChild,
-            onOpenParentMode = onOpenParentMode
+            onOpenParentMode = onOpenParentMode,
+            kidProgress = kidProgress,
+            todayEpochDay = todayEpochDay
         )
 
         ProfileSection.FIGURE -> FigureEditorScreen(
@@ -120,6 +139,15 @@ fun ProfileScreen(
         ProfileSection.GAME -> GameSettingsScreen(
             stored = stored,
             onChange = onChange,
+            onBack = { section = ProfileSection.HOME }
+        )
+
+        ProfileSection.ALBUM -> StickerAlbumScreen(
+            progress = kidProgress,
+            familyWeek = familyWeek,
+            todayEpochDay = todayEpochDay,
+            feedback = feedback,
+            onClaimDailyGift = onClaimDailyGift,
             onBack = { section = ProfileSection.HOME }
         )
 
@@ -153,7 +181,9 @@ private fun ProfileHome(
     child: ChildProfile? = null,
     onOpenTasks: () -> Unit = {},
     onSwitchChild: () -> Unit = {},
-    onOpenParentMode: () -> Unit = {}
+    onOpenParentMode: () -> Unit = {},
+    kidProgress: KidProgress = KidProgress(),
+    todayEpochDay: Long = 0
 ) {
     val profile = stored.profile
 
@@ -164,7 +194,7 @@ private fun ProfileHome(
             large = true,
             trailing = {
                 Text(
-                    text = "v0.7.5",
+                    text = "v0.8.0",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF5D5348)
@@ -173,19 +203,112 @@ private fun ProfileHome(
         )
     }
     val figureAndName: @Composable () -> Unit = {
+        // Figur wird lebendig (v0.8.0): Begrüßung mit Name,
+        // wechselnde Sprüche, Hüpfen, Antippen = Kichern +
+        // Herzchen. Ändern geht über den 🎨-Knopf/Einstieg.
+        var tapCount by remember { mutableIntStateOf(0) }
+        var saying by remember(profile.name, todayEpochDay) {
+            mutableStateOf(
+                KidSayings.greeting(
+                    profile.name,
+                    todayEpochDay + profile.name.hashCode()
+                )
+            )
+        }
+        androidx.compose.runtime.LaunchedEffect(tapCount) {
+            if (tapCount == 0) {
+                // Ruhig wechselnde Sprüche, nicht nervig.
+                var idleIndex = 0
+                while (true) {
+                    kotlinx.coroutines.delay(14000)
+                    idleIndex++
+                    saying = KidSayings.idleSaying(
+                        todayEpochDay + idleIndex
+                    )
+                }
+            }
+        }
+        val hopTransition = rememberInfiniteTransition(
+            label = "figureHop"
+        )
+        val hop by hopTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "hop"
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White.copy(alpha = 0.94f))
+                .border(
+                    1.5.dp, Color(0xFFE8DFCF),
+                    RoundedCornerShape(20.dp)
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = "💬 $saying",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF3B2F2F)
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(192.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFFEAF7E3))
+                .background(Color(0xFFEAF7E3).copy(alpha = 0.82f))
                 .border(2.dp, Color(0xFFB8E4C0), RoundedCornerShape(28.dp))
-                .clickable { onOpenSection(ProfileSection.FIGURE) },
+                .clickable {
+                    tapCount++
+                    saying = KidSayings.tapSaying(tapCount.toLong())
+                    feedback?.play(SoundId.GIGGLE)
+                },
             contentAlignment = Alignment.Center
         ) {
             FigurePreview(
-                figure = profile.figure, modifier = Modifier.size(172.dp)
+                figure = profile.figure,
+                modifier = Modifier
+                    .size(172.dp)
+                    .offset(y = (-7 * hop).dp)
             )
+            if (tapCount > 0) {
+                Text(
+                    text = "💖 ✨ 💖",
+                    fontSize = 24.sp,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 10.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = 0.94f))
+                    .border(
+                        1.5.dp, Color(0xFFE8DFCF),
+                        RoundedCornerShape(16.dp)
+                    )
+                    .clickable {
+                        onOpenSection(ProfileSection.FIGURE)
+                    }
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    "🎨 Ändern",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF2E7D4F)
+                )
+            }
         }
         if (child != null) {
             BalanceBanner(child)
@@ -299,6 +422,18 @@ private fun ProfileHome(
                 " · Vibration " +
                 (if (stored.feedback.vibrationEnabled) "an" else "aus"),
             onClick = { onOpenSection(ProfileSection.SETTINGS) }
+        )
+        EntryRow(
+            icon = "⭐",
+            title = "Stickeralbum",
+            subtitle = "${kidProgress.stickers.size} von " +
+                "${Sticker.entries.size} Stickern" +
+                if (kidProgress.canClaimDailyGift(todayEpochDay)) {
+                    " · 🎁 Tagesüberraschung wartet!"
+                } else {
+                    ""
+                },
+            onClick = { onOpenSection(ProfileSection.ALBUM) }
         )
     }
     val actions: @Composable () -> Unit = {
@@ -998,6 +1133,31 @@ private fun SettingsScreen(
         }
 
         SettingsGroup(
+            icon = "🎵",
+            title = "Musik",
+            subtitle = if (stored.feedback.musicEnabled) {
+                "Leise Menü-Musik an"
+            } else {
+                "Aus"
+            }
+        ) {
+            SettingsToggleRow(
+                title = "Menü-Musik",
+                subtitle = "Fröhlich und leise, im Spiel aus",
+                checked = stored.feedback.musicEnabled,
+                onCheckedChange = { enabled ->
+                    onChange(
+                        stored.copy(
+                            feedback = stored.feedback.copy(
+                                musicEnabled = enabled
+                            )
+                        )
+                    )
+                }
+            )
+        }
+
+        SettingsGroup(
             icon = stored.background.theme.emoji,
             title = "Hintergrund",
             subtitle = stored.background.theme.label +
@@ -1093,7 +1253,7 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Wuselfang v0.7.5 🐾",
+            "Wuselfang v0.8.0 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )

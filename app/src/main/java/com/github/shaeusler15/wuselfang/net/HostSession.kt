@@ -756,7 +756,11 @@ class HostSession(
 
     private fun finishRoundLocked(currentGame: Game) {
         val ranking = currentGame.ranking().map {
-            Protocol.RankEntry(it.id, it.score, it.crownSeconds, it.crownSteals)
+            Protocol.RankEntry(
+                        it.id, it.score, it.crownSeconds, it.crownSteals,
+                        it.catches, it.frees, it.bombPasses,
+                        it.bombExplosions, it.dashes
+                    )
         }
         val snapshot = snapshotOf(currentGame)
         val reason = currentGame.endReason ?: EndReason.TIME_UP

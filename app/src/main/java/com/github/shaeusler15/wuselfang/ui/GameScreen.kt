@@ -85,6 +85,11 @@ import com.github.shaeusler15.wuselfang.core.SafeIsland
 import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Haptics
+import com.github.shaeusler15.wuselfang.core.KidSayings
+import com.github.shaeusler15.wuselfang.core.OwnRoundStats
+import com.github.shaeusler15.wuselfang.core.PlayerRoundStats
+import com.github.shaeusler15.wuselfang.core.Sticker
+import com.github.shaeusler15.wuselfang.core.assignTitles
 import com.github.shaeusler15.wuselfang.core.liveRank
 import com.github.shaeusler15.wuselfang.core.partyLiveRank
 import com.github.shaeusler15.wuselfang.core.PlayerState
@@ -1916,7 +1921,15 @@ data class ResultEntry(
     val score: Double,
     val isOwn: Boolean,
     /** Zusatzinfo, z. B. Kronenzeit/Klau-Aktionen. */
-    val detail: String? = null
+    val detail: String? = null,
+    /** Rundenstatistik für Titel/Sticker (v0.8.0). */
+    val catches: Int = 0,
+    val frees: Int = 0,
+    val crownSeconds: Double = 0.0,
+    val crownSteals: Int = 0,
+    val bombPasses: Int = 0,
+    val bombExplosions: Int = 0,
+    val dashes: Int = 0
 )
 
 @Composable
@@ -1926,7 +1939,8 @@ fun ResultScreen(
     onHome: () -> Unit,
     feedback: FeedbackPlayer? = null,
     againEnabled: Boolean = true,
-    parentTimerText: String? = null
+    parentTimerText: String? = null,
+    onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() }
 ) {
     ResultScreen(
         feedback = feedback,
@@ -1936,7 +1950,14 @@ fun ResultScreen(
                 player.id == HUMAN_ID,
                 detail = crownDetail(
                     game.modeType, player.crownSeconds, player.crownSteals
-                )
+                ),
+                catches = player.catches,
+                frees = player.frees,
+                crownSeconds = player.crownSeconds,
+                crownSteals = player.crownSteals,
+                bombPasses = player.bombPasses,
+                bombExplosions = player.bombExplosions,
+                dashes = player.dashes
             )
         },
         mode = game.modeType,
@@ -1944,7 +1965,8 @@ fun ResultScreen(
         onAgain = onAgain,
         onHome = onHome,
         againEnabled = againEnabled,
-        parentTimerText = parentTimerText
+        parentTimerText = parentTimerText,
+        onRoundAwarded = onRoundAwarded
     )
 }
 
@@ -1972,7 +1994,12 @@ fun ResultScreen(
     /** Eltern-Modus: neue Runde nur mit Restspielzeit (laufende immer zu Ende). */
     againEnabled: Boolean = true,
     /** Eltern-Timer in der Kopfzeile, falls aktiv (v0.7.4). */
-    parentTimerText: String? = null
+    parentTimerText: String? = null,
+    /**
+     * Sticker-Vergabe genau einmal beim Erscheinen (v0.8.0):
+     * bekommt die eigene Rundenstatistik, liefert neue Sticker.
+     */
+    onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() }
 ) {
     val ranking = entries
     val humanRank = ranking.indexOfFirst { it.isOwn } + 1
@@ -1983,12 +2010,52 @@ fun ResultScreen(
         else -> "Runde vorbei! 🐾"
     }
 
-    // Podium-Jingle + Haptik genau einmal beim Erscheinen.
+    // Jeder gewinnt etwas (v0.8.0): Titel für alle Spieler.
+    val titles = remember(ranking, mode) {
+        assignTitles(
+            ranking.map {
+                PlayerRoundStats(
+                    name = it.name, score = it.score,
+                    catches = it.catches, frees = it.frees,
+                    crownSeconds = it.crownSeconds,
+                    crownSteals = it.crownSteals,
+                    bombPasses = it.bombPasses,
+                    bombExplosions = it.bombExplosions,
+                    dashes = it.dashes
+                )
+            },
+            mode
+        )
+    }
+    var newStickers by remember { mutableStateOf<List<Sticker>>(emptyList()) }
+
+    // Podium-Jingle + Haptik + Sticker genau einmal.
     LaunchedEffect(Unit) {
         feedback?.play(
             if (humanRank == 1) SoundId.ROUND_END_WIN else SoundId.ROUND_END
         )
         feedback?.vibrate(Haptics.ROUND_END)
+        val own = ranking.firstOrNull { it.isOwn }
+        if (own != null) {
+            val earned = onRoundAwarded(
+                OwnRoundStats(
+                    mode = mode,
+                    catches = own.catches,
+                    frees = own.frees,
+                    crownSteals = own.crownSteals,
+                    crownSeconds = own.crownSeconds,
+                    bombPasses = own.bombPasses,
+                    bombExplosions = own.bombExplosions,
+                    dashes = own.dashes,
+                    won = humanRank == 1,
+                    party = partyRound > 0
+                )
+            )
+            if (earned.isNotEmpty()) {
+                newStickers = earned
+                feedback?.play(SoundId.CHEER)
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -2060,6 +2127,27 @@ fun ResultScreen(
             )
         }
 
+        // Jubel-Sprechblase der eigenen Figur (v0.8.0).
+        ranking.firstOrNull { it.isOwn }?.let { own ->
+            Text(
+                text = "💬 " + KidSayings.cheer(own.name),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF2E7D4F)
+            )
+        }
+        if (newStickers.isNotEmpty()) {
+            Text(
+                text = "🎉 Neuer Sticker für dein Album: " +
+                    newStickers.joinToString(" ") {
+                        "${it.emoji} ${it.label}"
+                    },
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFFB5651D)
+            )
+        }
+
         Spacer(modifier = Modifier.height(4.dp))
 
         if (partyRound > 0) {
@@ -2070,7 +2158,7 @@ fun ResultScreen(
                 color = Color(0xFF2E7D4F)
             )
         }
-        RankingRows(ranking)
+        RankingRows(ranking, titles)
 
         if (totalEntries.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
@@ -2080,7 +2168,15 @@ fun ResultScreen(
                 fontWeight = FontWeight.ExtraBold,
                 color = Color(0xFF2E7D4F)
             )
-            RankingRows(totalEntries)
+            RankingRows(
+                totalEntries,
+                assignTitles(
+                    totalEntries.map {
+                        PlayerRoundStats(it.name, it.score)
+                    },
+                    mode
+                )
+            )
         }
 
         if (nextMode != null) {
@@ -2121,7 +2217,10 @@ fun ResultScreen(
 
 /** Ranglisten-Zeilen fürs Podium (Runde wie Party-Gesamt). */
 @Composable
-private fun RankingRows(ranking: List<ResultEntry>) {
+private fun RankingRows(
+    ranking: List<ResultEntry>,
+    titles: List<String> = emptyList()
+) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ranking.forEachIndexed { index, player ->
             Row(
@@ -2157,6 +2256,15 @@ private fun RankingRows(ranking: List<ResultEntry>) {
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    // Freundlicher Titel für jeden (v0.8.0).
+                    titles.getOrNull(index)?.let { title ->
+                        Text(
+                            text = title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF2E7D4F)
+                        )
+                    }
                     if (player.detail != null) {
                         Text(
                             text = player.detail,

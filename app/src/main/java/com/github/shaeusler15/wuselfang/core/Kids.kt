@@ -1,0 +1,411 @@
+package com.github.shaeusler15.wuselfang.core
+
+import java.time.LocalDate
+
+/**
+ * Kinder-Paket „Damit Kinder die App lieben“ (v0.8.0):
+ * Stickeralbum, Tagesüberraschung, Podium-Titel für alle,
+ * Sprüche der lebendigen Figur und Familien-Wochenzahlen.
+ * Reine Logik, persistiert wird in data/KidStore.kt.
+ * Kein Shop, kein Geld, kein Streak-Druck.
+ */
+
+/** Ein Sticker im Album: Emoji, Name, Hinweis zum Bekommen. */
+enum class Sticker(
+    val emoji: String,
+    val label: String,
+    val hint: String
+) {
+    FIRST_CATCH("🎯", "Erster Fang", "Fange zum ersten Mal jemanden."),
+    CATCH_PRO("🐾", "Fang-Profi", "Sammle insgesamt 10 Fänge."),
+    WINNER("🏆", "Runden-Star", "Gewinne eine Runde."),
+    CROWN_STEAL("👑", "Kronen-Klau", "Klaue die Krone in Kronenklau."),
+    CROWN_TIME("✨", "Kronen-Glanz", "Trage die Krone 20 Sekunden in einer Runde."),
+    BOMB_PASS("💣", "Bomben-Weitergeber", "Gib die Bombe weiter."),
+    BOMB_SURVIVOR("🛡️", "Cool geblieben", "Beende eine Bomben-Runde ohne Explosion bei dir."),
+    RESCUER("🦸", "Mutiger Retter", "Befreie einen versteinerten Freund."),
+    INFECTOR("🦠", "Ansteckend", "Infiziere jemanden in Infektion."),
+    MODE_CLASSIC("🏃", "Klassisch gespielt", "Spiele eine Runde Klassisch."),
+    MODE_INFECTION("🤧", "Infektion gespielt", "Spiele eine Runde Infektion."),
+    MODE_FREEZE("🗿", "Versteinern gespielt", "Spiele eine Runde Versteinern."),
+    MODE_CROWN("👑", "Kronenklau gespielt", "Spiele eine Runde Kronenklau."),
+    MODE_BOMB("💥", "Bombenfangen gespielt", "Spiele eine Runde Bombenfangen."),
+    PARTY("🎉", "Party-Mix", "Spiele eine Party-Mix-Runde."),
+    TASK_FIRST("⭐", "Erste Aufgabe", "Erledige eine Aufgabe (Eltern-Modus)."),
+    TASK_FIVE("🌟", "Aufgaben-Star", "Erledige insgesamt 5 Aufgaben."),
+    FRIEND_JOINED("👋", "Freund ist da", "Ein Mitspieler tritt per WLAN bei."),
+    DAILY_GIFT("🎁", "Tagesüberraschung", "Öffne deine Tagesüberraschung.")
+}
+
+/** Eigene Rundenstatistik für Sticker/Titel. */
+data class OwnRoundStats(
+    val mode: GameModeType,
+    val catches: Int = 0,
+    val frees: Int = 0,
+    val crownSteals: Int = 0,
+    val crownSeconds: Double = 0.0,
+    val bombPasses: Int = 0,
+    val bombExplosions: Int = 0,
+    val dashes: Int = 0,
+    val won: Boolean = false,
+    val party: Boolean = false
+)
+
+/**
+ * Fortschritt eines Kindes/Spielers: Sticker, Zähler,
+ * Tagesüberraschung und Wochenzahlen (Familien-Übersicht).
+ * Pro Kinderprofil bzw. lokal ohne Eltern-Modus.
+ */
+data class KidProgress(
+    val displayName: String = "",
+    val stickers: Set<Sticker> = emptySet(),
+    val totalRounds: Int = 0,
+    val totalCatches: Int = 0,
+    val totalTasks: Int = 0,
+    val modesPlayed: Set<GameModeType> = emptySet(),
+    /** Epoch-Day der zuletzt geöffneten Tagesüberraschung. */
+    val dailyGiftEpochDay: Long = -1,
+    val giftsOpened: Int = 0,
+    /** Goldsterne, wenn schon alle Sticker gesammelt sind. */
+    val goldenStars: Int = 0,
+    /** Montag der laufenden Woche (Epoch-Day), -1 = keine. */
+    val weekStartEpochDay: Long = -1,
+    val weekRounds: Int = 0,
+    val weekCatches: Int = 0,
+    val weekTasks: Int = 0
+) {
+    fun canClaimDailyGift(todayEpochDay: Long): Boolean =
+        dailyGiftEpochDay < todayEpochDay
+
+    /** Kompakte Text-Kodierung für SharedPreferences. */
+    fun encode(): String = listOf(
+        "name=" + displayName.replace(";", " ").replace("=", " "),
+        "stickers=" + stickers.joinToString(",") { it.name },
+        "rounds=$totalRounds",
+        "catches=$totalCatches",
+        "tasks=$totalTasks",
+        "modes=" + modesPlayed.joinToString(",") { it.name },
+        "giftDay=$dailyGiftEpochDay",
+        "gifts=$giftsOpened",
+        "stars=$goldenStars",
+        "weekStart=$weekStartEpochDay",
+        "weekRounds=$weekRounds",
+        "weekCatches=$weekCatches",
+        "weekTasks=$weekTasks"
+    ).joinToString(";")
+
+    companion object {
+        /** Kaputte/alte Daten ergeben einen frischen Stand. */
+        fun decode(text: String?): KidProgress {
+            if (text.isNullOrBlank()) return KidProgress()
+            val map = text.split(";").mapNotNull { part ->
+                val idx = part.indexOf('=')
+                if (idx <= 0) null
+                else part.substring(0, idx) to part.substring(idx + 1)
+            }.toMap()
+            fun int(key: String) = map[key]?.toIntOrNull() ?: 0
+            fun long(key: String, fallback: Long) =
+                map[key]?.toLongOrNull() ?: fallback
+            return KidProgress(
+                displayName = map["name"] ?: "",
+                stickers = (map["stickers"] ?: "")
+                    .split(",")
+                    .mapNotNull { name ->
+                        Sticker.entries.firstOrNull { it.name == name }
+                    }.toSet(),
+                totalRounds = int("rounds").coerceAtLeast(0),
+                totalCatches = int("catches").coerceAtLeast(0),
+                totalTasks = int("tasks").coerceAtLeast(0),
+                modesPlayed = (map["modes"] ?: "")
+                    .split(",")
+                    .mapNotNull { name ->
+                        GameModeType.entries
+                            .firstOrNull { it.name == name }
+                    }.toSet(),
+                dailyGiftEpochDay = long("giftDay", -1),
+                giftsOpened = int("gifts").coerceAtLeast(0),
+                goldenStars = int("stars").coerceAtLeast(0),
+                weekStartEpochDay = long("weekStart", -1),
+                weekRounds = int("weekRounds").coerceAtLeast(0),
+                weekCatches = int("weekCatches").coerceAtLeast(0),
+                weekTasks = int("weekTasks").coerceAtLeast(0)
+            )
+        }
+    }
+}
+
+/** Ergebnis einer Vergabe: neuer Stand + neu erhaltene Sticker. */
+data class AwardResult(
+    val progress: KidProgress,
+    val newStickers: List<Sticker> = emptyList()
+)
+
+/** Ergebnis der Tagesüberraschung. */
+data class DailyGiftResult(
+    val progress: KidProgress,
+    /** Geschenkter Sticker, null = Goldstern (Album voll). */
+    val sticker: Sticker?,
+    val newStickers: List<Sticker> = emptyList()
+)
+
+object KidLogic {
+
+    /** Montag der Woche, in der [epochDay] liegt. */
+    fun weekStart(epochDay: Long): Long {
+        val date = LocalDate.ofEpochDay(epochDay)
+        return epochDay - (date.dayOfWeek.value - 1)
+    }
+
+    /** Wochenzahlen zurücksetzen, wenn eine neue Woche läuft. */
+    fun rolloverWeek(
+        progress: KidProgress,
+        todayEpochDay: Long
+    ): KidProgress {
+        val start = weekStart(todayEpochDay)
+        return if (progress.weekStartEpochDay == start) {
+            progress
+        } else {
+            progress.copy(
+                weekStartEpochDay = start,
+                weekRounds = 0,
+                weekCatches = 0,
+                weekTasks = 0
+            )
+        }
+    }
+
+    private fun award(
+        progress: KidProgress,
+        earned: Collection<Sticker>
+    ): AwardResult {
+        val fresh = earned.filter { it !in progress.stickers }
+        return AwardResult(
+            progress = progress.copy(
+                stickers = progress.stickers + fresh
+            ),
+            newStickers = fresh
+        )
+    }
+
+    /** Nach einer Runde: Zähler + Sticker aus der Statistik. */
+    fun awardRound(
+        progress: KidProgress,
+        stats: OwnRoundStats,
+        todayEpochDay: Long
+    ): AwardResult {
+        val base = rolloverWeek(progress, todayEpochDay)
+        val totalCatches = base.totalCatches + stats.catches
+        val updated = base.copy(
+            totalRounds = base.totalRounds + 1,
+            totalCatches = totalCatches,
+            modesPlayed = base.modesPlayed + stats.mode,
+            weekRounds = base.weekRounds + 1,
+            weekCatches = base.weekCatches + stats.catches
+        )
+        val earned = mutableListOf<Sticker>()
+        if (stats.catches > 0) earned += Sticker.FIRST_CATCH
+        if (totalCatches >= 10) earned += Sticker.CATCH_PRO
+        if (stats.won) earned += Sticker.WINNER
+        if (stats.crownSteals > 0) earned += Sticker.CROWN_STEAL
+        if (stats.crownSeconds >= 20.0) earned += Sticker.CROWN_TIME
+        if (stats.bombPasses > 0) earned += Sticker.BOMB_PASS
+        if (stats.mode == GameModeType.BOMB &&
+            stats.bombExplosions == 0
+        ) {
+            earned += Sticker.BOMB_SURVIVOR
+        }
+        if (stats.frees > 0) earned += Sticker.RESCUER
+        if (stats.mode == GameModeType.INFECTION &&
+            stats.catches > 0
+        ) {
+            earned += Sticker.INFECTOR
+        }
+        earned += when (stats.mode) {
+            GameModeType.CLASSIC -> Sticker.MODE_CLASSIC
+            GameModeType.INFECTION -> Sticker.MODE_INFECTION
+            GameModeType.FREEZE -> Sticker.MODE_FREEZE
+            GameModeType.CROWN -> Sticker.MODE_CROWN
+            GameModeType.BOMB -> Sticker.MODE_BOMB
+            GameModeType.PARTY -> Sticker.PARTY
+        }
+        if (stats.party) earned += Sticker.PARTY
+        return award(updated, earned)
+    }
+
+    /** Genehmigte Aufgaben (Eltern-Modus) zählen + Sticker. */
+    fun awardTasks(
+        progress: KidProgress,
+        count: Int,
+        todayEpochDay: Long
+    ): AwardResult {
+        if (count <= 0) return AwardResult(progress)
+        val base = rolloverWeek(progress, todayEpochDay)
+        val totalTasks = base.totalTasks + count
+        val updated = base.copy(
+            totalTasks = totalTasks,
+            weekTasks = base.weekTasks + count
+        )
+        val earned = mutableListOf<Sticker>()
+        if (totalTasks >= 1) earned += Sticker.TASK_FIRST
+        if (totalTasks >= 5) earned += Sticker.TASK_FIVE
+        return award(updated, earned)
+    }
+
+    /** Ein echter Mitspieler ist per WLAN beigetreten. */
+    fun awardFriendJoined(progress: KidProgress): AwardResult =
+        award(progress, listOf(Sticker.FRIEND_JOINED))
+
+    /**
+     * Tagesüberraschung öffnen: einmal pro Tag, ohne Druck.
+     * Schenkt einen noch fehlenden Sticker (rotierend nach
+     * Tag), sonst einen Goldstern. Zweites Öffnen am
+     * selben Tag ändert nichts (sticker = null, kein Stern:
+     * erkennbar an unverändertem Stand).
+     */
+    fun claimDailyGift(
+        progress: KidProgress,
+        todayEpochDay: Long
+    ): DailyGiftResult {
+        if (!progress.canClaimDailyGift(todayEpochDay)) {
+            return DailyGiftResult(progress, sticker = null)
+        }
+        val missing = Sticker.entries
+            .filter { it !in progress.stickers && it != Sticker.DAILY_GIFT }
+        val gift = if (missing.isEmpty()) {
+            null
+        } else {
+            missing[(todayEpochDay % missing.size).toInt()
+                .let { if (it < 0) it + missing.size else it }]
+        }
+        var updated = progress.copy(
+            dailyGiftEpochDay = todayEpochDay,
+            giftsOpened = progress.giftsOpened + 1,
+            goldenStars = progress.goldenStars +
+                if (gift == null) 1 else 0
+        )
+        val earned = mutableListOf(Sticker.DAILY_GIFT)
+        if (gift != null) earned += gift
+        val result = award(updated, earned)
+        updated = result.progress
+        return DailyGiftResult(
+            progress = updated,
+            sticker = gift,
+            newStickers = result.newStickers
+        )
+    }
+}
+
+/** Rundenstatistik eines Spielers für Podium-Titel. */
+data class PlayerRoundStats(
+    val name: String,
+    val score: Double = 0.0,
+    val catches: Int = 0,
+    val frees: Int = 0,
+    val crownSeconds: Double = 0.0,
+    val crownSteals: Int = 0,
+    val bombPasses: Int = 0,
+    val bombExplosions: Int = 0,
+    val dashes: Int = 0
+)
+
+/**
+ * Jeder gewinnt etwas (v0.8.0): freundlicher Titel für
+ * jeden Spieler aus der Rundenstatistik, Bots inklusive.
+ * Reihenfolge = Platzierung (Index 0 = Sieger). Besondere
+ * Leistungen zuerst und möglichst einmalig, Rest bekommt
+ * wechselnde Gute-Laune-Titel – niemand geht leer aus.
+ */
+fun assignTitles(
+    players: List<PlayerRoundStats>,
+    mode: GameModeType
+): List<String> {
+    if (players.isEmpty()) return emptyList()
+    val titles = arrayOfNulls<String>(players.size)
+    fun give(index: Int, title: String) {
+        if (index in players.indices && titles[index] == null) {
+            titles[index] = title
+        }
+    }
+    fun bestBy(value: (PlayerRoundStats) -> Double): Int? {
+        val best = players.indices.maxByOrNull { value(players[it]) }
+            ?: return null
+        return if (value(players[best]) > 0.0) best else null
+    }
+    give(0, "🏆 Runden-Star")
+    bestBy { it.catches.toDouble() }?.let { give(it, "🎯 Fang-Profi") }
+    bestBy { it.frees.toDouble() }?.let { give(it, "🦸 Mutigster Retter") }
+    bestBy { it.crownSeconds }?.let { give(it, "👑 Kronen-Star") }
+    bestBy { it.crownSteals.toDouble() }
+        ?.let { give(it, "✨ Kronen-Klauer") }
+    bestBy { it.bombPasses.toDouble() }
+        ?.let { give(it, "💣 Bomben-Held") }
+    if (mode == GameModeType.BOMB) {
+        players.indices
+            .firstOrNull { players[it].bombExplosions == 0 }
+            ?.let { give(it, "🛡️ Cool geblieben") }
+    }
+    bestBy { it.dashes.toDouble() }
+        ?.let { give(it, "💨 Schnellster Flitzer") }
+    bestBy { it.score }?.let { give(it, "⭐ Punkte-Sammler") }
+    val fallback = listOf(
+        "🌈 Gute-Laune-Wusel", "🐾 Pfoten-Profi",
+        "💛 Herzens-Wusel", "🎈 Leichtfuß",
+        "🍀 Glücks-Wusel", "🌟 Sternen-Flitzer",
+        "🧸 Kuschel-Champion", "🚀 Raketen-Wusel"
+    )
+    var next = 0
+    for (i in players.indices) {
+        if (titles[i] == null) {
+            titles[i] = fallback[next % fallback.size]
+            next++
+        }
+    }
+    return titles.map { it ?: fallback[0] }
+}
+
+/** Sprüche der lebendigen Figur – kindgerecht, nicht nervig. */
+object KidSayings {
+
+    fun greeting(name: String, seed: Long): String {
+        val clean = name.ifBlank { "Wusel" }
+        val options = listOf(
+            "Hi $clean! Bereit zum Flitzen? 💨",
+            "Hallo $clean! Heute wird gefangen! 🐾",
+            "Hi $clean! Ich hab mich schon warmgehüpft! 🎈",
+            "Hallo $clean! Wer fängt heute wen? 👀"
+        )
+        return options[pick(seed, options.size)]
+    }
+
+    val idle: List<String> = listOf(
+        "Ich übe schon mal Flitzen … 💨",
+        "Fang mich doch! 😜",
+        "Heute fühle ich mich superschnell! 🚀",
+        "Psst … ich kenne ein Versteck! 🌿",
+        "Hüpfen macht gute Laune! 🎈",
+        "Wer ist wohl heute der Fänger? 👀"
+    )
+
+    val tap: List<String> = listOf(
+        "Hihi, das kitzelt! 💖",
+        "Nochmal! Nochmal! 🎉",
+        "Du bist mein Lieblingsmensch! 💛",
+        "Wheee! 🌀",
+        "Ich mag dich! 🥰"
+    )
+
+    fun idleSaying(seed: Long): String = idle[pick(seed, idle.size)]
+
+    fun tapSaying(seed: Long): String = tap[pick(seed, tap.size)]
+
+    fun cheer(name: String): String =
+        "Juhu, ${name.ifBlank { "Wusel" }}! Stark gemacht! 🎉"
+
+    fun comfort(): String =
+        "Fast geschafft – noch eine Aufgabe, dann geht's weiter! 💪"
+
+    private fun pick(seed: Long, size: Int): Int {
+        val mod = (seed % size).toInt()
+        return if (mod < 0) mod + size else mod
+    }
+}

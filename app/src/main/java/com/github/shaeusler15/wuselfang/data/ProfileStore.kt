@@ -4,7 +4,14 @@ import android.content.Context
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
+import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.Ears
+import com.github.shaeusler15.wuselfang.core.Eyes
+import com.github.shaeusler15.wuselfang.core.FigureConfig
+import com.github.shaeusler15.wuselfang.core.Mouth
+import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.FeedbackSettings
 import com.github.shaeusler15.wuselfang.core.GameModeType
@@ -70,11 +77,14 @@ data class StoredProfile(
 /**
  * Speichert Einstellungen lokal (kein Konto, keine Cloud).
  *
- * Name und Figur werden bewusst NICHT gespeichert: Bei jedem App-Start
- * wird ein zufälliger Charakter gewürfelt (Simons Wunsch, 2026-12-20).
- * Joystick-Seite, Rundendauer, Bot-Stärke, Bot-Anzahl, Fang-Effekt,
- * Spielmodus, Sound/Vibration und Modifier-Auswahl bleiben dagegen
- * erhalten.
+ * Name und Figur bleiben erhalten (v0.8.0, „Figur wird
+ * lebendig“): Die eigene Figur begrüßt das Kind bei jedem
+ * Start wieder; 🎲 Zufall bleibt die bewusste Aktion zum
+ * Neu-Würfeln. Nur beim allerersten Start wird einmal ein
+ * Zufalls-Charakter gewürfelt. Joystick-Seite, Rundendauer,
+ * Bot-Stärke, Bot-Anzahl, Fang-Effekt, Spielmodus,
+ * Sound/Vibration/Musik, Modifier und Hintergrund bleiben
+ * ebenfalls erhalten.
  */
 class ProfileStore(context: Context) {
 
@@ -94,7 +104,7 @@ class ProfileStore(context: Context) {
                 .apply()
         }
         return StoredProfile(
-        profile = RandomCharacter.create(),
+        profile = loadProfile(),
         joystickSide = joystickSide,
         roundSeconds = Balance.clampRoundSeconds(prefs.getInt(KEY_ROUND_SECONDS, 90)),
         botSkill = enumValue(KEY_BOT_SKILL, BotSkill.FLOTT),
@@ -107,7 +117,8 @@ class ProfileStore(context: Context) {
         gameMode = enumValue(KEY_GAME_MODE, GameModeType.CLASSIC),
         feedback = FeedbackSettings(
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
-            vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true)
+            vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true),
+            musicEnabled = prefs.getBoolean(KEY_MUSIC_ENABLED, true)
         ),
         // Modifier-Maske: fehlend/kaputt = keine Modifier.
         modifiers = ModifierSettings.fromMask(
@@ -126,15 +137,18 @@ class ProfileStore(context: Context) {
 
     fun save(stored: StoredProfile) {
         prefs.edit()
-            // Alte Name-/Figur-Werte aus früheren Versionen entfernen,
-            // damit der Zufalls-Charakter beim Start immer gewinnt.
-            .remove(KEY_NAME)
-            .remove(KEY_COLOR)
-            .remove(KEY_SHAPE)
-            .remove(KEY_EARS)
-            .remove(KEY_EYES)
-            .remove(KEY_MOUTH)
-            .remove(KEY_ACCESSORY)
+            // Eigene Figur bleibt erhalten (v0.8.0).
+            .putString(KEY_NAME, stored.profile.name)
+            .putLong(KEY_COLOR, stored.profile.figure.bodyColorArgb)
+            .putString(KEY_SHAPE, stored.profile.figure.bodyShape.name)
+            .putString(KEY_EARS, stored.profile.figure.ears.name)
+            .putString(KEY_EYES, stored.profile.figure.eyes.name)
+            .putString(KEY_MOUTH, stored.profile.figure.mouth.name)
+            .putString(
+                KEY_ACCESSORY,
+                stored.profile.figure.accessories
+                    .joinToString(",") { it.name }
+            )
             .putString(KEY_JOYSTICK_SIDE, stored.joystickSide.name)
             .putInt(KEY_ROUND_SECONDS, stored.roundSeconds)
             .putString(KEY_BOT_SKILL, stored.botSkill.name)
@@ -143,6 +157,7 @@ class ProfileStore(context: Context) {
             .putString(KEY_GAME_MODE, stored.gameMode.name)
             .putBoolean(KEY_SOUND_ENABLED, stored.feedback.soundEnabled)
             .putBoolean(KEY_VIBRATION_ENABLED, stored.feedback.vibrationEnabled)
+            .putBoolean(KEY_MUSIC_ENABLED, stored.feedback.musicEnabled)
             .putInt(KEY_MODIFIER_MASK, stored.modifiers.toMask())
             .putString(KEY_CONTROL_MODE, stored.controls.mode.name)
             .putFloat(
@@ -154,6 +169,52 @@ class ProfileStore(context: Context) {
                 KEY_BACKGROUND_ANIMATED, stored.background.animated
             )
             .apply()
+    }
+
+    /**
+     * Gespeicherte eigene Figur laden; nur beim allerersten
+     * Start (kein Name gespeichert) einmal zufällig würfeln
+     * und gleich speichern, damit sie ab dann bleibt.
+     */
+    private fun loadProfile(): PlayerProfile {
+        val name = prefs.getString(KEY_NAME, null)
+        if (name.isNullOrBlank()) {
+            val random = RandomCharacter.create()
+            prefs.edit()
+                .putString(KEY_NAME, random.name)
+                .putLong(KEY_COLOR, random.figure.bodyColorArgb)
+                .putString(KEY_SHAPE, random.figure.bodyShape.name)
+                .putString(KEY_EARS, random.figure.ears.name)
+                .putString(KEY_EYES, random.figure.eyes.name)
+                .putString(KEY_MOUTH, random.figure.mouth.name)
+                .putString(
+                    KEY_ACCESSORY,
+                    random.figure.accessories
+                        .joinToString(",") { it.name }
+                )
+                .apply()
+            return random
+        }
+        val accessories = (prefs.getString(KEY_ACCESSORY, "") ?: "")
+            .split(",")
+            .mapNotNull { entry ->
+                Accessory.entries.firstOrNull {
+                    it.name == entry && it != Accessory.NONE
+                }
+            }.toSet()
+        return PlayerProfile(
+            name = name.take(16),
+            figure = FigureConfig(
+                bodyColorArgb = prefs.getLong(
+                    KEY_COLOR, FigureConfig().bodyColorArgb
+                ),
+                bodyShape = enumValue(KEY_SHAPE, BodyShape.ROUND),
+                ears = enumValue(KEY_EARS, Ears.POINTY),
+                eyes = enumValue(KEY_EYES, Eyes.DOTS),
+                mouth = enumValue(KEY_MOUTH, Mouth.SMILE),
+                accessories = accessories
+            )
+        )
     }
 
     private inline fun <reified T : Enum<T>> enumValue(key: String, fallback: T): T {
@@ -178,6 +239,7 @@ class ProfileStore(context: Context) {
         const val KEY_GAME_MODE = "game_mode"
         const val KEY_SOUND_ENABLED = "sound_enabled"
         const val KEY_VIBRATION_ENABLED = "vibration_enabled"
+        const val KEY_MUSIC_ENABLED = "music_enabled"
         const val KEY_MODIFIER_MASK = "modifier_mask"
         const val KEY_CONTROL_MODE = "control_mode"
         const val KEY_CONTROL_SENSITIVITY = "control_sensitivity"

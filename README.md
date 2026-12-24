@@ -119,9 +119,25 @@ Oben im Spiel siehst du immer Restzeit und deinen aktuellen Platz.
 Dazu: Jeder stellt seinen eigenen **Fang-Effekt** ein (⭐ 🎉 💖 🫧 🍀
 🔥 ❄️ 🎈 🌟 💥 😍 💣) – die Bombe explodiert wirklich, die Herzen
 umarmen – Antippen im Editor spielt Animation und Sound sofort ab.
-Figur und Name werden bei jedem App-Start neu gewürfelt, lassen sich
-im Editor anpassen oder dort per **🎲 Zufall**-Knopf neu würfeln.
-Sounds und Vibration sind abschaltbar. Und der Hintergrund ist
+Figur und Name bleiben erhalten und lassen sich im Editor
+anpassen oder dort per **🎲 Zufall**-Knopf neu würfeln.
+Sounds und Vibration sind abschaltbar. Dazu gibt es leise
+**Menü-Musik** (synthetisiert, im Spiel aus, unter
+Einstellungen → Musik abschaltbar) und kurze Jubel-Jingles –
+die Figur spricht über Sprechblasen statt Sprachausgabe.
+
+## ⭐ Stickeralbum & Tagesüberraschung
+
+Die eigene Figur bleibt erhalten und begrüßt dich mit Namen –
+antippen kitzelt sie (Kichern + Herzchen). Für Fänge, Krone,
+Bombe, Rettungen, gespielte Modi, Aufgaben und Mitspieler gibt
+es **Sticker** im Album (Startseite → Stickeralbum): gesammelte
+bunt, offene als Silhouette mit Hinweis. Jeden Tag wartet eine
+**Tagesüberraschung** 🎁 (einmal öffnen, kein Streak-Druck).
+Auf dem Podium bekommt **jeder** einen freundlichen Titel –
+vom Fang-Profi bis zum Gute-Laune-Wusel. Im Album steht auch
+**Unsere Woche**: Runden, Fänge und Aufgaben der Familie,
+freundlich statt harter Rangliste. Und der Hintergrund ist
 wählbar: 🌅 Sonnenuntergang, 🏔️ Berge, 🏜️ Wüste oder 🌿 Wiese –
 leicht animiert mit driftenden Wolken (Einstellungen → Hintergrund,
 Animation dort auch abschaltbar; im Spiel bleibt er ruhig, damit

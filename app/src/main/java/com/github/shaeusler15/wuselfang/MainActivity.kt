@@ -41,6 +41,14 @@ import com.github.shaeusler15.wuselfang.core.ChildProfile
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Game
 import com.github.shaeusler15.wuselfang.core.GameModeType
+import com.github.shaeusler15.wuselfang.core.ChoreStatus
+import com.github.shaeusler15.wuselfang.core.DailyGiftResult
+import com.github.shaeusler15.wuselfang.core.KidLogic
+import com.github.shaeusler15.wuselfang.core.KidProgress
+import com.github.shaeusler15.wuselfang.core.KidSayings
+import com.github.shaeusler15.wuselfang.core.OwnRoundStats
+import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.core.Sticker
 import com.github.shaeusler15.wuselfang.core.ParentModeLogic
 import com.github.shaeusler15.wuselfang.core.PartySession
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
@@ -48,6 +56,7 @@ import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.core.TimeCountMode
 import com.github.shaeusler15.wuselfang.core.TimerScreenKind
 import com.github.shaeusler15.wuselfang.core.TimeWarning
+import com.github.shaeusler15.wuselfang.data.KidStore
 import com.github.shaeusler15.wuselfang.data.ParentModeStore
 import com.github.shaeusler15.wuselfang.data.ProfileStore
 import com.github.shaeusler15.wuselfang.ui.AppBackground
@@ -58,6 +67,7 @@ import com.github.shaeusler15.wuselfang.ui.FeedbackPlayer
 import com.github.shaeusler15.wuselfang.ui.GameScreen
 import com.github.shaeusler15.wuselfang.ui.HostScreen
 import com.github.shaeusler15.wuselfang.ui.JoinScreen
+import com.github.shaeusler15.wuselfang.ui.MusicPlayer
 import com.github.shaeusler15.wuselfang.ui.ParentAreaScreen
 import com.github.shaeusler15.wuselfang.ui.ParentGateScreen
 import com.github.shaeusler15.wuselfang.ui.ProfileScreen
@@ -120,10 +130,92 @@ private fun WuselfangApp() {
     var switchFromChildId by remember { mutableStateOf<String?>(null) }
     var parentReturnScreen by remember { mutableStateOf(Screen.PROFILE) }
     var timeBanner by remember { mutableStateOf<String?>(null) }
+    var kidBanner by remember { mutableStateOf<String?>(null) }
+
+    // Kinder-Paket (v0.8.0): Stickeralbum pro Kind bzw. lokal.
+    val kidStore = remember { KidStore(context.applicationContext) }
+    var kidProgress by remember { mutableStateOf(KidProgress()) }
+    var familyWeek by remember {
+        mutableStateOf<List<KidProgress>>(emptyList())
+    }
+    fun kidKey(): String = selectedChildId ?: "local"
+    fun refreshFamilyWeek() {
+        familyWeek = kidStore.loadAll().values
+            .map { KidLogic.rolloverWeek(it, LocalDate.now().toEpochDay()) }
+            .filter {
+                it.displayName.isNotBlank() || it.totalRounds > 0 ||
+                    it.totalTasks > 0
+            }
+            .sortedBy { it.displayName.lowercase() }
+    }
+    fun saveKid(key: String, progress: KidProgress) {
+        kidStore.save(key, progress)
+        if (key == kidKey()) kidProgress = progress
+        refreshFamilyWeek()
+    }
+    fun awardRound(stats: OwnRoundStats): List<Sticker> {
+        val key = kidKey()
+        val current = kidStore.load(key).copy(
+            displayName = stored.profile.name
+        )
+        val result = KidLogic.awardRound(
+            current, stats, LocalDate.now().toEpochDay()
+        )
+        saveKid(key, result.progress)
+        return result.newStickers
+    }
+    fun awardFriendJoined() {
+        val key = kidKey()
+        val current = kidStore.load(key).copy(
+            displayName = stored.profile.name
+        )
+        val result = KidLogic.awardFriendJoined(current)
+        saveKid(key, result.progress)
+    }
+    fun claimDailyGift(): DailyGiftResult {
+        val key = kidKey()
+        val current = kidStore.load(key).copy(
+            displayName = stored.profile.name
+        )
+        val result = KidLogic.claimDailyGift(
+            current, LocalDate.now().toEpochDay()
+        )
+        saveKid(key, result.progress)
+        return result
+    }
 
     fun saveParent(newState: com.github.shaeusler15.wuselfang.core.ParentModeState) {
+        val before = parentState
         parentState = newState
         parentStore.save(newState)
+        // Genehmigte Aufgaben (inkl. Auto-Genehmigung):
+        // Sticker + Jubel für das Kind (v0.8.0). Erkannt am
+        // Übergang nach DONE, Eltern-Regeln unverändert.
+        val approvedByChild = newState.tasks
+            .filter { task ->
+                task.status == ChoreStatus.DONE &&
+                    before.tasks.firstOrNull { it.id == task.id }
+                        ?.status != ChoreStatus.DONE
+            }
+            .groupBy { it.childId }
+        if (approvedByChild.isNotEmpty()) {
+            approvedByChild.forEach { (childId, tasks) ->
+                val childName = newState.child(childId)?.name ?: ""
+                val current = kidStore.load(childId).copy(
+                    displayName = childName
+                )
+                val result = KidLogic.awardTasks(
+                    current, tasks.size,
+                    LocalDate.now().toEpochDay()
+                )
+                saveKid(childId, result.progress)
+            }
+            val firstChild = approvedByChild.keys.firstOrNull()
+                ?.let { newState.child(it) }
+            kidBanner = "🎉 " + KidSayings.cheer(
+                firstChild?.name ?: stored.profile.name
+            ) + " Aufgabe geschafft! ⭐"
+        }
     }
 
     val parentActive = parentState.enabled
@@ -135,6 +227,28 @@ private fun WuselfangApp() {
     val feedback = remember { FeedbackPlayer(context.applicationContext) }
     LaunchedEffect(stored.feedback) {
         feedback.settings = stored.feedback
+    }
+    // Stickeralbum-Stand des aktiven Kindes/Spielers laden.
+    LaunchedEffect(selectedChildId) {
+        val loaded = KidLogic.rolloverWeek(
+            kidStore.load(kidKey()), LocalDate.now().toEpochDay()
+        )
+        kidProgress = loaded
+        refreshFamilyWeek()
+    }
+    // Jubel-Banner (Aufgabe genehmigt) mit Sound, kurz sichtbar.
+    LaunchedEffect(kidBanner) {
+        if (kidBanner != null) {
+            feedback.play(SoundId.CHEER)
+            delay(5000)
+            kidBanner = null
+        }
+    }
+    // Leise Menü-Musik (v0.8.0): nur Menü + Vordergrund,
+    // im Spiel/Lobby aus, Sounds-aus schaltet sie mit ab.
+    val musicPlayer = remember { MusicPlayer() }
+    DisposableEffect(musicPlayer) {
+        onDispose { musicPlayer.stop() }
     }
     var appForeground by remember { mutableStateOf(true) }
     val activity = context as? ComponentActivity
@@ -228,6 +342,16 @@ private fun WuselfangApp() {
         Screen.PROFILE, Screen.CHILD_TASKS -> TimerScreenKind.APP
         Screen.PARENT_GATE, Screen.PARENT_AREA,
         Screen.PARENT_PIN_CHANGE -> TimerScreenKind.PARENT
+    }
+    LaunchedEffect(
+        screen, stored.feedback, appForeground
+    ) {
+        musicPlayer.shouldPlay = appForeground &&
+            stored.feedback.soundEnabled &&
+            stored.feedback.musicEnabled &&
+            screen != Screen.GAME &&
+            screen != Screen.HOST &&
+            screen != Screen.JOIN
     }
     val timerCounting = parentActive &&
         ParentModeLogic.shouldCountTime(
@@ -468,6 +592,10 @@ private fun WuselfangApp() {
                         enterSession(Screen.JOIN) {}
                     },
                     child = selectedChild,
+                    kidProgress = kidProgress,
+                    familyWeek = familyWeek,
+                    todayEpochDay = today(),
+                    onClaimDailyGift = { claimDailyGift() },
                     onOpenTasks = { screen = Screen.CHILD_TASKS },
                     onSwitchChild = {
                         switchFromChildId = selectedChildId
@@ -504,6 +632,8 @@ private fun WuselfangApp() {
                     canStartRound = { canStartNewRound() },
                     parentTimerText = parentTimerText,
                     parentTimerAlert = parentTimerAlert,
+                    onRoundAwarded = { awardRound(it) },
+                    onFriendJoined = { awardFriendJoined() },
                     onExit = { screen = Screen.PROFILE }
                 )
 
@@ -515,6 +645,8 @@ private fun WuselfangApp() {
                     canStartRound = { canStartNewRound() },
                     parentTimerText = parentTimerText,
                     parentTimerAlert = parentTimerAlert,
+                    onRoundAwarded = { awardRound(it) },
+                    onFriendJoined = { awardFriendJoined() },
                     onExit = { screen = Screen.PROFILE }
                 )
 
@@ -570,7 +702,14 @@ private fun WuselfangApp() {
                                                 finishedGame.modeType,
                                                 player.crownSeconds,
                                                 player.crownSteals
-                                            )
+                                            ),
+                                        catches = player.catches,
+                                        frees = player.frees,
+                                        crownSeconds = player.crownSeconds,
+                                        crownSteals = player.crownSteals,
+                                        bombPasses = player.bombPasses,
+                                        bombExplosions = player.bombExplosions,
+                                        dashes = player.dashes
                                     )
                                 },
                                 mode = finishedGame.modeType,
@@ -586,6 +725,7 @@ private fun WuselfangApp() {
                                 },
                                 partyRound = session.roundNumber,
                                 nextMode = partyNextMode,
+                                onRoundAwarded = { awardRound(it) },
                                 againLabel = "Nächste Party-Runde 🎉",
                                 againEnabled = canStartNewRound(),
                                 parentTimerText = parentTimerText,
@@ -606,6 +746,7 @@ private fun WuselfangApp() {
                             ResultScreen(
                                 game = finishedGame,
                                 feedback = feedback,
+                                onRoundAwarded = { awardRound(it) },
                                 againEnabled = canStartNewRound(),
                                 parentTimerText = parentTimerText,
                                 onAgain = {
@@ -663,6 +804,23 @@ private fun WuselfangApp() {
                     Text(
                         text = "⏰ ${ParentModeLogic.formatRemaining(remaining)}",
                         fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF3B2F2F)
+                    )
+                }
+            }
+            val kidCelebration = kidBanner
+            if (kidCelebration != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 188.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFFFFF3D6))
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = kidCelebration, fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
                         color = Color(0xFF3B2F2F)
                     )
                 }
