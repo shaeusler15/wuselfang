@@ -54,6 +54,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Code auschecken
@@ -105,6 +107,17 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk wuselfang.apk
           cp app/build/outputs/apk/release/app-release.apk "wuselfang-${VERSION#v}.apk"
           sha256sum wuselfang.apk > wuselfang.apk.sha256
+
+      - name: Release-APK als Artefakt sichern
+        uses: actions/upload-artifact@v4
+        with:
+          name: wuselfang-release-apk
+          path: |
+            wuselfang.apk
+            wuselfang-*.apk
+            wuselfang.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
 
       - name: GitHub Release veröffentlichen
         env:
