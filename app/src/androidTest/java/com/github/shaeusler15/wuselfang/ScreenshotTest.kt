@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -62,20 +65,23 @@ class ScreenshotTest {
 
     @Test
     fun homeInVierGroessen() {
-        for ((label, size) in sizes) {
-            composeRule.setContent {
-                Box(Modifier.size(size.first.dp, size.second.dp)) {
-                    ProfileScreen(
-                        stored = StoredProfile(),
-                        onChange = {},
-                        onPlay = {},
-                        onCreateGame = {},
-                        onJoinGame = {}
-                    )
-                }
+        var current by mutableStateOf(sizes.first())
+        composeRule.setContent {
+            val size = current.second
+            Box(Modifier.size(size.first.dp, size.second.dp)) {
+                ProfileScreen(
+                    stored = StoredProfile(),
+                    onChange = {},
+                    onPlay = {},
+                    onCreateGame = {},
+                    onJoinGame = {}
+                )
             }
+        }
+        for (entry in sizes) {
+            composeRule.runOnIdle { current = entry }
             composeRule.waitForIdle()
-            save("home-$label")
+            save("home-${entry.first}")
         }
     }
 
@@ -104,13 +110,16 @@ class ScreenshotTest {
                 dropped = true
             )
         )
-        for (camera in CameraMode.entries) {
-            for ((label, size) in sizes) {
-                composeRule.setContent {
-                    Box(
-                        Modifier.size(size.first.dp, size.second.dp)
-                    ) {
-                        ArenaCanvas(
+        var current by mutableStateOf(
+            CameraMode.TOTAL to sizes.first()
+        )
+        composeRule.setContent {
+            val (camera, entry) = current
+            val size = entry.second
+            Box(
+                Modifier.size(size.first.dp, size.second.dp)
+            ) {
+                ArenaCanvas(
                             players = players,
                             fieldRadius = 67.0,
                             baseFieldRadius = 67.0,
@@ -120,14 +129,20 @@ class ScreenshotTest {
                             onTouchInput = {},
                             modifiers = ModifierSettings(snacks = true),
                             snacks = snacks,
-                            cameraMode = camera,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    cameraMode = camera,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        for (camera in CameraMode.entries) {
+            for (entry in sizes) {
+                composeRule.runOnIdle {
+                    current = camera to entry
                 }
                 composeRule.waitForIdle()
                 save(
-                    "arena-${camera.name.lowercase()}-$label"
+                    "arena-${camera.name.lowercase()}-" +
+                        entry.first
                 )
             }
         }

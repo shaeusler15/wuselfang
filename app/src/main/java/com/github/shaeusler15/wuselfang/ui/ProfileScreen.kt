@@ -251,7 +251,7 @@ private fun ProfileHome(
             large = true,
             trailing = {
                 Text(
-                    text = "v0.10.0",
+                    text = "v0.11.0",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF5D5348)
@@ -1012,7 +1012,7 @@ private fun GameSettingsScreen(
 }
 
 /** Einstellungen: Joystick-Seite, Sounds, Vibration. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsScreen(
     stored: StoredProfile,
@@ -1167,11 +1167,16 @@ private fun SettingsScreen(
                     "Nah dran 🔍 – Kamera fährt mit deiner Figur mit"
                 CameraMode.TILT ->
                     "Schräg 📐 – Arena gekippt wie eine Wiese"
+                CameraMode.THREE_D ->
+                    "3D 🧊 – Kamera hinter deiner Figur"
                 CameraMode.TOTAL ->
                     "Totale 🗺️ – ganze Arena sichtbar"
             }
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 FilterChip(
                     selected = stored.cameraMode == CameraMode.TOTAL,
                     onClick = {
@@ -1198,6 +1203,17 @@ private fun SettingsScreen(
                         )
                     },
                     label = { Text("📐 Schräg") }
+                )
+                FilterChip(
+                    selected = stored.cameraMode == CameraMode.THREE_D,
+                    onClick = {
+                        onChange(
+                            stored.copy(
+                                cameraMode = CameraMode.THREE_D
+                            )
+                        )
+                    },
+                    label = { Text("🧊 3D") }
                 )
             }
             Text(
@@ -1373,7 +1389,7 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Wuselfang v0.10.0 🐾",
+            "Wuselfang v0.11.0 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )

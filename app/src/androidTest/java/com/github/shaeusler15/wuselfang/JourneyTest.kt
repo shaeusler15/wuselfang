@@ -3,8 +3,10 @@ package com.github.shaeusler15.wuselfang
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -52,8 +54,13 @@ class JourneyTest {
     @Test
     fun trainingStartenUndAbbrechen() {
         composeRule.onNodeWithText("Bots üben", substring = true)
+            .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText(
+                "Kamera:", substring = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
         // Im Spiel: Kamera-Knopf + Abbrechen unten.
         composeRule.onNodeWithText("Kamera:", substring = true)
             .assertIsDisplayed()
@@ -68,6 +75,7 @@ class JourneyTest {
     @Test
     fun lobbyErstellenUndVerlassen() {
         composeRule.onNodeWithText("Spiel erstellen", substring = true)
+            .performScrollTo()
             .performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Spiel erstellt", substring = true)

@@ -854,6 +854,23 @@ fun ArenaCanvas(
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT
 ) {
+    // Echtes 3D (v0.11.0): eigener Renderer, gleiche Daten.
+    if (cameraMode == CameraMode.THREE_D) {
+        ThreeDArenaCanvas(
+            players = players,
+            snacks = snacks,
+            obstacles = obstacles,
+            safeIsland = safeIsland,
+            powerUp = powerUp,
+            fieldRadius = fieldRadius,
+            baseFieldRadius = maxOf(baseFieldRadius, fieldRadius),
+            ownId = ownId,
+            time = time,
+            modifier = modifier,
+            onTouchInput = onTouchInput
+        )
+        return
+    }
     // Anzeige-Radius: Basis (ohne Schrumpfen), nie kleiner als
     // der aktuelle – alter Host ohne Basisradius zoomt wie früher.
     val displayRadius = maxOf(baseFieldRadius, fieldRadius)
@@ -2356,7 +2373,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSnack(
  * eigene Figur weiß umringt + größer. Besonderes Item auf
  * dem Feld als goldener Stern-Punkt.
  */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMinimap(
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMinimap(
     players: List<RenderPlayer>,
     snacks: List<RenderSnack>,
     ownId: Int,
@@ -2448,7 +2465,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMinimap(
  * (rot, mit Rollen-Emoji) und Item-Trägern (golden) außerhalb
  * des Bildes, damit man nicht blind in sie hineinläuft.
  */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEdgeArrows(
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEdgeArrows(
     players: List<RenderPlayer>,
     view: CameraView,
     ownId: Int,

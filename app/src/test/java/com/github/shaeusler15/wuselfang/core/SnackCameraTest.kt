@@ -419,7 +419,7 @@ class SnackCameraTest {
             CameraMode.TILT, CameraMode.CLOSE.toggled()
         )
         assertEquals(
-            CameraMode.TOTAL, CameraMode.TILT.toggled()
+            CameraMode.THREE_D, CameraMode.TILT.toggled()
         )
     }
 

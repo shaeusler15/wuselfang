@@ -18,7 +18,9 @@ enum class CameraMode(val label: String, val emoji: String) {
     TOTAL("Totale", "🗺️"),
     CLOSE("Nah dran", "🔍"),
     /** 2,5D-Schrägansicht (v0.10.0): Arena gekippt. */
-    TILT("Schräg", "📐");
+    TILT("Schräg", "📐"),
+    /** Echtes 3D (v0.11.0): Kamera hinter der eigenen Figur. */
+    THREE_D("3D", "🧊");
 
     val displayName: String get() = "$label $emoji"
 
@@ -118,6 +120,12 @@ object CameraLogic {
         // gekippt projiziert (siehe TiltProjection).
         CameraMode.TILT -> CameraView(
             Vec2.ZERO, baseFieldRadius.coerceAtLeast(1.0),
+            screenWidthPx, screenHeightPx
+        )
+        // 3D hat eigene Projektion (core/ThreeD.kt); die
+        // 2D-Sicht dient nur Minimap/Rand-Pfeilen.
+        CameraMode.THREE_D -> CameraView(
+            ownPos, closeViewRadius(baseFieldRadius),
             screenWidthPx, screenHeightPx
         )
     }

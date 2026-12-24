@@ -385,3 +385,28 @@ Farbe/Icon statt Text), große Touch-Ziele ≥ 56 dp in der
 Daumenzone, keine Sackgassen (Tabs/Zurück immer sichtbar),
 Kontrast Tinte-auf-Creme ≥ 7:1 per Test geprüft.
 Screenshot-Tests zeigen Home/Arena in 4 Größen als Beleg.
+
+
+### Echtes 3D als vierte Ansicht (v0.11.0)
+
+Simons Entscheidung: Schrägansicht zuerst, danach in Ruhe
+echtes 3D als vierte Kamera-Option pro Spieler, im selben
+Spiel/Simulation/Protokoll (kein Engine-Wechsel, kein
+zweites Spiel). Eigener Software-3D-Renderer auf Canvas
+(`core/ThreeD.kt` Kamera-/Projektions-Mathe rein und
+getestet, `ui/ThreeDArena.kt` Zeichnen mit Maler-
+Sortierung): Arena als 3D-Wiese mit Ringen, Figuren als
+schattierte 3D-Körper in Spielerfarben mit Ohren/Hörnern/
+Fühlern, Accessoire-Emoji, Gesicht, Fänger-Schal, Namen als
+Schilder, Bäume mit Stamm/Krone, Steine, Insel mit Palme,
+Leckereien/Items als schwebende Billboards mit Schatten,
+goldener Ring am Item-Träger. Kamera hinter/über eigener
+Figur, Heading geglättet (kein Ruckeln/Schwindel), HUD/
+Steuerung unverändert (inkl. Feld-Touch), Minimap +
+Rand-Pfeile wie im Zoom. Kein OpenGL nötig = läuft auf
+jedem Gerät, Fallback eingebaut; Performance: nur wenige
+Dutzend Polygone/Kreise pro Bild, auch Mittelklasse ok.
+Ehrlich Prototyp-Anteil: Figuren sind schattierte Kugeln
+mit Billboards statt modellierter Meshes, keine Texturen/
+Schattenwurf-Lichtberechnung – niedlich und lesbar statt
+realistisch.

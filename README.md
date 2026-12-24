@@ -185,6 +185,9 @@ zu Fängern und Item-Trägern außerhalb des Bildes. Die Einstellung
 gilt nur für dein Handy, alle anderen sehen ihre eigene Ansicht.
 **Schräg 📐** kippt die Arena wie eine Wiese (2,5D): hinten sind
 die Figuren kleiner, vorne größer, Bäume und Insel haben Höhe.
+**3D 🧊** ist echtes 3D: Die Kamera schwebt hinter deiner Figur
+über der Wiese, alle Wusel, Bäume, die Insel und Leckereien sind
+dreidimensional – mit Minimap und Rand-Pfeilen wie im Zoom.
 
 Die App ist warm gestaltet wie ein Kinderzimmer: Creme, Pfirsich und Wiesen-Grün, runde Knöpfe, die beim Drücken federn, und deine Figur im Mittelpunkt. Unten gibt es eine **Tab-Leiste** wie bei Magic Sort: 🏠 Home,
 🏆 Album, 🎨 Figur und ⚙️ Einstellungen ganz rechts – antippen

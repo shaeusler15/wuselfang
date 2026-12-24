@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -196,5 +197,45 @@ class CombinationTest {
             ) >= 4.5
         )
         assertTrue(WarmPalette.MIN_TOUCH_DP >= 56)
+    }
+
+    @Test
+    fun `3D Projektion Perspektive und Kamera`() {
+        val camera = ThreeDLogic.cameraFor(
+            Vec2(0.0, 0.0), headingRad = 0.0,
+            screenWidthPx = 1080.0, screenHeightPx = 2400.0
+        )
+        // Eigene Figur vor der Kamera, nahe Bildmitte unten.
+        val own = camera.project(Vec3(0.0, 0.0, 4.0))
+        assertTrue(own.visible)
+        assertTrue(own.depth > 20.0)
+        // Weiter weg = kleinerer Maßstab, höher im Bild.
+        val near = camera.project(Vec3(10.0, 0.0, 0.0))
+        val far = camera.project(Vec3(60.0, 0.0, 0.0))
+        assertTrue(near.scale > far.scale)
+        assertTrue(far.screen.y < near.screen.y)
+        // Hinter der Kamera unsichtbar.
+        assertFalse(camera.project(Vec3(-80.0, 0.0, 0.0)).visible)
+        // Links/rechts stimmen (Heading = +x, links = +y?).
+        val left = camera.project(Vec3(20.0, 15.0, 0.0))
+        val right = camera.project(Vec3(20.0, -15.0, 0.0))
+        assertTrue(left.screen.x != right.screen.x)
+        // Heading-Glättung: kürzester Weg über 180 Grad.
+        val smoothed = ThreeDLogic.smoothHeading(
+            Math.PI - 0.1, -Math.PI + 0.1, 0.05
+        )
+        assertTrue(smoothed > Math.PI - 0.1)
+        // Maler-Reihenfolge: fern zuerst.
+        assertEquals(
+            listOf(1, 2, 0),
+            ThreeDLogic.painterOrder(listOf(5.0, 50.0, 20.0))
+        )
+        // Kamera-Knopf erreicht auch 3D.
+        assertEquals(
+            CameraMode.THREE_D, CameraMode.TILT.toggled()
+        )
+        assertEquals(
+            CameraMode.TOTAL, CameraMode.THREE_D.toggled()
+        )
     }
 }
