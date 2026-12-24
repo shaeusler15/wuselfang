@@ -828,13 +828,19 @@ class HostSession(
     }
 
     private fun finishRoundLocked(currentGame: Game) {
+        // Identität einfrieren (v0.13.0): Wer nach
+        // Rundenende geht, bleibt mit Name/Figur auf dem
+        // Podium – kein Standardname mehr.
         val ranking = currentGame.ranking().map {
             Protocol.RankEntry(
                         it.id, it.score, it.crownSeconds, it.crownSteals,
                         it.catches, it.frees, it.bombPasses,
                         it.bombExplosions, it.dashes,
                         it.snacksEaten, it.snackPoints,
-                        it.treatsCollected, it.treatsStolen
+                        it.treatsCollected, it.treatsStolen,
+                        name = it.name,
+                        figure = it.figure,
+                        isBot = it.isBot
                     )
         }
         val snapshot = snapshotOf(currentGame)
@@ -846,8 +852,15 @@ class HostSession(
             nextMode = session.recordRound(
                 currentGame.players.associate { it.id to it.score }
             )
+            val byId = currentGame.players.associateBy { it.id }
             totalRanking = session.totalRanking().map { (id, total) ->
-                Protocol.RankEntry(id, total)
+                val player = byId[id]
+                Protocol.RankEntry(
+                    id, total,
+                    name = player?.name,
+                    figure = player?.figure,
+                    isBot = player?.isBot ?: false
+                )
             }
         }
         state = state.copy(

@@ -1007,8 +1007,11 @@ private fun resultEntries(
 ): List<ResultEntry> = ranking.map { entry ->
     val player = players.firstOrNull { it.id == entry.id }
     ResultEntry(
-        name = player?.name ?: "Wusel",
-        figure = player?.figure ?: com.github.shaeusler15.wuselfang.core.FigureConfig(),
+        // Eingefrorene Identität zuerst (v0.13.0): bleibt
+        // auch sichtbar, wenn der Spieler schon weg ist.
+        name = entry.name ?: player?.name ?: "Wusel",
+        figure = entry.figure ?: player?.figure
+            ?: com.github.shaeusler15.wuselfang.core.FigureConfig(),
         score = entry.score,
         isOwn = entry.id == ownId,
         detail = listOfNotNull(
@@ -1029,7 +1032,7 @@ private fun resultEntries(
         snackPoints = entry.snackPoints,
         treatsCollected = entry.treatsCollected,
         treatsStolen = entry.treatsStolen,
-        isBot = player?.isBot ?: false
+        isBot = entry.isBot || (player?.isBot ?: false)
     )
 }
 

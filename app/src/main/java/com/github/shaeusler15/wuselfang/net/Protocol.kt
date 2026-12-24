@@ -146,7 +146,16 @@ object Protocol {
         val snacksEaten: Int = 0,
         val snackPoints: Double = 0.0,
         val treatsCollected: Int = 0,
-        val treatsStolen: Int = 0
+        val treatsStolen: Int = 0,
+        /**
+         * Eingefrorene Identität fürs Podium (v0.13.0):
+         * Name/Figur/Bot bleiben in der Auswertung sichtbar,
+         * auch wenn der Spieler die App nach Rundenende
+         * verlässt. Alter Host sendet nichts (null).
+         */
+        val name: String? = null,
+        val figure: FigureConfig? = null,
+        val isBot: Boolean = false
     )
 
     sealed interface Message {
@@ -793,7 +802,11 @@ object Protocol {
         entry.snacksEaten.toString(),
         fmt(entry.snackPoints),
         entry.treatsCollected.toString(),
-        entry.treatsStolen.toString()
+        entry.treatsStolen.toString(),
+        // Identität hinten dran: alter Client ignoriert sie.
+        entry.name?.let { b64(it) } ?: "-",
+        entry.figure?.let { encodeFigure(it) } ?: "-",
+        if (entry.isBot) "1" else "0"
     ).joinToString(",")
 
     private fun decodeRanking(text: String): List<RankEntry>? {
@@ -814,7 +827,14 @@ object Protocol {
                 snacksEaten = f.getOrNull(9)?.toIntOrNull() ?: 0,
                 snackPoints = f.getOrNull(10)?.toDoubleOrNull() ?: 0.0,
                 treatsCollected = f.getOrNull(11)?.toIntOrNull() ?: 0,
-                treatsStolen = f.getOrNull(12)?.toIntOrNull() ?: 0
+                treatsStolen = f.getOrNull(12)?.toIntOrNull() ?: 0,
+                name = f.getOrNull(13)
+                    ?.takeIf { it != "-" && it.isNotEmpty() }
+                    ?.let { unb64(it) },
+                figure = f.getOrNull(14)
+                    ?.takeIf { it != "-" }
+                    ?.let { decodeFigure(it) },
+                isBot = f.getOrNull(15) == "1"
             )
         }
     }

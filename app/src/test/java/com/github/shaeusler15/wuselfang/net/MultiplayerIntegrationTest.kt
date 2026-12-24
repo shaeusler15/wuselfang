@@ -483,6 +483,49 @@ class MultiplayerIntegrationTest {
     }
 
     @Test
+    fun `Podium behaelt Name und Figur wenn Spieler nach Rundenende geht`() {
+        // v0.13.0 (Simon): Verlässt ein Spieler nach
+        // Rundenende die App, darf sein Name auf dem
+        // Podium nicht durch einen Standardnamen ersetzt
+        // werden – Identität ist in der Rangliste
+        // eingefroren.
+        val (host, port) = startHost(minRoundSeconds = 2)
+        host.setRoundSeconds(3)
+        host.setBotCount(1)
+        val client = connectClient(port, "Emil")
+        val leaver = connectClient(port, "Mia", color = 0xFFFFAFCC)
+        waitUntil("Lobby komplett") { client.state.players.size == 3 }
+
+        host.startRound()
+        waitUntil("Client sieht Rundenende", timeoutMs = 12_000) {
+            client.state.phase == NetPhase.ENDED
+        }
+        val miaBefore = client.state.ranking.first {
+            it.name == "Mia"
+        }
+        assertTrue(miaBefore.figure != null)
+
+        // Mia verlässt die App, Host entfernt sie aus der
+        // Spielerliste – Podium bleibt trotzdem vollständig.
+        leaver.leave()
+        clients.remove(leaver)
+        waitUntil("Host hat Mia entfernt") {
+            host.state.players.none { it.name == "Mia" }
+        }
+        Thread.sleep(500)
+        val miaAfter = client.state.ranking.firstOrNull {
+            it.id == miaBefore.id
+        }
+        assertEquals("Mia", miaAfter?.name)
+        assertEquals(miaBefore.figure, miaAfter?.figure)
+        assertEquals(miaBefore.score, miaAfter?.score ?: -1.0, 0.01)
+        assertEquals(
+            "Mia",
+            host.state.ranking.first { it.id == miaBefore.id }.name
+        )
+    }
+
+    @Test
     fun `Spaeteinsteiger kommt in laufende Runde mit Snapshot und Median-Punkten`() {
         val (host, port) = startHost()
         host.setRoundSeconds(60)
