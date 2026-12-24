@@ -191,6 +191,12 @@ class ModeTest {
             runner.immuneUntil = 0.0
             touch(game, catcher, runner)
         }
+        // Feier-Pause (v0.12.3): nicht abrupt aufs Podium.
+        assertEquals(GamePhase.RUNNING, game.phase)
+        var guard = 0
+        while (game.phase != GamePhase.FINISHED && guard++ < 300) {
+            game.step(1.0 / 30.0, emptyMap())
+        }
         assertEquals(GamePhase.FINISHED, game.phase)
         assertEquals(EndReason.ALL_FROZEN, game.endReason)
         // 2x Versteinern (30) + Bonus (30).

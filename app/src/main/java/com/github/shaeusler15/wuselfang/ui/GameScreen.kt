@@ -796,7 +796,8 @@ fun modeHint(
     finished -> "Runde vorbei!"
     islandProtected ->
         "Freimal! 🏝️ Du bist kurz sicher – aber ohne Punkte!"
-    role == Role.FROZEN -> "Du bist versteinert! 🗿 Warte auf Rettung!"
+    role == Role.FROZEN ->
+        "Du bist versteinert! 🗿 Jemand kann dich durch Berührung befreien!"
     mode == GameModeType.INFECTION && role == Role.CATCHER ->
         "Du bist infiziert! 🦠 Fang die anderen an!"
 

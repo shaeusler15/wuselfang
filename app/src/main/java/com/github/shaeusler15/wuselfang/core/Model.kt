@@ -400,6 +400,15 @@ object Balance {
     /** Versteinern: Bonus für Fänger, wenn alle versteinert sind. */
     const val ALL_FROZEN_BONUS = 30.0
 
+    /**
+     * Versteinern: Sind alle Läufer versteinert, endet die
+     * Runde nicht abrupt, sondern nach dieser kurzen
+     * Feier-Pause (v0.12.3, Familien-Feedback: „super schnell
+     * zu Ende“). Ein Späteinsteiger kann in der Pause noch
+     * befreien und die Runde retten.
+     */
+    const val ALL_FROZEN_END_DELAY_SECONDS = 2.5
+
     /** Versteinern: Bonus für Läufer, die bei Zeitablauf frei sind. */
     const val FREE_AT_TIME_UP_BONUS = 10.0
 

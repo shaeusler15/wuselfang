@@ -123,6 +123,31 @@ class RoleInvariantTest {
     }
 
     @Test
+    fun `Versteinern Duell endet nicht abrupt sondern nach Feier-Pause`() {
+        // Familien-Fall: Simon versteinert Bruder, Runde war
+        // unerwartet sofort zu Ende. Jetzt: kurze Pause, in
+        // der ein Späteinsteiger noch befreien könnte.
+        val g = game(GameModeType.FREEZE, 2)
+        val catcher = g.players.first { it.role == Role.CATCHER }
+        val runner = g.players.first { it.role == Role.RUNNER }
+        runner.immuneUntil = 0.0
+        catcher.pos = Vec2.ZERO
+        runner.pos = Vec2(1.0, 0.0)
+        g.step(1.0 / 30.0, emptyMap())
+        assertEquals(Role.FROZEN, runner.role)
+        assertEquals(GamePhase.RUNNING, g.phase)
+        // Späteinsteiger kommt und befreit: Runde läuft weiter.
+        val rescuer = PlayerState(96, "Retter", FigureConfig())
+        g.addPlayerLate(rescuer, Random(7))
+        rescuer.immuneUntil = 0.0
+        rescuer.pos = runner.pos
+        catcher.pos = Vec2(40.0, 40.0)
+        g.step(1.0 / 30.0, emptyMap())
+        assertEquals(Role.RUNNER, runner.role)
+        assertEquals(GamePhase.RUNNING, g.phase)
+    }
+
+    @Test
     fun `Klassisch fuellt Faenger bei sieben Spielern wieder auf`() {
         val g = game(GameModeType.CLASSIC, 7)
         val catcher = g.players.first { it.role == Role.CATCHER }

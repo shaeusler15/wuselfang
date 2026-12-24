@@ -298,6 +298,9 @@ class FreezeMode : GameMode {
     override val id: String = "freeze"
     override val displayName: String = "Versteinern"
 
+    /** Seit wann alle Läufer versteinert sind (End-Pause). */
+    private var allFrozenSince: Double? = null
+
     override fun setup(game: Game, random: Random) = setupCatchers(game, random)
 
     override fun onTouch(game: Game, a: PlayerState, b: PlayerState): Boolean {
@@ -332,8 +335,24 @@ class FreezeMode : GameMode {
         }
     }
 
-    override fun isRoundOver(game: Game): Boolean =
-        game.players.none { it.role == Role.RUNNER }
+    override fun isRoundOver(game: Game): Boolean {
+        if (game.players.any { it.role == Role.RUNNER }) {
+            // Jemand frei (oder Späteinsteiger): Pause abgebrochen.
+            allFrozenSince = null
+            return false
+        }
+        if (game.players.none { it.role == Role.FROZEN }) {
+            return false
+        }
+        // Alle versteinert: kurze Feier-Pause statt abruptem
+        // Podium (v0.12.3). Der Versteinerte sieht noch, was
+        // passiert ist, der Fänger darf sich freuen.
+        val since = allFrozenSince ?: game.time.also {
+            allFrozenSince = it
+        }
+        return game.time - since >=
+            Balance.ALL_FROZEN_END_DELAY_SECONDS
+    }
 
     override fun endReason(game: Game): EndReason? =
         if (isRoundOver(game)) EndReason.ALL_FROZEN else null
@@ -356,9 +375,8 @@ class FreezeMode : GameMode {
         // Standard: Fänger-Rolle an freien Läufer weitergeben;
         // gibt es keinen (alle versteinert), endet die Runde.
         super.onPlayerRemoved(game, leaving, random)
-        if (game.phase != GamePhase.FINISHED && isRoundOver(game)) {
-            game.finishNow(EndReason.ALL_FROZEN)
-        }
+        // Kein Sofort-Ende: isRoundOver zählt die Feier-Pause
+        // ab, die Spielschleife beendet die Runde danach.
     }
 
     override fun speedFactor(game: Game, player: PlayerState): Double =
