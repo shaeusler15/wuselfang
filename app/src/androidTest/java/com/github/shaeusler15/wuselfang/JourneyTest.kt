@@ -61,7 +61,8 @@ class JourneyTest {
         try {
             composeRule.waitUntil(timeoutMillis = 10_000) {
                 composeRule.onAllNodesWithText(
-                    "Kamera:", substring = true
+                    "Kamera:", substring = true,
+                    useUnmergedTree = true
                 ).fetchSemanticsNodes().isNotEmpty()
             }
         } catch (error: Throwable) {
@@ -72,10 +73,12 @@ class JourneyTest {
             )
         }
         // Im Spiel: Kamera-Knopf + Abbrechen unten.
-        composeRule.onNodeWithText("Kamera:", substring = true)
-            .assertIsDisplayed()
-        composeRule.onNodeWithText("Kamera:", substring = true)
-            .performClick()
+        composeRule.onNodeWithText(
+            "Kamera:", substring = true, useUnmergedTree = true
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Kamera:", substring = true, useUnmergedTree = true
+        ).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Abbrechen").performClick()
         composeRule.waitForIdle()
