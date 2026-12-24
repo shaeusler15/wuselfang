@@ -1024,7 +1024,6 @@ fun ArenaCanvas(
         } else {
             view.scale.toFloat()
         }
-        val center = Offset(size.width / 2f, size.height / 2f)
         val fieldPx = fieldRadius.toFloat() * scale
         val displayPx = displayRadius.toFloat() * scale
 
@@ -1036,6 +1035,13 @@ fun ArenaCanvas(
         } else {
             view.worldToScreen(pos).toOffset()
         }
+
+        // Arena-Mitte in Weltkoordinaten (v0.12.1): Bei
+        // „Nah dran“ wandert die ganze Wiese (Ringe, Rand,
+        // Schrumpf-Ring) mit der Kamera statt statisch am
+        // Bildschirm zu kleben – man spürt die Bewegung.
+        // Totale/Schräg: Weltmitte = Bildschirmmitte.
+        val center = toPx(Vec2.ZERO)
 
         // Boden-Kreis (in Schrägansicht Ellipse).
         fun groundCircle(
@@ -1099,6 +1105,45 @@ fun ArenaCanvas(
             Color(0xFF57A773), displayPx, center,
             Stroke(width = 2.5f)
         )
+
+        // Weltverankerte Grasbüschel im Raster (v0.12.1):
+        // Bei „Nah dran“ ziehen sie an der Figur vorbei und
+        // machen Tempo/Richtung spürbar. Deterministisch,
+        // nur sichtbare zeichnen.
+        run {
+            val step = displayRadius / 7.0
+            var gx = -6
+            while (gx <= 6) {
+                var gy = -6
+                while (gy <= 6) {
+                    val world = Vec2(
+                        gx * step + ((gx * 31 + gy * 17) % 5) * step * 0.07,
+                        gy * step + ((gx * 13 + gy * 29) % 5) * step * 0.07
+                    )
+                    if (world.length < displayRadius * 0.94 &&
+                        (cameraMode != CameraMode.CLOSE ||
+                            view.isVisible(world, marginPx = 30.0))
+                    ) {
+                        val px = toPx(world)
+                        val h = (scale * 1.6f).coerceIn(5f, 14f)
+                        drawLine(
+                            Color(0xFF57A773).copy(alpha = 0.5f),
+                            Offset(px.x, px.y),
+                            Offset(px.x - h * 0.35f, px.y - h),
+                            strokeWidth = 2.2f
+                        )
+                        drawLine(
+                            Color(0xFF57A773).copy(alpha = 0.5f),
+                            Offset(px.x, px.y),
+                            Offset(px.x + h * 0.35f, px.y - h * 0.85f),
+                            strokeWidth = 2.2f
+                        )
+                    }
+                    gy++
+                }
+                gx++
+            }
+        }
 
         val flowerColors = listOf(Color(0xFFFFAFCC), Color(0xFFFFD93D), Color.White)
         flowers.forEach { (pos, colorIndex) ->
