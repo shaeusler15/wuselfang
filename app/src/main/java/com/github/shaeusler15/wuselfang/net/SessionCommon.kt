@@ -87,11 +87,19 @@ class LineConnection(private val socket: Socket) {
         null
     }
 
-    fun send(message: Protocol.Message): Boolean {
+    fun send(message: Protocol.Message): Boolean =
+        sendEncoded(Protocol.encode(message))
+
+    /**
+     * Fertig kodierte Zeile senden (v0.12.3): Broadcasts
+     * kodieren einmal statt pro Client – bei 30 Snapshots/s
+     * und mehreren Handys spart das spürbar CPU auf dem Host.
+     */
+    fun sendEncoded(line: String): Boolean {
         if (!open) return false
         return try {
             synchronized(writeLock) {
-                writer.write(Protocol.encode(message))
+                writer.write(line)
                 writer.write("\n")
                 writer.flush()
             }

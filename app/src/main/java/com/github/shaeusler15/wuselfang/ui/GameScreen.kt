@@ -885,6 +885,12 @@ fun ArenaCanvas(
     val displayRadiusState = rememberUpdatedState(displayRadius)
     val onTouchInputState = rememberUpdatedState(onTouchInput)
     val textMeasurer = rememberTextMeasurer()
+    // Text-Mess-Cache (v0.12.3): Namen/Badges/Marker wurden
+    // jeden Frame neu vermessen – auf schwächeren Handys
+    // spürbar. Gleiche Texte+Stile kommen aus dem Cache.
+    val textLayoutCache = remember {
+        HashMap<String, androidx.compose.ui.text.TextLayoutResult>()
+    }
     val density = LocalDensity.current.density
     // Kamera-Mitte (Nah dran): fährt sanft hinter der eigenen
     // Figur her, eigener Bild-Takt gegen Ruckeln.
@@ -1265,6 +1271,17 @@ fun ArenaCanvas(
             fontWeight = FontWeight.ExtraBold,
             color = Color(0xFFE63946)
         )
+        fun measureCached(
+            text: String,
+            style: TextStyle
+        ): androidx.compose.ui.text.TextLayoutResult {
+            val key = text + "|" + style.fontSize.value + "|" +
+                style.color.value + "|" + style.fontWeight?.weight
+            if (textLayoutCache.size > 256) textLayoutCache.clear()
+            return textLayoutCache.getOrPut(key) {
+                textMeasurer.measure(AnnotatedString(text), style)
+            }
+        }
 
         // Freimal 🏝️, Hindernisse 🌳 und Sternchen ⭐ liegen auf
         // der Wiese, die Figuren laufen darüber (Lesbarkeit).
@@ -1573,7 +1590,7 @@ fun ArenaCanvas(
             }
 
             // Name über der Figur
-            val nameLayout = textMeasurer.measure(AnnotatedString(player.name), nameStyle)
+            val nameLayout = measureCached(player.name, nameStyle)
             val nameTopLeft = Offset(
                 px.x - nameLayout.size.width / 2f,
                 px.y - playerPx * 1.85f - nameLayout.size.height
@@ -1627,7 +1644,7 @@ fun ArenaCanvas(
                     color = Color(0xFF3B2F2F)
                 )
                 val layouts = badges.map { (text, _) ->
-                    textMeasurer.measure(AnnotatedString(text), badgeStyle)
+                    measureCached(text, badgeStyle)
                 }
                 val badgeHeight =
                     (layouts.maxOf { it.size.height } + 8).toFloat()
@@ -1682,8 +1699,7 @@ fun ArenaCanvas(
                 else -> null
             }
             if (marker != null) {
-                val markerLayout =
-                    textMeasurer.measure(AnnotatedString(marker), bangStyle)
+                val markerLayout = measureCached(marker, bangStyle)
                 val bounce = if (player.role == Role.FROZEN) {
                     0f
                 } else {

@@ -555,7 +555,7 @@ class HostSession(
                         snapshot = snapshotOf(currentGame)
                     )
                     sinceSnapshot += frameDt
-                    if (sinceSnapshot >= 0.05) {
+                    if (sinceSnapshot >= SNAPSHOT_INTERVAL_SECONDS) {
                         sinceSnapshot = 0.0
                         broadcastLocked(
                             Protocol.Message.Snap(snapshotOf(currentGame))
@@ -574,7 +574,7 @@ class HostSession(
                 }
                 if (currentGame.phase == GamePhase.FINISHED) {
                     finishRoundLocked(currentGame)
-                } else if (sinceSnapshot >= 0.05) {
+                } else if (sinceSnapshot >= SNAPSHOT_INTERVAL_SECONDS) {
                     sinceSnapshot = 0.0
                     val snapshot = snapshotOf(currentGame)
                     state = state.copy(snapshot = snapshot)
@@ -984,9 +984,13 @@ class HostSession(
 
     /** Nur unter [lock] aufrufen. Tote Verbindungen fliegen raus. */
     private fun broadcastLocked(message: Protocol.Message) {
+        // Einmal kodieren statt pro Client (v0.12.3, Performance).
+        val line = Protocol.encode(message)
         val dead = mutableListOf<Int>()
         clients.values.forEach { client ->
-            if (client.profile != null && !client.connection.send(message)) {
+            if (client.profile != null &&
+                !client.connection.sendEncoded(line)
+            ) {
                 dead += client.id
             }
         }
@@ -1001,6 +1005,8 @@ class HostSession(
     companion object {
         /** Effekt-Index der 💣-Signatur (Explosion). */
         const val BOMB_EFFECT_INDEX = 11
+        /** Snapshot-Takt = Simulationstakt (30 Hz, v0.12.3). */
+        const val SNAPSHOT_INTERVAL_SECONDS = 1.0 / 30.0
         const val HOST_ID = 0
         const val BOT_ID_BASE = 1000
         const val MAX_PLAYERS = 12

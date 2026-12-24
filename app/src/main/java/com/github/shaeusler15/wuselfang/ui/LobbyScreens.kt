@@ -1209,9 +1209,7 @@ private fun NetGameView(
                 val snap = snapshotState.value
                 if (snap != null) {
                     val alpha = 1.0 - exp(-dt * 14.0)
-                    val seen = HashSet<Int>()
                     snap.players.forEach { snapPlayer ->
-                        seen += snapPlayer.id
                         val target = Vec2(snapPlayer.x, snapPlayer.y)
                         val current = displayPositions[snapPlayer.id]
                         displayPositions[snapPlayer.id] = when {
@@ -1220,17 +1218,29 @@ private fun NetGameView(
                             else -> current + (target - current) * alpha
                         }
                     }
-                    displayPositions.keys.retainAll(seen)
+                    if (displayPositions.size > snap.players.size) {
+                        val seen = snap.players.mapTo(HashSet()) { it.id }
+                        displayPositions.keys.retainAll(seen)
+                    }
                 }
 
-                // Eingabe ~20×/s an den Host (bzw. in die Host-Simulation).
+                // Eingabe ~30×/s an den Host (v0.12.3, flüssiger).
                 effectClock += dt
-                effects = effects.filter { !it.isDone(effectClock) }
-                modifierBursts = modifierBursts.filter {
-                    !it.isDone(effectClock)
+                // Nur filtern, wenn wirklich etwas abgelaufen ist
+                // (v0.12.3): sonst erzeugt jeder Frame neue Listen
+                // und löst unnötige Recompositions aus.
+                if (effects.any { it.isDone(effectClock) }) {
+                    effects = effects.filter { !it.isDone(effectClock) }
                 }
-                scorePopups = scorePopups.filter {
-                    !it.isDone(effectClock)
+                if (modifierBursts.any { it.isDone(effectClock) }) {
+                    modifierBursts = modifierBursts.filter {
+                        !it.isDone(effectClock)
+                    }
+                }
+                if (scorePopups.any { it.isDone(effectClock) }) {
+                    scorePopups = scorePopups.filter {
+                        !it.isDone(effectClock)
+                    }
                 }
                 if (countdownRemaining > -0.6) {
                     val oldCountdown = countdownRemaining
@@ -1296,7 +1306,7 @@ private fun NetGameView(
                     }
                 }
                 sinceSend += dt
-                if (sinceSend >= 0.05) {
+                if (sinceSend >= 1.0 / 30.0) {
                     sinceSend = 0.0
                     val move = preferredInput(
                         joystickValue.value,

@@ -508,3 +508,16 @@ Modi bis zum Podium als Journey.
   Thread (Android verbietet Netzwerk auf dem UI-Thread;
   vorher konnten Clients sich nicht bewegen, sahen aber
   den Host laufen).
+
+### Bugfix Fänger + Performance (v0.12.3, Simon 2026-12-24)
+
+- Rollen-Invariante: Jeder Modus hat jederzeit seine
+  Sonderrolle besetzt (Klassisch/Infektion/Versteinern
+  Fänger, ab 7 Spielern zwei; Krone/Bombe genau ein
+  Träger). Flog der Fänger durch einen Abbruch raus und
+  kam als Läufer zurück, lief Klassisch vorher ohne
+  Fänger – jetzt wird die Rolle neu vergeben.
+- Performance: Snapshots und Client-Input 30 statt 20 Hz,
+  Broadcast kodiert einmal statt pro Client, keine
+  Listen-Allokationen pro Frame im Net-Game-View,
+  Text-Messungen (Namen/Badges/Marker) gecacht.
