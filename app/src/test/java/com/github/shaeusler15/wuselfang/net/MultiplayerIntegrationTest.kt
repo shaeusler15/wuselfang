@@ -8,6 +8,7 @@ import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
+import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Role
@@ -168,6 +169,57 @@ class MultiplayerIntegrationTest {
         host.setRoundSeconds(105)
         waitUntil("Client übernimmt neue Rundendauer") {
             client.state.roundSeconds == 105
+        }
+    }
+
+    @Test
+    fun `Host aendert Modus Extras und Dauer Clients bleiben in der Lobby`() {
+        // Regression (v0.12.1, Simon 2026-12-24): Beim Moduswechsel
+        // des Hosts flogen die anderen Spieler aus der Lobby.
+        val (host, port) = startHost()
+        host.setBotCount(0)
+        val anna = connectClient(port, "Anna")
+        val ben = connectClient(port, "Ben", 0xFFFF8FA3)
+        waitUntil("Lobby komplett") {
+            anna.state.players.size == 3 && ben.state.players.size == 3 &&
+                host.state.players.size == 3
+        }
+
+        // Alle Modi nacheinander durchschalten, inkl. Party-Mix.
+        for (mode in GameModeType.entries) {
+            host.setMode(mode)
+            waitUntil("Clients sehen Modus $mode") {
+                anna.state.mode == mode && ben.state.mode == mode
+            }
+            assertEquals(NetPhase.LOBBY, anna.state.phase)
+            assertEquals(NetPhase.LOBBY, ben.state.phase)
+            assertEquals(3, anna.state.players.size)
+            assertEquals(3, ben.state.players.size)
+            assertEquals(3, host.state.players.size)
+        }
+
+        // Extras, Dauer und Bots ändern wirft niemanden raus.
+        host.setMode(GameModeType.CROWN)
+        host.setModifiers(ModifierSettings(snacks = true, obstacles = true))
+        host.setRoundSeconds(75)
+        host.setBotCount(2)
+        waitUntil("Clients sehen Extras, Dauer und Bots") {
+            anna.state.modifiers.snacks && anna.state.modifiers.obstacles &&
+                ben.state.roundSeconds == 75 && ben.state.botCount == 2
+        }
+        assertEquals(NetPhase.LOBBY, anna.state.phase)
+        assertEquals(NetPhase.LOBBY, ben.state.phase)
+        assertEquals(3, host.state.players.size)
+
+        // Danach startet die Runde normal mit allen.
+        host.startRound()
+        waitUntil("Beide Clients laufen mit") {
+            anna.state.phase == NetPhase.RUNNING &&
+                ben.state.phase == NetPhase.RUNNING
+        }
+        assertEquals(GameModeType.CROWN, anna.state.roundMode)
+        waitUntil("Snapshot mit Host, Clients und Bots") {
+            (anna.state.snapshot?.players?.size ?: 0) == 5
         }
     }
 
