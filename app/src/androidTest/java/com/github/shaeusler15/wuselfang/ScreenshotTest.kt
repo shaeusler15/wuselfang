@@ -88,7 +88,7 @@ class ScreenshotTest {
         }
         for (entry in sizes) {
             composeRule.runOnIdle { current = entry }
-            composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(600)
             save("home-${entry.first}")
         }
     }
@@ -150,7 +150,7 @@ class ScreenshotTest {
                 composeRule.runOnIdle {
                     current = camera to entry
                 }
-                composeRule.waitForIdle()
+                composeRule.mainClock.advanceTimeBy(600)
                 save(
                     "arena-${camera.name.lowercase()}-" +
                         entry.first
