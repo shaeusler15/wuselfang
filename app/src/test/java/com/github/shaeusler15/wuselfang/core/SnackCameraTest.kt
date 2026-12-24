@@ -153,7 +153,13 @@ class SnackCameraTest {
         val frozen = game.players[0]
         val protectedPlayer = game.players[1]
         parkOthers(game, setOf(0, 1))
-        val snacks = game.snacks.take(2)
+        // Leckereien fern von den geparkten Spielern, damit
+        // nur die beiden Test-Figuren in Reichweite sind.
+        val parked = game.players.filter { it.id !in setOf(0, 1) }
+        val snacks = game.snacks.filter { snack ->
+            parked.all { it.pos.distanceTo(snack.pos) > 12.0 }
+        }.take(2)
+        assertEquals(2, snacks.size)
         frozen.role = Role.FROZEN
         teleport(frozen, snacks[0].pos)
         protectedPlayer.role = Role.RUNNER

@@ -596,7 +596,7 @@ object Haptics {
 
     /** Leckerei genascht: Mini-Plopp. */
     val SNACK = HapticPattern(
-        "Naschen", longArrayOf(0, 18), strength = 0.35
+        "Naschen", longArrayOf(0, 24), strength = 0.35
     )
 
     /** Besonderes Item: fröhlich doppelt wie Power-up. */
