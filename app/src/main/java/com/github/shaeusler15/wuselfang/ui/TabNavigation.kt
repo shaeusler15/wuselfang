@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.MainTab
@@ -86,12 +87,22 @@ fun MainTabBar(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        tab.emoji, fontSize = 23.sp,
+                        tab.emoji, fontSize = 21.sp,
                         modifier = Modifier
                             .scale(emojiScale)
                     )
                     Text(
-                        tab.label,
+                        // Kurzform + einzeilig: „Einstellungen“ brach
+                        // bei großer System-Schrift hässlich um
+                        // (Papas Handy, v0.12.1).
+                        if (tab == MainTab.SETTINGS) {
+                            "Optionen"
+                        } else {
+                            tab.label
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) {
                             FontWeight.ExtraBold

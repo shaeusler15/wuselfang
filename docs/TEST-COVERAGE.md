@@ -16,11 +16,11 @@ Nutzer-Reisen durch die echte App.
 | Stickeralbum/Tagesüberraschung/Familien-Woche | ✅ KidsTest, Nasch-Sticker in SnackCameraTest | – | Album-Tab öffnen |
 | Eltern-Modus (PIN, Profile, Aufgaben, Timer) | ✅ ParentModeTest (39 Tests) | – | ✅ Komplette Reise: PIN, 2 Kinder, Aufgabe, erledigen, genehmigen, Guthaben 10→25, Kindwechsel mit PIN (ParentJourneyTest) |
 | LAN-Protokoll (alt/neu, Modifier, Naschen) | ✅ ProtocolTest, ModifierProtocolTest, SnackProtocolTest | – | Lobby erstellen/verlassen |
-| LAN-Multiplayer (TCP, Join, Späteinsteiger, Party) | ✅ MultiplayerIntegrationTest, ModifierIntegrationTest | – | Lücke: echtes WLAN mit 2 Geräten (manuell) |
+| LAN-Multiplayer (TCP, Join, Späteinsteiger, Party, Moduswechsel in Lobby, Reconnect nach Abbruch) | ✅ MultiplayerIntegrationTest, ModifierIntegrationTest | – | Lücke: echtes WLAN mit 2 Geräten (manuell) |
 | Bots (Stärke, Verhalten, Naschen) | ✅ BotSkillTest, SnackCameraTest | – | Training mit Bots |
 | Sounds/Haptik/Musik-Definitionen | ✅ SoundTest | – | – |
 | Steuerung (Floating/Fixed Joystick, Dash) | ✅ ControlsTest | – | – |
-| Responsive Layout (Handy/quer/Foldable) | ✅ ResponsiveTest | ✅ Screenshots Außendisplay/Handy/quer/aufgeklappt | Drehen = Activity-Recreate in Persistenz-Reise |
+| Responsive Layout (Handy/quer/Foldable/OPA: klein + große Schrift) | ✅ ResponsiveTest | ✅ Screenshots Außendisplay/Handy/quer/aufgeklappt + Home 320×560 fontScale 1,35 | Drehen = Activity-Recreate in Persistenz-Reise |
 | Einstellungen/Persistenz | ✅ ProfileStoreTest | – | Kamera-Einstellung nach Neustart |
 | Hintergründe | ✅ BackgroundTest | Home-Screenshots | – |
 | Live-Rang, Rundendauer | ✅ LiveRankTest, RoundTimeTest | – | – |

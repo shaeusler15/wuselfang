@@ -473,3 +473,20 @@ also bei ausgeschaltetem Eltern-Modus auf Home).
 Test-Lücken aus docs/TEST-COVERAGE.md geschlossen:
 komplette Eltern-Modus-Emulator-Journey und alle fünf
 Modi bis zum Podium als Journey.
+
+### Bugfix Lobby + OPA-Auflösung (v0.12.1, Simon 2026-12-24)
+
+- Host ändert Spielmodus/Extras/Dauer in der Lobby:
+  Clients bleiben verbunden und sehen die Änderung
+  (Regressionstest über echtes TCP, alle Modi).
+- Verbindungsabbruch in der Lobby (WLAN-Wackler,
+  Energiesparen): Client verbindet sich automatisch
+  wieder (bis 8 Versuche), statt rauszufliegen. Nur
+  HostBye/Fehler/eigenes Gehen beendet endgültig.
+- Schrift-/Display-Größenwechsel erstellt die Activity
+  nicht mehr neu (configChanges), Sitzungen überleben ihn.
+- Kleine Displays + große System-Schrift („OPA-Auflösung“,
+  Papas Samsung): Home-Bühne/Sprechblase kompakter statt
+  Figur abzuschneiden, Tab-Label „Optionen“ einzeilig,
+  Knopf-Texte einzeilig, Rest scrollt. Screenshot-Test
+  320×560 dp mit fontScale 1,35.

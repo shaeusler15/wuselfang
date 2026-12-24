@@ -201,6 +201,16 @@ class HostSession(
         broadcastLobby()
     }
 
+    /**
+     * Nur für Tests: Verbindung eines Clients hart kappen
+     * (WLAN-Wackler simulieren), ohne HostBye zu senden.
+     */
+    internal fun dropClientConnectionForTest(clientId: Int) {
+        synchronized(lock) {
+            clients[clientId]?.connection?.close()
+        }
+    }
+
     fun setLocalInput(move: Vec2) {
         localMove = move
     }

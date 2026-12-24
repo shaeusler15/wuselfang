@@ -224,6 +224,30 @@ class MultiplayerIntegrationTest {
     }
 
     @Test
+    fun `Verbindungsabbruch in Lobby Client kommt von selbst zurueck`() {
+        // v0.12.1: WLAN-Wackler/Host-Aenderung darf niemanden
+        // dauerhaft aus der Lobby werfen.
+        val (host, port) = startHost()
+        host.setBotCount(0)
+        val client = connectClient(port, "Papa")
+        waitUntil("Lobby komplett") { client.state.players.size == 2 }
+        val oldId = client.state.ownId
+
+        host.dropClientConnectionForTest(oldId)
+
+        waitUntil("Client ist von selbst wieder in der Lobby", 15_000) {
+            client.state.phase == NetPhase.LOBBY &&
+                client.state.players.size == 2 &&
+                host.state.players.size == 2
+        }
+        // Und der Host kann danach normal starten.
+        host.startRound()
+        waitUntil("Runde läuft nach Reconnect") {
+            client.state.phase == NetPhase.RUNNING
+        }
+    }
+
+    @Test
     fun `Rundenstart uebertraegt Dauer Bots und Snapshots mit sinkender Restzeit`() {
         val (host, port) = startHost()
         host.setRoundSeconds(105)

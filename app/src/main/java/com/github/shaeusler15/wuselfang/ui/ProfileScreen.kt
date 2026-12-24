@@ -49,7 +49,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -289,6 +291,11 @@ private fun ProfileHome(
             }
         )
     }
+    // Große System-Schrift / kleines Display (Papas Handy,
+    // v0.12.1): Bühne und Sprechblase schrumpfen sinnvoll,
+    // statt die Figur abzuschneiden; Rest scrollt.
+    val compactHome =
+        LocalDensity.current.fontScale > 1.15f
     val figureAndName: @Composable () -> Unit = {
         // Figur wird lebendig (v0.8.0): Begrüßung mit Name,
         // wechselnde Sprüche, Hüpfen, Antippen = Kichern +
@@ -356,11 +363,13 @@ private fun ProfileHome(
                     1.5.dp, WarmBorder,
                     RoundedCornerShape(24.dp)
                 )
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 14.dp, vertical = if (compactHome) 7.dp else 10.dp)
         ) {
             Text(
                 text = "💬 $saying",
-                fontSize = 17.sp,
+                fontSize = if (compactHome) 15.sp else 17.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF3B2F2F)
             )
@@ -368,7 +377,7 @@ private fun ProfileHome(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(208.dp)
+                .height(if (compactHome) 150.dp else 208.dp)
                 .clip(RoundedCornerShape(32.dp))
                 .background(
                     androidx.compose.ui.graphics.Brush
@@ -420,7 +429,7 @@ private fun ProfileHome(
             FigurePreview(
                 figure = profile.figure,
                 modifier = Modifier
-                    .size(172.dp)
+                    .size(if (compactHome) 118.dp else 172.dp)
                     .offset(y = (-7 * hop).dp)
                     .rotate(
                         somersault.value

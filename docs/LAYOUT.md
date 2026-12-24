@@ -90,3 +90,11 @@ Mehr wird erst mal nicht optimiert.
   vertikales Scrollen in den Tabs bleiben bedienbar.
   Unterbereiche (Spiel-Einstellungen, Eltern, Lobby, Spiel)
   sind eigene Seiten mit Zurück unten, ohne Tab-Leiste.
+
+- **OPA-Auflösung** (v0.12.1): kleines Display und/oder
+  große System-Schrift (fontScale > 1,15): Home-Bühne
+  150 statt 208 dp, Figur 118 statt 172 dp, Sprechblase
+  kompakter (max. 3 Zeilen), Tab-Labels einzeilig
+  („Optionen“ statt „Einstellungen“), Knopf-Texte
+  einzeilig mit Ellipsis, Inhalt scrollt wie bisher.
+  Schrift-/Displaywechsel ohne Activity-Neuerstellung.

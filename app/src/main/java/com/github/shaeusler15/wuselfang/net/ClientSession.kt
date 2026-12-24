@@ -80,32 +80,91 @@ class ClientSession(private val profile: PlayerProfile) {
     @Volatile
     private var lastMove: Vec2 = Vec2.ZERO
 
+    @Volatile
+    private var lastHostIp: String? = null
+
+    @Volatile
+    private var lastHostPort: Int = Protocol.PORT
+
     fun connect(hostIp: String, port: Int = Protocol.PORT) {
+        lastHostIp = hostIp
+        lastHostPort = port
+        leavingVoluntarily = false
         daemonThread("wuselfang-client-connect") {
-            val socket = Socket()
-            try {
-                socket.tcpNoDelay = true
-                socket.connect(InetSocketAddress(hostIp, port), 5000)
-            } catch (e: Exception) {
-                state = state.copy(
-                    phase = NetPhase.ERROR,
-                    message = "Keine Verbindung zu $hostIp. Gleiches WLAN? " +
-                        "Ist das Spiel beim Host noch offen?"
-                )
-                return@daemonThread
-            }
-            val conn = LineConnection(socket)
-            connection = conn
-            conn.send(
-                Protocol.Message.Hello(
-                    name = profile.name.ifBlank { "Wusel" },
-                    figure = profile.figure,
-                    catchEffect = profile.catchEffect
-                )
-            )
-            readLoop(conn)
+            connectOnce(hostIp, port, attempt = 0)
         }
     }
+
+    /**
+     * Verbinden mit automatischem Wiederverbinden (v0.12.1):
+     * Bricht die Verbindung in der Lobby ab (WLAN-Wackler,
+     * Host-Änderungen, Energiesparen), fliegt man nicht mehr
+     * raus, sondern kommt von selbst zurück – bis zu
+     * [MAX_RECONNECTS] Versuchen mit wachsender Pause.
+     * Nur wenn der Host wirklich weg ist (HostBye/Fehler)
+     * oder man selbst geht, ist Schluss.
+     */
+    private fun connectOnce(hostIp: String, port: Int, attempt: Int) {
+        val socket = Socket()
+        try {
+            socket.tcpNoDelay = true
+            socket.connect(InetSocketAddress(hostIp, port), 5000)
+        } catch (e: Exception) {
+            if (attempt > 0 && !leavingVoluntarily &&
+                attempt <= MAX_RECONNECTS
+            ) {
+                Thread.sleep(reconnectDelayMs(attempt))
+                if (!leavingVoluntarily) {
+                    connectOnce(hostIp, port, attempt + 1)
+                }
+                return
+            }
+            state = state.copy(
+                phase = NetPhase.ERROR,
+                message = "Keine Verbindung zu $hostIp. Gleiches WLAN? " +
+                    "Ist das Spiel beim Host noch offen?"
+            )
+            return
+        }
+        val conn = LineConnection(socket)
+        connection = conn
+        conn.send(
+            Protocol.Message.Hello(
+                name = profile.name.ifBlank { "Wusel" },
+                figure = profile.figure,
+                catchEffect = profile.catchEffect
+            )
+        )
+        val hostEnded = readLoop(conn)
+        if (!leavingVoluntarily && !hostEnded &&
+            state.phase != NetPhase.ERROR &&
+            state.phase != NetPhase.CLOSED &&
+            attempt < MAX_RECONNECTS
+        ) {
+            // Verbindung abgebrochen, Host hat nicht beendet:
+            // kurz warten und von selbst wieder beitreten.
+            state = state.copy(
+                phase = NetPhase.CONNECTING,
+                message = "Verbindung wackelt – ich komme zurück … 📡"
+            )
+            Thread.sleep(reconnectDelayMs(attempt + 1))
+            if (!leavingVoluntarily) {
+                connectOnce(hostIp, port, attempt + 1)
+            }
+            return
+        }
+        if (!leavingVoluntarily && !hostEnded &&
+            state.phase != NetPhase.ERROR
+        ) {
+            state = state.copy(
+                phase = NetPhase.DISCONNECTED,
+                message = "Verbindung zum Host verloren. Ist das WLAN noch da?"
+            )
+        }
+    }
+
+    private fun reconnectDelayMs(attempt: Int): Long =
+        (600L * attempt).coerceAtMost(3_000L)
 
     /** Eingabe an den Host (wird von der UI ~20×/s aufgerufen). */
     fun sendInput(move: Vec2) {
@@ -131,7 +190,8 @@ class ClientSession(private val profile: PlayerProfile) {
         state = state.copy(phase = NetPhase.CLOSED)
     }
 
-    private fun readLoop(conn: LineConnection) {
+    /** Rückgabe true = Host hat beendet/Fehler, kein Reconnect. */
+    private fun readLoop(conn: LineConnection): Boolean {
         var hostEnded = false
         while (true) {
             val line = conn.readLine() ?: break
@@ -429,13 +489,11 @@ class ClientSession(private val profile: PlayerProfile) {
             if (hostEnded) break
         }
         conn.close()
-        if (!leavingVoluntarily && !hostEnded &&
-            state.phase != NetPhase.ERROR
-        ) {
-            state = state.copy(
-                phase = NetPhase.DISCONNECTED,
-                message = "Verbindung zum Host verloren. Ist das WLAN noch da?"
-            )
-        }
+        return hostEnded
+    }
+
+    companion object {
+        /** Wiederverbinden-Versuche nach Verbindungsabbruch. */
+        const val MAX_RECONNECTS = 8
     }
 }
