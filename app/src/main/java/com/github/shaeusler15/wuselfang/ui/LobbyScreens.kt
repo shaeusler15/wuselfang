@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.BotSkill
+import com.github.shaeusler15.wuselfang.core.SessionState
 import com.github.shaeusler15.wuselfang.core.preferredInput
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.CatchEffect
@@ -98,6 +99,8 @@ fun HostScreen(
     parentTimerAlert: Boolean = false,
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
     lifetimeBefore: Long = 0,
+    onSessionRound: (List<ResultEntry>) -> SessionState? =
+        { null },
     onFriendJoined: () -> Unit = {},
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
@@ -234,7 +237,8 @@ fun HostScreen(
             homeLabel = "Lobby verlassen",
             parentTimerText = parentTimerText,
             onRoundAwarded = onRoundAwarded,
-            lifetimeBefore = lifetimeBefore
+            lifetimeBefore = lifetimeBefore,
+            onSessionRound = onSessionRound
         )
 
         NetPhase.ERROR -> MessageScreen(
@@ -494,6 +498,8 @@ fun JoinScreen(
     parentTimerAlert: Boolean = false,
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
     lifetimeBefore: Long = 0,
+    onSessionRound: (List<ResultEntry>) -> SessionState? =
+        { null },
     onFriendJoined: () -> Unit = {},
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
@@ -643,7 +649,8 @@ fun JoinScreen(
             homeLabel = "Lobby verlassen",
             parentTimerText = parentTimerText,
             onRoundAwarded = onRoundAwarded,
-            lifetimeBefore = lifetimeBefore
+            lifetimeBefore = lifetimeBefore,
+            onSessionRound = onSessionRound
         )
 
         NetPhase.DISCONNECTED, NetPhase.ERROR -> MessageScreen(
@@ -1021,7 +1028,8 @@ private fun resultEntries(
         snacksEaten = entry.snacksEaten,
         snackPoints = entry.snackPoints,
         treatsCollected = entry.treatsCollected,
-        treatsStolen = entry.treatsStolen
+        treatsStolen = entry.treatsStolen,
+        isBot = player?.isBot ?: false
     )
 }
 

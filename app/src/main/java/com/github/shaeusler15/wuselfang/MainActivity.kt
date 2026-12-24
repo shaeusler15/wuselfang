@@ -38,6 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.ChildProfile
+import com.github.shaeusler15.wuselfang.core.SessionState
+import com.github.shaeusler15.wuselfang.core.SessionRoundEntry
+import com.github.shaeusler15.wuselfang.core.SessionLogic
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Game
 import com.github.shaeusler15.wuselfang.core.GameModeType
@@ -56,6 +59,7 @@ import com.github.shaeusler15.wuselfang.core.TimeCountMode
 import com.github.shaeusler15.wuselfang.core.TimerScreenKind
 import com.github.shaeusler15.wuselfang.core.TimeWarning
 import com.github.shaeusler15.wuselfang.data.KidStore
+import com.github.shaeusler15.wuselfang.data.SessionStore
 import com.github.shaeusler15.wuselfang.data.ParentModeStore
 import com.github.shaeusler15.wuselfang.data.ProfileStore
 import com.github.shaeusler15.wuselfang.ui.AppBackground
@@ -134,6 +138,9 @@ private fun WuselfangApp() {
 
     // Kinder-Paket (v0.8.0): Stickeralbum pro Kind bzw. lokal.
     val kidStore = remember { KidStore(context.applicationContext) }
+    val sessionStore = remember {
+        SessionStore(context.applicationContext)
+    }
     var kidProgress by remember { mutableStateOf(KidProgress()) }
     var familyWeek by remember {
         mutableStateOf<List<KidProgress>>(emptyList())
@@ -163,6 +170,32 @@ private fun WuselfangApp() {
         )
         saveKid(key, result.progress)
         return result.newStickers
+    }
+    /**
+     * Sitzung (v0.11.0): nur mit mindestens zwei echten
+     * Menschen, Bots zählen nicht. Persistiert lokal.
+     */
+    fun recordSessionRound(
+        entries: List<ResultEntry>
+    ): SessionState? {
+        val humans = entries.filter { !it.isBot }
+        if (humans.size < 2) return null
+        val winnerName = entries.firstOrNull()?.name
+        val updated = SessionLogic.recordRound(
+            sessionStore.load(),
+            humans.map { entry ->
+                SessionRoundEntry(
+                    name = entry.name,
+                    points = entry.score.toInt(),
+                    won = entry.name == winnerName,
+                    catches = entry.catches,
+                    snacks = entry.snacksEaten
+                )
+            },
+            System.currentTimeMillis()
+        )
+        sessionStore.save(updated)
+        return updated
     }
     fun awardFriendJoined() {
         val key = kidKey()
@@ -645,6 +678,7 @@ private fun WuselfangApp() {
                     parentTimerAlert = parentTimerAlert,
                     onRoundAwarded = { awardRound(it) },
                     lifetimeBefore = kidProgress.lifetimePoints,
+                    onSessionRound = { recordSessionRound(it) },
                     onFriendJoined = { awardFriendJoined() },
                     cameraMode = stored.cameraMode,
                     onToggleCamera = {
@@ -667,6 +701,7 @@ private fun WuselfangApp() {
                     parentTimerAlert = parentTimerAlert,
                     onRoundAwarded = { awardRound(it) },
                     lifetimeBefore = kidProgress.lifetimePoints,
+                    onSessionRound = { recordSessionRound(it) },
                     onFriendJoined = { awardFriendJoined() },
                     cameraMode = stored.cameraMode,
                     onToggleCamera = {
@@ -779,6 +814,7 @@ private fun WuselfangApp() {
                                 nextMode = partyNextMode,
                                 onRoundAwarded = { awardRound(it) },
                     lifetimeBefore = kidProgress.lifetimePoints,
+                    onSessionRound = { recordSessionRound(it) },
                                 againLabel = "Nächste Party-Runde 🎉",
                                 againEnabled = canStartNewRound(),
                                 parentTimerText = parentTimerText,
@@ -801,6 +837,7 @@ private fun WuselfangApp() {
                                 feedback = feedback,
                                 onRoundAwarded = { awardRound(it) },
                     lifetimeBefore = kidProgress.lifetimePoints,
+                    onSessionRound = { recordSessionRound(it) },
                                 againEnabled = canStartNewRound(),
                                 parentTimerText = parentTimerText,
                                 onAgain = {

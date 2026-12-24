@@ -95,6 +95,7 @@ import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Haptics
 import com.github.shaeusler15.wuselfang.core.KidSayings
 import com.github.shaeusler15.wuselfang.core.LifetimeLogic
+import com.github.shaeusler15.wuselfang.core.SessionState
 import com.github.shaeusler15.wuselfang.core.OwnRoundStats
 import com.github.shaeusler15.wuselfang.core.PlayerRoundStats
 import com.github.shaeusler15.wuselfang.core.Sticker
@@ -2559,7 +2560,9 @@ data class ResultEntry(
     val snacksEaten: Int = 0,
     val snackPoints: Double = 0.0,
     val treatsCollected: Int = 0,
-    val treatsStolen: Int = 0
+    val treatsStolen: Int = 0,
+    /** Bot? (Sitzung zählt nur echte Menschen) */
+    val isBot: Boolean = false
 )
 
 @Composable
@@ -2571,7 +2574,9 @@ fun ResultScreen(
     againEnabled: Boolean = true,
     parentTimerText: String? = null,
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
-    lifetimeBefore: Long = 0
+    lifetimeBefore: Long = 0,
+    onSessionRound: (List<ResultEntry>) -> SessionState? =
+        { null }
 ) {
     ResultScreen(
         feedback = feedback,
@@ -2599,7 +2604,8 @@ fun ResultScreen(
                 snacksEaten = player.snacksEaten,
                 snackPoints = player.snackPoints,
                 treatsCollected = player.treatsCollected,
-                treatsStolen = player.treatsStolen
+                treatsStolen = player.treatsStolen,
+                isBot = player.isBot
             )
         },
         mode = game.modeType,
@@ -2609,7 +2615,8 @@ fun ResultScreen(
         againEnabled = againEnabled,
         parentTimerText = parentTimerText,
         onRoundAwarded = onRoundAwarded,
-        lifetimeBefore = lifetimeBefore
+        lifetimeBefore = lifetimeBefore,
+        onSessionRound = onSessionRound
     )
 }
 
@@ -2644,7 +2651,10 @@ fun ResultScreen(
      */
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
     /** Konto-Stand vor dieser Runde (Lifetime-Animation). */
-    lifetimeBefore: Long = 0
+    lifetimeBefore: Long = 0,
+    /** Sitzung: Runde melden, Stand für Podium-Karte. */
+    onSessionRound: (List<ResultEntry>) -> SessionState? =
+        { null }
 ) {
     val ranking = entries
     val humanRank = ranking.indexOfFirst { it.isOwn } + 1
@@ -2675,6 +2685,7 @@ fun ResultScreen(
         )
     }
     var newStickers by remember { mutableStateOf<List<Sticker>>(emptyList()) }
+    var session by remember { mutableStateOf<SessionState?>(null) }
 
     // Podium-Jingle + Haptik + Sticker genau einmal.
     LaunchedEffect(Unit) {
@@ -2707,6 +2718,8 @@ fun ResultScreen(
                 feedback?.play(SoundId.CHEER)
             }
         }
+        // Sitzung nur mit echten Mitspielern (kein Bot-Training).
+        session = onSessionRound(ranking)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -2795,6 +2808,11 @@ fun ResultScreen(
                 earned = own.score.toInt().coerceAtLeast(0),
                 feedback = feedback
             )
+        }
+        session?.let { current ->
+            if (current.active && current.rounds >= 1) {
+                SessionCard(current)
+            }
         }
         if (newStickers.isNotEmpty()) {
             Text(
@@ -3055,6 +3073,54 @@ fun LifetimeCelebration(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF2E7D4F)
+            )
+        }
+    }
+}
+
+/**
+ * Kompakte Sitzungs-Karte auf dem Podium (v0.11.0): nur das
+ * Wesentliche – Dauer, Runden, Mini-Rangliste.
+ */
+@Composable
+fun SessionCard(session: SessionState) {
+    val now = System.currentTimeMillis()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Color(0xFFFFF0DC),
+                androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+            )
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = "👨‍👩‍👧‍👦 Sitzung: ${session.durationMinutes(now)} Min" +
+                " · ${session.rounds} " +
+                if (session.rounds == 1) "Runde" else "Runden",
+            fontSize = 17.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color(0xFF3B2F2F)
+        )
+        session.ranking().take(6).forEachIndexed { index, totals ->
+            Text(
+                text = "${index + 1}. ${totals.name} · " +
+                    "${totals.points} Punkte · " +
+                    "🏆 ${totals.wins} · 🎯 ${totals.catches}" +
+                    if (totals.snacks > 0) {
+                        " · 🍓 ${totals.snacks}"
+                    } else {
+                        ""
+                    },
+                fontSize = 15.sp,
+                fontWeight = if (index == 0) {
+                    FontWeight.ExtraBold
+                } else {
+                    FontWeight.Normal
+                },
+                color = Color(0xFF6B5B4A)
             )
         }
     }

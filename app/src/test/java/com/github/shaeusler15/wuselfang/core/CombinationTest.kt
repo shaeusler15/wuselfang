@@ -270,4 +270,47 @@ class CombinationTest {
             0L, KidProgress.decode("rounds=3").lifetimePoints
         )
     }
+
+    @Test
+    fun `Sitzung Erkennung Kumulation Spielerwechsel`() {
+        val t0 = 1_000_000L
+        var session = SessionLogic.recordRound(
+            SessionState(),
+            listOf(
+                SessionRoundEntry("Simon", 80, true, 3, 5),
+                SessionRoundEntry("Mia", 60, false, 2, 9)
+            ),
+            t0
+        )
+        assertEquals(1, session.rounds)
+        // Kurze Pause: gleiche Sitzung, Mia geht, Leo kommt.
+        session = SessionLogic.recordRound(
+            session,
+            listOf(
+                SessionRoundEntry("Simon", 50, false, 1, 0),
+                SessionRoundEntry("Leo", 90, true, 4, 2)
+            ),
+            t0 + 5 * 60_000L
+        )
+        assertEquals(2, session.rounds)
+        assertEquals(130, session.players["Simon"]?.points)
+        assertEquals(60, session.players["Mia"]?.points)
+        assertEquals(1, session.players["Leo"]?.wins)
+        assertEquals("Simon", session.ranking().first().name)
+        // Lange Pause: Sitzung vorbei, neue startet frisch.
+        val later = t0 + 30 * 60_000L
+        assertTrue(SessionLogic.isOver(session, later))
+        val fresh = SessionLogic.recordRound(
+            session,
+            listOf(SessionRoundEntry("Simon", 10, true, 0, 0)),
+            later
+        )
+        assertEquals(1, fresh.rounds)
+        assertEquals(10, fresh.players["Simon"]?.points)
+        // Persistenz-Rundreise.
+        val decoded = SessionState.decode(session.encode())
+        assertEquals(2, decoded.rounds)
+        assertEquals(130, decoded.players["Simon"]?.points)
+        assertEquals(9, decoded.players["Mia"]?.snacks)
+    }
 }

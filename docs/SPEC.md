@@ -424,3 +424,22 @@ auf Home (Album-Zeile) und im Album sichtbar. Meilensteine
 eigene Konto; nur eigene Punkte. Keine Monetarisierung/
 Shop-Währung. (Von Simon für v0.10.0 gewünscht, kam nach
 dessen Release an, daher in v0.11.0 umgesetzt.)
+
+
+### Sitzungs-Erkennung (v0.11.0, Simons Wunsch 2026-12-24)
+
+Erste Runde mit mindestens zwei echten Menschen (Host/
+Client) startet automatisch eine Sitzung; Bot-Training
+allein nicht (Sitzung = gemeinsam). Lücke < 10 Min hält
+sie am Leben, längere Pause/App-Schließen beendet sie
+(neue Runde startet frisch). Kumuliert nur Wesentliches
+pro Spieler: Gesamtpunkte, Siege, Fänge, Naschereien,
+Runden + Sitzungsdauer; Dazukommen/Gehen sauber (Summen
+bleiben stehen). Podium zeigt kompakte Sitzungs-Karte mit
+Mini-Rangliste, nicht überladen. Lokal persistiert
+(SessionStore) für Familien-Anbindung. Abschluss-Karte am
+Sitzungsende: bewusst schlank – die Podium-Karte der
+letzten Runde ist der Abschluss-Stand; eine separate
+End-Karte auf Home ist als Ausbaustufe offen.
+(Von Simon für v0.10.0 gewünscht, kam nach dessen Release
+an, daher in v0.11.0.)
