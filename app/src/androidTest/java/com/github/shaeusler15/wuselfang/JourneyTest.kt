@@ -3,6 +3,8 @@ package com.github.shaeusler15.wuselfang
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -56,10 +58,15 @@ class JourneyTest {
         composeRule.onNodeWithTag("training_button")
             .performScrollTo()
             .performClick()
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText(
-                "Kamera:", substring = true
-            ).fetchSemanticsNodes().isNotEmpty()
+        try {
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText(
+                    "Kamera:", substring = true
+                ).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (error: Throwable) {
+            composeRule.onRoot().printToLog("WUSEL_JOURNEY")
+            throw error
         }
         // Im Spiel: Kamera-Knopf + Abbrechen unten.
         composeRule.onNodeWithText("Kamera:", substring = true)

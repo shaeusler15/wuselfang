@@ -182,10 +182,13 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
+            set +e
             gradle :app:connectedDebugAndroidTest --stacktrace
+            RC=$?
             mkdir -p screenshots
             adb pull /sdcard/Android/data/com.github.shaeusler15.wuselfang/files/screenshots/. screenshots/ || true
             ls -la screenshots/ || true
+            exit $RC
 
       - name: Screenshots als Artefakt
         if: always()
