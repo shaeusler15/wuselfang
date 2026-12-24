@@ -93,13 +93,13 @@ class ThreeDCamera(
 object ThreeDLogic {
 
     /** Kamera-Abstand hinter der eigenen Figur. */
-    const val CAMERA_DISTANCE = 34.0
+    const val CAMERA_DISTANCE = 48.0
 
     /** Kamera-Höhe über dem Boden. */
-    const val CAMERA_HEIGHT = 26.0
+    const val CAMERA_HEIGHT = 36.0
 
     /** Blickpunkt etwas vor der eigenen Figur. */
-    const val LOOK_AHEAD = 10.0
+    const val LOOK_AHEAD = 14.0
 
     /**
      * Heading (Laufrichtung als Winkel) sanft nachziehen:
