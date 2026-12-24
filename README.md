@@ -121,7 +121,11 @@ Dazu: Jeder stellt seinen eigenen **Fang-Effekt** ein (⭐ 🎉 💖 🫧 🍀
 umarmen – Antippen im Editor spielt Animation und Sound sofort ab.
 Figur und Name werden bei jedem App-Start neu gewürfelt, lassen sich
 im Editor anpassen oder dort per **🎲 Zufall**-Knopf neu würfeln.
-Sounds und Vibration sind abschaltbar.
+Sounds und Vibration sind abschaltbar. Und der Hintergrund ist
+wählbar: 🌅 Sonnenuntergang, 🏔️ Berge, 🏜️ Wüste oder 🌿 Wiese –
+leicht animiert mit driftenden Wolken (Einstellungen → Hintergrund,
+Animation dort auch abschaltbar; im Spiel bleibt er ruhig, damit
+die Arena im Fokus steht).
 
 ## 🎁 Extras (Spiel-Modifier)
 

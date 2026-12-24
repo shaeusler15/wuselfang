@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang.data
 
 import android.content.Context
+import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.CatchEffect
@@ -54,7 +55,12 @@ data class StoredProfile(
      * Steuerung (v0.7.1): Floating Joystick (Standard) oder
      * fester Joystick, plus Empfindlichkeit.
      */
-    val controls: ControlSettings = ControlSettings()
+    val controls: ControlSettings = ControlSettings(),
+    /**
+     * Wählbarer animierter Hintergrund (v0.7.5): vier
+     * Themen, Sonnenuntergang Standard, Animation an.
+     */
+    val background: BackgroundSettings = BackgroundSettings()
 ) {
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
     val effectiveProfile: PlayerProfile
@@ -110,6 +116,10 @@ class ProfileStore(context: Context) {
         controls = ControlSettings.fromStored(
             prefs.getString(KEY_CONTROL_MODE, null),
             prefs.getFloat(KEY_CONTROL_SENSITIVITY, 1.0f)
+        ),
+        background = BackgroundSettings.fromStored(
+            prefs.getString(KEY_BACKGROUND_THEME, null),
+            prefs.getBoolean(KEY_BACKGROUND_ANIMATED, true)
         )
         )
     }
@@ -139,6 +149,10 @@ class ProfileStore(context: Context) {
                 KEY_CONTROL_SENSITIVITY,
                 stored.controls.sanitized().sensitivity
             )
+            .putString(KEY_BACKGROUND_THEME, stored.background.theme.name)
+            .putBoolean(
+                KEY_BACKGROUND_ANIMATED, stored.background.animated
+            )
             .apply()
     }
 
@@ -167,5 +181,7 @@ class ProfileStore(context: Context) {
         const val KEY_MODIFIER_MASK = "modifier_mask"
         const val KEY_CONTROL_MODE = "control_mode"
         const val KEY_CONTROL_SENSITIVITY = "control_sensitivity"
+        const val KEY_BACKGROUND_THEME = "background_theme"
+        const val KEY_BACKGROUND_ANIMATED = "background_animated"
     }
 }

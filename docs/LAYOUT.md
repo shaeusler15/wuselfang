@@ -1,6 +1,6 @@
 # Layout-Regeln (Mobile First)
 
-Bewusst einfach gehalten (v0.7.3, Kopfzeile/Arena v0.7.4, Scroll-Ränder v0.7.5). Es gibt genau drei Modi,
+Bewusst einfach gehalten (v0.7.3, Kopfzeile/Arena v0.7.4, Scroll-Ränder + Hintergründe v0.7.5). Es gibt genau drei Modi,
 entschieden von einer reinen Funktion
 (`core/Responsive.kt`, Tests in `ResponsiveTest`):
 
@@ -62,5 +62,16 @@ entschieden von einer reinen Funktion
   damit sie nicht hinter der Tastatur verschwinden.
 - Drehen/Falten während Runde oder Lobby setzt nichts
   zurück (`configChanges`, keine Activity-Neuerstellung).
+
+- **Animierte Hintergründe** (v0.7.5, `ui/AppBackground.kt`):
+  vier wählbare Themen (🌅 Sonnenuntergang Standard, 🏔️ Berge,
+  🏜️ Wüste, 🌿 Wiese), per Canvas gezeichnet, füllen immer das
+  ganze Fenster inkl. hinter den Systemleisten; die Safe Area
+  für Inhalte bleibt. Hell + heller Schleier, damit Karten,
+  Kopfzeile und Text lesbar bleiben. Animation nur im
+  Vordergrund (~20 fps), abschaltbar (Einstellungen →
+  Hintergrund-Animation), respektiert die System-
+  Animationsskala; im Spiel/Lobby still und stärker
+  aufgehellt (Arena ist Fokus).
 
 Mehr wird erst mal nicht optimiert.

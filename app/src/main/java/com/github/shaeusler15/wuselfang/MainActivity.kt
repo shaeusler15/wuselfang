@@ -50,6 +50,7 @@ import com.github.shaeusler15.wuselfang.core.TimerScreenKind
 import com.github.shaeusler15.wuselfang.core.TimeWarning
 import com.github.shaeusler15.wuselfang.data.ParentModeStore
 import com.github.shaeusler15.wuselfang.data.ProfileStore
+import com.github.shaeusler15.wuselfang.ui.AppBackground
 import com.github.shaeusler15.wuselfang.ui.ChangeParentPinScreen
 import com.github.shaeusler15.wuselfang.ui.ChildPickerScreen
 import com.github.shaeusler15.wuselfang.ui.ChildTasksScreen
@@ -334,6 +335,17 @@ private fun WuselfangApp() {
                 }
             }
 
+            // Animierter Hintergrund (v0.7.5) füllt immer das
+            // ganze Fenster inkl. hinter den Systemleisten;
+            // im Spiel/Lobby stark reduziert (still + heller
+            // Schleier), damit die Arena Fokus bleibt.
+            AppBackground(
+                settings = stored.background,
+                reduced = screen == Screen.GAME ||
+                    screen == Screen.HOST ||
+                    screen == Screen.JOIN,
+                modifier = Modifier.fillMaxSize()
+            )
             // Safe Area für alle Seiten: nichts unter Status-
             // oder Navigationsleiste / Display-Ausschnitt.
             Box(

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.ControlMode
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.Balance
@@ -291,6 +292,8 @@ private fun ProfileHome(
             } else {
                 "Joystick links"
             }) +
+                " · ${stored.background.theme.emoji} " +
+                stored.background.theme.label +
                 " · Sounds " +
                 (if (stored.feedback.soundEnabled) "an" else "aus") +
                 " · Vibration " +
@@ -987,6 +990,93 @@ private fun SettingsScreen(
                         stored.copy(
                             feedback = stored.feedback.copy(
                                 vibrationEnabled = enabled
+                            )
+                        )
+                    )
+                }
+            )
+        }
+
+        SettingsGroup(
+            icon = stored.background.theme.emoji,
+            title = "Hintergrund",
+            subtitle = stored.background.theme.label +
+                if (stored.background.animated) {
+                    " · leicht animiert"
+                } else {
+                    " · still"
+                }
+        ) {
+            // Vier Themen mit Vorschau (v0.7.5), Auswahl
+            // wirkt sofort auf der ganzen App.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BackgroundTheme.entries.forEach { theme ->
+                    val selected = stored.background.theme == theme
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally,
+                        verticalArrangement =
+                            Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(
+                                    width = if (selected) 3.dp else 1.dp,
+                                    color = if (selected) {
+                                        Color(0xFF2E7D4F)
+                                    } else {
+                                        Color(0xFFD8CFC0)
+                                    },
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clickable {
+                                    feedback?.play(SoundId.CLICK)
+                                    onChange(
+                                        stored.copy(
+                                            background =
+                                                stored.background.copy(
+                                                    theme = theme
+                                                )
+                                        )
+                                    )
+                                }
+                        ) {
+                            BackgroundPreview(
+                                theme = theme,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Text(
+                            text = "${theme.emoji} ${theme.label}",
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) {
+                                FontWeight.ExtraBold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            color = Color(0xFF3B2F2F),
+                            maxLines = 2
+                        )
+                    }
+                }
+            }
+            SettingsToggleRow(
+                title = "Hintergrund-Animation",
+                subtitle = if (stored.background.animated) {
+                    "Wolken & Vögel bewegen sich langsam"
+                } else {
+                    "Still – spart Akku"
+                },
+                checked = stored.background.animated,
+                onCheckedChange = { enabled ->
+                    onChange(
+                        stored.copy(
+                            background = stored.background.copy(
+                                animated = enabled
                             )
                         )
                     )
