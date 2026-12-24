@@ -193,6 +193,20 @@ Die App ist warm gestaltet wie ein Kinderzimmer: Creme, Pfirsich und Wiesen-Grü
 🏆 Album, 🎨 Figur und ⚙️ Einstellungen ganz rechts – antippen
 oder wischen wechselt den Tab.
 
+## 🪙 Punkte-Konto & gemeinsame Sitzung
+
+Nach jeder Runde zählen deine Punkte dauerhaft auf dein
+**Punkte-Konto** – egal wie viele, nichts geht verloren. Am
+Rundenende fliegen Sterne und Münzen zum Zähler, der feierlich
+hochzählt. Meilensteine (100 / 1.000 / 10.000) geben Sticker.
+Nur Sammel-Gefühl, keine Währung, nichts zu kaufen.
+
+Spielt ihr per WLAN zusammen, erkennt Wuselfang automatisch
+eure **Spiel-Sitzung** (offene Dauer, ergibt sich aus dem
+Spielen): Alle Runden mit kurzen Pausen werden zusammengezählt,
+auf dem Podium siehst du kompakt Dauer, Runden und die
+Mini-Rangliste. Nach 10 Minuten Pause beginnt eine neue Sitzung.
+
 ## 👨‍👩‍👧 Eltern-Modus (optional)
 
 Für Familien gibt es einen eingebauten Eltern-Modus – komplett
