@@ -194,12 +194,15 @@ class ProtocolTest {
     }
 
     @Test
-    fun `Zu wenige Spieler beenden die Runde`() {
+    fun `Zu wenige Spieler beenden die Runde erst nach Gnadenfrist`() {
         val players = (0 until 2).map {
             PlayerState(it, "Spieler$it", FigureConfig(), isBot = it > 0)
         }
         val game = Game(players, ClassicMode(), 90.0, Random(7))
         game.removePlayer(1, Random(3))
+        // v0.12.1: Reconnect-Gnadenfrist statt Sofort-Ende.
+        assertEquals(GamePhase.RUNNING, game.phase)
+        repeat(30 * 13) { game.step(1.0 / 30.0, emptyMap()) }
         assertEquals(GamePhase.FINISHED, game.phase)
     }
 
