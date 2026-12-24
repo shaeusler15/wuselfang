@@ -63,7 +63,9 @@ fun WarmButton(
     topColor: Color = WarmMeadow,
     bottomColor: Color = WarmMeadowDark,
     contentColor: Color = Color.White,
-    heightDp: Int = 64
+    heightDp: Int = 64,
+    /** false = Breite kommt vom Modifier (z. B. weight in einer Row). */
+    fillWidth: Boolean = true
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -74,8 +76,8 @@ fun WarmButton(
     )
     val edgeOffset = if (pressed) 1.dp else 4.dp
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .height(heightDp.dp)
             .scale(scale)
     ) {
@@ -89,7 +91,7 @@ fun WarmButton(
                 .background(bottomColor)
         )
         Box(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .height(heightDp.dp)
                 .shadow(6.dp, RoundedCornerShape(32.dp))

@@ -53,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -67,7 +69,6 @@ import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.DailyGiftResult
 import com.github.shaeusler15.wuselfang.core.KidProgress
-import com.github.shaeusler15.wuselfang.core.LifetimeLogic
 import com.github.shaeusler15.wuselfang.core.KidSayings
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.TabLogic
@@ -133,8 +134,9 @@ fun ProfileScreen(
     sessionSummary: SessionSummary? = null,
     onDismissSessionSummary: () -> Unit = {}
 ) {
-    // Tab-Navigation wie Magic Sort (v0.10.0): Home, Album,
-    // Figur, Einstellungen ganz rechts; Wischen wechselt den
+    // Tab-Navigation wie Magic Sort (v0.10.0; Reihenfolge
+    // v0.13.0): Home, Figur, Album, Optionen ganz rechts;
+    // Wischen wechselt den
     // Tab. Spiel-Einstellungen bleiben eigene Seite mit
     // Zurück unten (Unterbereich).
     val pagerState = rememberPagerState(
@@ -504,9 +506,13 @@ private fun ProfileHome(
                         .padding(8.dp)
                 )
             }
+            // Name links oben auf der Bühne (v0.13.0, Simon):
+            // nur Anzeige, ändern geht im Figur-Bereich.
+            // Einzeilig + Ellipsis, damit große Schrift
+            // (Papas Handy) nichts abschneidet.
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.TopStart)
                     .padding(10.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.White.copy(alpha = 0.94f))
@@ -514,17 +520,48 @@ private fun ProfileHome(
                         1.5.dp, Color(0xFFE8DFCF),
                         RoundedCornerShape(16.dp)
                     )
-                    .clickable {
-                        onOpenSection(ProfileSection.FIGURE)
-                    }
                     .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .testTag("home_name")
             ) {
                 Text(
-                    "🎨 Ändern",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF2E7D4F)
+                    profile.name,
+                    fontSize = if (compactHome) 15.sp else 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF3B2F2F),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
+            }
+            if (child == null) {
+                // Zufall bleibt als kleine Pille auf der Bühne
+                // (mit Bestätigung + Rückgängig, v0.12.2).
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.94f))
+                        .border(
+                            1.5.dp, Color(0xFFE8DFCF),
+                            RoundedCornerShape(16.dp)
+                        )
+                        .clickable {
+                            feedback?.play(SoundId.CLICK)
+                            showRandomConfirm = true
+                        }
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .testTag("home_random_button")
+                ) {
+                    Text(
+                        "🎲 Zufall",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF2E7D4F),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
         if (child != null) {
@@ -553,48 +590,6 @@ private fun ProfileHome(
                     modifier = Modifier.height(52.dp),
                     shape = RoundedCornerShape(26.dp)
                 ) { Text("🔐") }
-            }
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (child != null) {
-                Text(
-                    text = "Hallo ${profile.name}! 👋",
-                    fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF3B2F2F),
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                OutlinedTextField(
-                    value = profile.name,
-                    onValueChange = { newName ->
-                        onChange(
-                            stored.copy(
-                                profile = profile.copy(
-                                    name = newName.take(16)
-                                )
-                            )
-                        )
-                    },
-                    label = { Text("Dein Name") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedButton(
-                    onClick = {
-                        feedback?.play(SoundId.CLICK)
-                        showRandomConfirm = true
-                    },
-                    modifier = Modifier.height(56.dp),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Text(
-                        "🎲 Zufall", fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
             }
         }
     }
@@ -632,61 +627,10 @@ private fun ProfileHome(
                 onDismiss = onDismissSessionSummary
             )
         }
-        EntryRow(
-            icon = "🎨",
-            title = "Figur gestalten",
-            subtitle = "Aussehen + Fang-Effekt ${stored.catchEffect.emoji}",
-            onClick = { onOpenSection(ProfileSection.FIGURE) }
-        )
-        EntryRow(
-            icon = "⚙️",
-            title = "Spiel-Einstellungen",
-            subtitle = "${stored.gameMode.displayName} · " +
-                "${formatRoundDuration(stored.roundSeconds)} · " +
-                "${stored.botCount} Bots (${stored.botSkill.label})" +
-                if (stored.modifiers.anyEnabled) {
-                    " · ${stored.modifiers.emojiSummary()}"
-                } else {
-                    ""
-                },
-            onClick = { onOpenSection(ProfileSection.GAME) }
-        )
-        EntryRow(
-            icon = "🔧",
-            title = "Einstellungen",
-            subtitle = (if (stored.controls.mode ==
-                ControlMode.FLOATING
-            ) {
-                "Joystick folgt dem Daumen"
-            } else if (stored.joystickSide == JoystickSide.RIGHT) {
-                "Joystick rechts"
-            } else {
-                "Joystick links"
-            }) +
-                " · ${stored.background.theme.emoji} " +
-                stored.background.theme.label +
-                " · Sounds " +
-                (if (stored.feedback.soundEnabled) "an" else "aus") +
-                " · Vibration " +
-                (if (stored.feedback.vibrationEnabled) "an" else "aus") +
-                " · Kamera " + stored.cameraMode.displayName,
-            onClick = { onOpenSection(ProfileSection.SETTINGS) }
-        )
-        EntryRow(
-            icon = "⭐",
-            title = "Stickeralbum",
-            subtitle = "🪙 " +
-                LifetimeLogic.format(kidProgress.lifetimePoints) +
-                " Punkte-Konto · " +
-                "${kidProgress.stickers.size} von " +
-                "${Sticker.entries.size} Stickern" +
-                if (kidProgress.canClaimDailyGift(todayEpochDay)) {
-                    " · 🎁 Tagesüberraschung wartet!"
-                } else {
-                    ""
-                },
-            onClick = { onOpenSection(ProfileSection.ALBUM) }
-        )
+        // v0.13.0 (Simon): keine doppelten Knöpfe mehr auf
+        // Home – Figur/Album/Optionen sind unten im Menü,
+        // Spiel-Einstellungen sitzen als ⚙️ neben
+        // „Mit Bots üben“. Hier bleiben nur Hinweis-Karten.
     }
     val actions: @Composable () -> Unit = {
         // Ein klarer nächster Schritt: Erstellen ist der
@@ -715,22 +659,50 @@ private fun ProfileHome(
                 onJoinGame()
             }
         )
-        WarmButton(
-            modifier = Modifier.testTag("training_button"),
-            text = if (stored.botCount == 1) {
-                "Mit 1 Bot üben 🤖"
-            } else {
-                "Mit ${stored.botCount} Bots üben 🤖"
-            },
-            topColor = WarmCard,
-            bottomColor = WarmPeach,
-            contentColor = WarmMeadowDark,
-            heightDp = 50,
-            onClick = {
-                feedback?.play(SoundId.CLICK)
-                onPlay()
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            WarmButton(
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("training_button"),
+                text = if (stored.botCount == 1) {
+                    "Mit 1 Bot üben 🤖"
+                } else {
+                    "Mit ${stored.botCount} Bots üben 🤖"
+                },
+                topColor = WarmCard,
+                bottomColor = WarmPeach,
+                contentColor = WarmMeadowDark,
+                heightDp = 50,
+                fillWidth = false,
+                onClick = {
+                    feedback?.play(SoundId.CLICK)
+                    onPlay()
+                }
+            )
+            // Spiel-Einstellungen als Icon-Knopf rechts daneben
+            // (v0.13.0, Simon) statt eigener Zeile auf Home.
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(WarmCard)
+                    .border(1.5.dp, WarmBorder, RoundedCornerShape(18.dp))
+                    .clickable {
+                        feedback?.play(SoundId.CLICK)
+                        onOpenSection(ProfileSection.GAME)
+                    }
+                    .semantics {
+                        contentDescription = "Spiel-Einstellungen"
+                    }
+                    .testTag("game_settings_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⚙️", fontSize = 24.sp)
             }
-        )
+        }
     }
 
     WithWindowSize { widthDp, heightDp ->
@@ -804,16 +776,6 @@ private fun ProfileHome(
         }
     }
 }
-/** Einstiegs-Karte auf dem Startbildschirm mit aktueller Auswahl. */
-@Composable
-private fun EntryRow(
-    icon: String, title: String, subtitle: String, onClick: () -> Unit
-) {
-    SettingsNavRow(
-        icon = icon, title = title, value = subtitle, onClick = onClick
-    )
-}
-
 /**
  * Kopfzeile der Unterbereiche: nur Titel (v0.7.2). Zurück sitzt
  * unten in der Daumenzone ([ThumbNavBar]), nicht mehr oben.
@@ -930,6 +892,34 @@ private fun FigureEditorScreen(
         }
     }
     val options: @Composable () -> Unit = {
+        // Name ändern geht hier im Figur-Bereich (v0.13.0):
+        // auf Home steht er nur noch auf der Bühne.
+        SettingsGroup(icon = "✏️", title = "Dein Name") {
+            if (child != null) {
+                Text(
+                    profile.name,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF3B2F2F)
+                )
+            } else {
+                OutlinedTextField(
+                    value = profile.name,
+                    onValueChange = { newName ->
+                        onChange(
+                            stored.copy(
+                                profile = profile.copy(
+                                    name = newName.take(16)
+                                )
+                            )
+                        )
+                    },
+                    label = { Text("Dein Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
 SettingsGroup(icon = "🎨", title = "Aussehen") {
 SectionLabel("Körperfarbe")
 BODY_COLORS.chunked(5).forEach { rowColors ->

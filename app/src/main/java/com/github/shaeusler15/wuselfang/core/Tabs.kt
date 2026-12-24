@@ -1,16 +1,17 @@
 package com.github.shaeusler15.wuselfang.core
 
 /**
- * Tab-Navigation unten wie Magic Sort (v0.10.0, Simons Wunsch):
- * 🏠 Home, 🏆 Album, 🎨 Figur, ⚙️ Einstellungen ganz rechts.
+ * Tab-Navigation unten wie Magic Sort (v0.10.0; Reihenfolge
+ * v0.13.0, Simons Wunsch): 🏠 Home, 🎨 Figur, 🏆 Album,
+ * ⚙️ Optionen ganz rechts.
  * Wischen wechselt den Tab. Unterbereiche (Spiel-Einstellungen,
  * Eltern, Lobby, Spiel) bleiben eigene Seiten mit Zurück unten.
  * Reine Logik, gezeichnet wird in ui/TabNavigation.kt.
  */
 enum class MainTab(val label: String, val emoji: String) {
     HOME("Home", "🏠"),
-    ALBUM("Album", "🏆"),
     FIGURE("Figur", "🎨"),
+    ALBUM("Album", "🏆"),
     SETTINGS("Einstellungen", "⚙️");
 
     val displayName: String get() = "$emoji $label"
@@ -18,7 +19,7 @@ enum class MainTab(val label: String, val emoji: String) {
 
 object TabLogic {
 
-    /** Reihenfolge der Tab-Leiste (Einstellungen ganz rechts). */
+    /** Reihenfolge der Tab-Leiste (Optionen ganz rechts). */
     val tabs: List<MainTab> = MainTab.entries
 
     fun tabAt(index: Int): MainTab =

@@ -32,8 +32,9 @@ import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.TabLogic
 
 /**
- * Tab-Leiste unten wie Magic Sort (v0.10.0): 🏠 Home,
- * 🏆 Album, 🎨 Figur, ⚙️ Einstellungen ganz rechts.
+ * Tab-Leiste unten wie Magic Sort (v0.10.0; Reihenfolge
+ * v0.13.0): 🏠 Home, 🎨 Figur, 🏆 Album, ⚙️ Optionen
+ * ganz rechts.
  * Volle Fensterbreite (Foldable: Home links, Einstellungen
  * rechts bei den Daumen), Wischen wechselt den Tab.
  */

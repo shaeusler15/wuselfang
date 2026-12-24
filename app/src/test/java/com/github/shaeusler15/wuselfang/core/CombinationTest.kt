@@ -150,13 +150,13 @@ class CombinationTest {
     fun `Tab Reihenfolge und Wischen`() {
         assertEquals(
             listOf(
-                MainTab.HOME, MainTab.ALBUM,
-                MainTab.FIGURE, MainTab.SETTINGS
+                MainTab.HOME, MainTab.FIGURE,
+                MainTab.ALBUM, MainTab.SETTINGS
             ),
             TabLogic.tabs
         )
         assertEquals(
-            MainTab.ALBUM, TabLogic.swiped(MainTab.HOME, 1)
+            MainTab.FIGURE, TabLogic.swiped(MainTab.HOME, 1)
         )
         assertEquals(
             MainTab.HOME, TabLogic.swiped(MainTab.HOME, -1)
@@ -166,7 +166,7 @@ class CombinationTest {
             TabLogic.swiped(MainTab.SETTINGS, 1)
         )
         assertEquals(
-            MainTab.FIGURE,
+            MainTab.ALBUM,
             TabLogic.swiped(MainTab.SETTINGS, -1)
         )
     }
