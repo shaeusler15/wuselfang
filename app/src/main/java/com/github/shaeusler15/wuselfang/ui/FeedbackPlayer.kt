@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.SoundPool
+import android.util.Base64
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -14,7 +16,12 @@ import com.github.shaeusler15.wuselfang.core.HapticPattern
 import com.github.shaeusler15.wuselfang.core.Haptics
 import com.github.shaeusler15.wuselfang.core.SoundDef
 import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.core.RealKidClips
+import com.github.shaeusler15.wuselfang.core.SoundPack
 import com.github.shaeusler15.wuselfang.core.SoundRateLimiter
+import com.github.shaeusler15.wuselfang.core.Vowel
+import com.github.shaeusler15.wuselfang.core.realKidCatchClip
+import com.github.shaeusler15.wuselfang.core.realKidClipFor
 import com.github.shaeusler15.wuselfang.core.Waveform
 import com.github.shaeusler15.wuselfang.core.catchEffectSound
 import com.github.shaeusler15.wuselfang.core.eventSound
@@ -38,7 +45,7 @@ import kotlin.math.sin
  *   freigegeben (keine Leaks, keine Crashes bei Wiederholungen).
  * - Fremde Ereignisse (Bot fängt Bot) nur leise, eigene voll.
  */
-class FeedbackPlayer(context: Context) {
+class FeedbackPlayer(private val context: Context) {
 
     @Volatile
     var settings: FeedbackSettings = FeedbackSettings()
@@ -73,16 +80,135 @@ class FeedbackPlayer(context: Context) {
 
     /** Ereignis-Sound abspielen; [volumeScale] 1 = voll, < 1 = leiser. */
     fun play(id: SoundId, volumeScale: Double = 1.0) {
-        playDef("event:${id.name}", eventSound(id), volumeScale)
+        val pack = settings.soundPack
+        if (pack == SoundPack.REAL_KIDS) {
+            realKidClipFor(id)?.let { clip ->
+                if (playClip(clip, volumeScale)) return
+            }
+        }
+        playDef(
+            "event:${pack.name}:${id.name}",
+            eventSound(id, pack), volumeScale
+        )
     }
 
     /** Signatur-Sound eines Fang-Effekts abspielen. */
     fun playCatchEffect(emojiIndex: Int, volumeScale: Double = 1.0) {
+        val pack = settings.soundPack
+        if (pack == SoundPack.REAL_KIDS &&
+            playClip(realKidCatchClip(emojiIndex), volumeScale)
+        ) {
+            return
+        }
         playDef(
-            "effect:$emojiIndex",
-            catchEffectSound(emojiIndex),
+            "effect:${pack.name}:$emojiIndex",
+            catchEffectSound(emojiIndex, pack),
             volumeScale
         )
+    }
+
+    /**
+     * Vorschau eines Soundpakets (Einstellungen, v0.13.0):
+     * Jubel + Kichern im gewählten Paket, egal was gerade
+     * eingestellt ist. Rate-Limit wird umgangen, damit man
+     * Pakete direkt hintereinander vergleichen kann.
+     */
+    fun playPackPreview(pack: SoundPack) {
+        if (!settings.soundEnabled || !foreground) return
+        rateLimiter.reset()
+        val previous = settings
+        settings = previous.copy(soundPack = pack)
+        try {
+            play(SoundId.CHEER)
+            play(SoundId.GIGGLE)
+        } finally {
+            settings = previous
+        }
+    }
+
+    // ---------- Echte Kinder-Clips (CC0, SoundPool) ----------
+
+    private var soundPool: SoundPool? = null
+    private val clipIds = HashMap<String, Int>()
+    private val clipReady = HashSet<String>()
+
+    /**
+     * Echten Clip abspielen; false = noch nicht geladen
+     * oder Fehler, dann spielt die Synthese als Ersatz.
+     * Clips werden einmalig aus Base64 in den Cache
+     * geschrieben und per SoundPool geladen.
+     */
+    private fun playClip(name: String, volumeScale: Double): Boolean {
+        if (!settings.soundEnabled || !foreground) return true
+        if (volumeScale <= 0.01) return true
+        val nowMs = System.currentTimeMillis()
+        synchronized(lock) {
+            if (!rateLimiter.tryAcquire("clip:$name", 0.35, nowMs)) {
+                return true
+            }
+        }
+        return try {
+            val pool = ensureSoundPool()
+            val id = synchronized(lock) { clipIds[name] }
+            val ready = synchronized(lock) { name in clipReady }
+            if (id == null || !ready) {
+                loadClip(pool, name)
+                false
+            } else {
+                val volume =
+                    (MASTER_VOLUME * volumeScale.coerceIn(0.0, 1.0))
+                        .toFloat()
+                pool.play(id, volume, volume, 1, 0, 1.0f) != 0
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun ensureSoundPool(): SoundPool {
+        soundPool?.let { return it }
+        val pool = SoundPool.Builder()
+            .setMaxStreams(6)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(
+                        AudioAttributes.CONTENT_TYPE_SONIFICATION
+                    )
+                    .build()
+            )
+            .build()
+        pool.setOnLoadCompleteListener { _, sampleId, status ->
+            if (status == 0) {
+                synchronized(lock) {
+                    clipIds.entries.firstOrNull {
+                        it.value == sampleId
+                    }?.let { clipReady += it.key }
+                }
+            }
+        }
+        soundPool = pool
+        return pool
+    }
+
+    private fun loadClip(pool: SoundPool, name: String) {
+        val base64 = RealKidClips.CLIPS[name] ?: return
+        synchronized(lock) {
+            if (clipIds.containsKey(name)) return
+            clipIds[name] = -1
+        }
+        Thread {
+            try {
+                val file = java.io.File(context.cacheDir, "$name.ogg")
+                if (!file.exists() || file.length() == 0L) {
+                    file.writeBytes(Base64.decode(base64, Base64.DEFAULT))
+                }
+                val id = pool.load(file.absolutePath, 1)
+                synchronized(lock) { clipIds[name] = id }
+            } catch (e: Exception) {
+                synchronized(lock) { clipIds.remove(name) }
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     private fun playDef(key: String, def: SoundDef, volumeScale: Double) {
@@ -169,6 +295,11 @@ class FeedbackPlayer(context: Context) {
 
     /** Alle laufenden Sounds sofort stoppen (App geht in Hintergrund). */
     fun stopAll() {
+        try {
+            soundPool?.autoPause()
+        } catch (e: Exception) {
+            // egal
+        }
         val tracks = synchronized(lock) {
             val copy = activeTracks.toList()
             activeTracks.clear()
@@ -346,6 +477,34 @@ internal fun renderPcm(def: SoundDef, sampleRate: Int = 44100): ShortArray {
                     2.0 * abs(2.0 * cycle - 1.0) - 1.0
                 }
 
+                Waveform.VOICE -> {
+                    // Formant-Synthese: harmonische Stimme
+                    // (Grundton + Obertöne), deren Lautstärke
+                    // an den Vokal-Formanten ansteigt. Klingt
+                    // wie eine Kinderstimme statt Piepton.
+                    val vowel = note.vowel ?: Vowel.A
+                    var sum = 0.0
+                    var norm = 0.0
+                    for (harmonic in 1..14) {
+                        val harmonicFreq = freq * harmonic
+                        if (harmonicFreq > 6000.0) break
+                        val rolloff = 1.0 / harmonic
+                        val formantGain =
+                            formantWeight(harmonicFreq, vowel.formant1) +
+                                0.7 * formantWeight(
+                                    harmonicFreq, vowel.formant2
+                                ) + 0.08
+                        val weight = rolloff * formantGain
+                        // Leichtes Vibrato macht es lebendig.
+                        val vibrato = 1.0 + 0.012 * sin(
+                            2.0 * PI * 5.5 * i / sampleRate
+                        )
+                        sum += weight * sin(phase * harmonic * vibrato)
+                        norm += weight
+                    }
+                    if (norm > 0.0) sum / norm * 1.9 else 0.0
+                }
+
                 Waveform.NOISE -> {
                     // Glättung: tiefe Frequenz = dunkles Grollen,
                     // hohe = helles Zischen.
@@ -368,4 +527,10 @@ internal fun renderPcm(def: SoundDef, sampleRate: Int = 44100): ShortArray {
             .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             .toShort()
     }
+}
+
+/** Gauß-Gewicht um eine Formant-Frequenz (Stimmklang). */
+private fun formantWeight(freq: Double, formant: Double): Double {
+    val distance = (freq - formant) / (formant * 0.45)
+    return exp(-distance * distance)
 }

@@ -88,6 +88,7 @@ import com.github.shaeusler15.wuselfang.core.EffectPreviewLogic
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.core.SoundPack
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import com.github.shaeusler15.wuselfang.data.StoredProfile
 
@@ -1448,7 +1449,52 @@ private fun SettingsScreen(
             )
         }
 
-        SettingsGroup(icon = "🔊", title = "Ton & Vibration") {
+        SettingsGroup(
+            icon = "🔊", title = "Ton & Vibration",
+            subtitle = "Soundpaket: " +
+                stored.feedback.soundPack.displayName
+        ) {
+            // Soundpakete (v0.13.0): Antippen wählt + spielt
+            // eine Vorschau (Jubel + Kichern im Paket).
+            Text(
+                "Soundpaket",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF3B2F2F)
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SoundPack.entries.forEach { pack ->
+                    FilterChip(
+                        selected = stored.feedback.soundPack == pack,
+                        onClick = {
+                            onChange(
+                                stored.copy(
+                                    feedback = stored.feedback.copy(
+                                        soundPack = pack
+                                    )
+                                )
+                            )
+                            feedback?.playPackPreview(pack)
+                        },
+                        label = { Text(pack.displayName) },
+                        modifier = Modifier.testTag(
+                            "sound_pack_${pack.name.lowercase()}"
+                        )
+                    )
+                }
+            }
+            Text(
+                "Echte Kinderstimmen: kurze echte Aufnahmen " +
+                    "(hui, wow, hihihi) wie beim echten Fangen " +
+                    "im Raum. Hui & Wow: synthetisierte " +
+                    "Kinderstimmen. Klassisch: die alten Sounds. " +
+                    "Tierisch: Miau, Wuff und Zwitschern.",
+                fontSize = 14.sp,
+                color = Color(0xFF5D5348)
+            )
             SettingsToggleRow(
                 title = "Sounds",
                 subtitle = if (stored.feedback.soundEnabled) {

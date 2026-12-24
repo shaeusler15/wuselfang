@@ -13,7 +13,8 @@ import kotlin.math.ceil
  */
 
 /** Wellenform einer Note. NOISE = gefiltertes Rauschen (Boom, Wusch). */
-enum class Waveform { SINE, TRIANGLE, NOISE }
+/** VOICE = Formant-Synthese (Stimmklang, siehe SoundPacks.kt). */
+enum class Waveform { SINE, TRIANGLE, NOISE, VOICE }
 
 /**
  * Eine Note/Geräusch-Schicht eines Sounds.
@@ -30,7 +31,9 @@ data class SoundNote(
     val durationSeconds: Double,
     val volume: Double = 0.6,
     val waveform: Waveform = Waveform.SINE,
-    val freqEndHz: Double = freqHz
+    val freqEndHz: Double = freqHz,
+    /** Vokal bei [Waveform.VOICE], sonst null. */
+    val vowel: Vowel? = null
 ) {
     val endSeconds: Double get() = startSeconds + durationSeconds
 }
@@ -642,7 +645,9 @@ data class FeedbackSettings(
      * AUS (Simons Wunsch), in Einstellungen einschaltbar;
      * im Spiel aus. Nur mit Sounds an.
      */
-    val musicEnabled: Boolean = false
+    val musicEnabled: Boolean = false,
+    /** Soundpaket (v0.13.0), Standard echte Kinderstimmen. */
+    val soundPack: SoundPack = SoundPack.DEFAULT
 )
 
 /**

@@ -15,6 +15,7 @@ import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.FeedbackSettings
+import com.github.shaeusler15.wuselfang.core.SoundPack
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
@@ -137,7 +138,10 @@ class ProfileStore(context: Context) {
         feedback = FeedbackSettings(
             soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true),
             vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true),
-            musicEnabled = musicEnabled
+            musicEnabled = musicEnabled,
+            soundPack = SoundPack.fromStored(
+                prefs.getString(KEY_SOUND_PACK, null)
+            )
         ),
         // Modifier-Maske: fehlend/kaputt = keine Modifier.
         modifiers = ModifierSettings.fromMask(
@@ -180,6 +184,7 @@ class ProfileStore(context: Context) {
             .putBoolean(KEY_SOUND_ENABLED, stored.feedback.soundEnabled)
             .putBoolean(KEY_VIBRATION_ENABLED, stored.feedback.vibrationEnabled)
             .putBoolean(KEY_MUSIC_ENABLED, stored.feedback.musicEnabled)
+            .putString(KEY_SOUND_PACK, stored.feedback.soundPack.name)
             .putInt(KEY_MODIFIER_MASK, stored.modifiers.toMask())
             .putString(KEY_CONTROL_MODE, stored.controls.mode.name)
             .putFloat(
@@ -261,6 +266,7 @@ class ProfileStore(context: Context) {
         const val KEY_EFFECT_EMOJI = "catch_effect_emoji"
         const val KEY_GAME_MODE = "game_mode"
         const val KEY_SOUND_ENABLED = "sound_enabled"
+        const val KEY_SOUND_PACK = "sound_pack"
         const val KEY_VIBRATION_ENABLED = "vibration_enabled"
         const val KEY_MUSIC_ENABLED = "music_enabled"
     const val KEY_MUSIC_OFF_MIGRATION = "music_off_migration_v0122"
