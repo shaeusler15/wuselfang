@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -93,6 +94,7 @@ import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Haptics
 import com.github.shaeusler15.wuselfang.core.KidSayings
+import com.github.shaeusler15.wuselfang.core.LifetimeLogic
 import com.github.shaeusler15.wuselfang.core.OwnRoundStats
 import com.github.shaeusler15.wuselfang.core.PlayerRoundStats
 import com.github.shaeusler15.wuselfang.core.Sticker
@@ -2568,7 +2570,8 @@ fun ResultScreen(
     feedback: FeedbackPlayer? = null,
     againEnabled: Boolean = true,
     parentTimerText: String? = null,
-    onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() }
+    onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
+    lifetimeBefore: Long = 0
 ) {
     ResultScreen(
         feedback = feedback,
@@ -2605,7 +2608,8 @@ fun ResultScreen(
         onHome = onHome,
         againEnabled = againEnabled,
         parentTimerText = parentTimerText,
-        onRoundAwarded = onRoundAwarded
+        onRoundAwarded = onRoundAwarded,
+        lifetimeBefore = lifetimeBefore
     )
 }
 
@@ -2638,7 +2642,9 @@ fun ResultScreen(
      * Sticker-Vergabe genau einmal beim Erscheinen (v0.8.0):
      * bekommt die eigene Rundenstatistik, liefert neue Sticker.
      */
-    onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() }
+    onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
+    /** Konto-Stand vor dieser Runde (Lifetime-Animation). */
+    lifetimeBefore: Long = 0
 ) {
     val ranking = entries
     val humanRank = ranking.indexOfFirst { it.isOwn } + 1
@@ -2692,7 +2698,8 @@ fun ResultScreen(
                     treatsCollected = own.treatsCollected,
                     treatsStolen = own.treatsStolen,
                     won = humanRank == 1,
-                    party = partyRound > 0
+                    party = partyRound > 0,
+                    points = own.score.toInt().coerceAtLeast(0)
                 )
             )
             if (earned.isNotEmpty()) {
@@ -2778,6 +2785,15 @@ fun ResultScreen(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF2E7D4F)
+            )
+        }
+        // Lifetime-Konto (v0.11.0): Punkte fliegen aufs Konto,
+        // Zähler zählt hoch – wie bei Magic Sort.
+        ranking.firstOrNull { it.isOwn }?.let { own ->
+            LifetimeCelebration(
+                before = remember { lifetimeBefore },
+                earned = own.score.toInt().coerceAtLeast(0),
+                feedback = feedback
             )
         }
         if (newStickers.isNotEmpty()) {
@@ -2953,6 +2969,93 @@ fun snackDetail(
             if (treatsStolen > 0) {
                 append(" ($treatsStolen geklaut 🦝)")
             }
+        }
+    }
+}
+
+/**
+ * Lifetime-Konto-Feier (v0.11.0): Sterne/Münzen fliegen
+ * sichtbar zum Konto-Zähler, der hochzählt – Magic-Sort-
+ * Gefühl. Reines Sammeln, keine Währung.
+ */
+@Composable
+fun LifetimeCelebration(
+    before: Long,
+    earned: Int,
+    feedback: FeedbackPlayer? = null
+) {
+    val progress = remember {
+        androidx.compose.animation.core.Animatable(0f)
+    }
+    LaunchedEffect(before, earned) {
+        if (earned > 0) {
+            feedback?.play(SoundId.CHEER)
+            progress.animateTo(
+                1f,
+                androidx.compose.animation.core.tween(
+                    durationMillis = 1900,
+                    easing = androidx.compose.animation.core
+                        .FastOutSlowInEasing
+                )
+            )
+            feedback?.vibrate(Haptics.ROUND_END)
+        } else {
+            progress.snapTo(1f)
+        }
+    }
+    val shown = LifetimeLogic.countUpValue(
+        before, before + earned, progress.value.toDouble()
+    )
+    val stars = LifetimeLogic.flyingStars(earned)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(118.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        // Fliegende Sterne/Münzen zum Zähler (Mitte).
+        if (progress.value < 1f && stars > 0) {
+            for (i in 0 until stars) {
+                val angle = i * 2.0 * Math.PI / stars
+                val startX = (kotlin.math.cos(angle) * 150).dp
+                val startY = (kotlin.math.sin(angle) * 44).dp
+                val p = ((progress.value * 1.25f) -
+                    i * 0.03f).coerceIn(0f, 1f)
+                val eased = 1f - (1f - p) * (1f - p)
+                Text(
+                    text = if (i % 3 == 0) "🪙" else "⭐",
+                    fontSize = 24.sp,
+                    modifier = Modifier.offset(
+                        x = startX * (1f - eased),
+                        y = startY * (1f - eased) -
+                            (kotlin.math.sin(eased * Math.PI) * 18).dp
+                    )
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "🪙 Dein Punkte-Konto",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFFB26A00)
+            )
+            Text(
+                text = LifetimeLogic.format(shown),
+                fontSize = 40.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF3B2F2F)
+            )
+            Text(
+                text = if (earned > 0) {
+                    "+$earned Punkte aus dieser Runde 🎉"
+                } else {
+                    "Jede Runde zählt aufs Konto 🐾"
+                },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF2E7D4F)
+            )
         }
     }
 }

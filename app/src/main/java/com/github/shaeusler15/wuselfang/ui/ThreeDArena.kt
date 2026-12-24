@@ -386,7 +386,7 @@ private fun DrawScope.drawObstacle3D(
                     trunkTop.screen.y.toFloat()
                 ),
                 strokeWidth = (obstacle.radius * 0.32 * scale)
-                    .coerceAtLeast(3f)
+                    .toFloat().coerceAtLeast(3f)
             )
             // Krone als Kugel-Schichten.
             val canopyCenter = camera.project(
@@ -399,7 +399,7 @@ private fun DrawScope.drawObstacle3D(
                 canopyCenter.screen.x.toFloat(),
                 canopyCenter.screen.y.toFloat()
             )
-            val r = (obstacle.radius * scale).toFloat()
+            val r = (obstacle.radius * scale.toDouble()).toFloat()
             drawCircle(Color(0xFF2E9E5B), r, canopy)
             drawCircle(
                 Color(0xFF57C785), r * 0.72f,
@@ -412,7 +412,7 @@ private fun DrawScope.drawObstacle3D(
         }
 
         ObstacleKind.ROCK -> {
-            val r = (obstacle.radius * scale).toFloat()
+            val r = (obstacle.radius * scale.toDouble()).toFloat()
             val path = Path().apply {
                 moveTo(center.x - r, center.y)
                 lineTo(center.x - r * 0.6f, center.y - r * 1.1f)

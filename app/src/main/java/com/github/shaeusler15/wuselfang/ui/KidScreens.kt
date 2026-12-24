@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.DailyGiftResult
+import com.github.shaeusler15.wuselfang.core.LifetimeLogic
 import com.github.shaeusler15.wuselfang.core.KidProgress
 import com.github.shaeusler15.wuselfang.core.Haptics
 import com.github.shaeusler15.wuselfang.core.SoundId
@@ -83,7 +84,10 @@ fun StickerAlbumScreen(
                 ) {
                     AppHeader(
                         title = "Stickeralbum ⭐",
-                        subtitle = "${progress.stickers.size} von " +
+                        subtitle = "🪙 " + LifetimeLogic.format(
+                            progress.lifetimePoints
+                        ) + " Punkte-Konto · " +
+                            "${progress.stickers.size} von " +
                             "${Sticker.entries.size} Stickern" +
                             if (progress.goldenStars > 0) {
                                 " · 🌟 ${progress.goldenStars} Goldsterne"

@@ -58,6 +58,7 @@ import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.DailyGiftResult
 import com.github.shaeusler15.wuselfang.core.KidProgress
+import com.github.shaeusler15.wuselfang.core.LifetimeLogic
 import com.github.shaeusler15.wuselfang.core.KidSayings
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.TabLogic
@@ -492,7 +493,10 @@ private fun ProfileHome(
         EntryRow(
             icon = "⭐",
             title = "Stickeralbum",
-            subtitle = "${kidProgress.stickers.size} von " +
+            subtitle = "🪙 " +
+                LifetimeLogic.format(kidProgress.lifetimePoints) +
+                " Punkte-Konto · " +
+                "${kidProgress.stickers.size} von " +
                 "${Sticker.entries.size} Stickern" +
                 if (kidProgress.canClaimDailyGift(todayEpochDay)) {
                     " · 🎁 Tagesüberraschung wartet!"

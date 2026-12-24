@@ -39,7 +39,11 @@ enum class Sticker(
     SNACK_FIRST("🍓", "Erste Leckerei", "Nasche deine erste Leckerei (Extra Naschen)."),
     SNACK_PRO("🍪", "Nasch-Profi", "Nasche insgesamt 50 Leckereien."),
     GOLD_TREAT("✨", "Gold-Nascher", "Sammle eine Goldbeere oder Torte ein."),
-    TREAT_THIEF("🦝", "Item-Klauer", "Klau ein gefallenes besonderes Item.")
+    TREAT_THIEF("🦝", "Item-Klauer", "Klau ein gefallenes besonderes Item."),
+    // Lifetime-Punkte (v0.11.0), hinten anhängen.
+    LIFETIME_100("🪙", "100 Punkte gesammelt", "Sammle insgesamt 100 Lifetime-Punkte."),
+    LIFETIME_1000("💎", "1.000 Punkte gesammelt", "Sammle insgesamt 1.000 Lifetime-Punkte."),
+    LIFETIME_10000("👑", "10.000 Punkte gesammelt", "Sammle insgesamt 10.000 Lifetime-Punkte.")
 }
 
 /** Eigene Rundenstatistik für Sticker/Titel. */
@@ -56,7 +60,9 @@ data class OwnRoundStats(
     val treatsCollected: Int = 0,
     val treatsStolen: Int = 0,
     val won: Boolean = false,
-    val party: Boolean = false
+    val party: Boolean = false,
+    /** Eigene Rundenpunkte fürs Lifetime-Konto. */
+    val points: Int = 0
 )
 
 /**
@@ -81,7 +87,9 @@ data class KidProgress(
     val weekStartEpochDay: Long = -1,
     val weekRounds: Int = 0,
     val weekCatches: Int = 0,
-    val weekTasks: Int = 0
+    val weekTasks: Int = 0,
+    /** Lebenszeit-Konto: alle je verdienten Punkte. */
+    val lifetimePoints: Long = 0
 ) {
     fun canClaimDailyGift(todayEpochDay: Long): Boolean =
         dailyGiftEpochDay < todayEpochDay
@@ -101,7 +109,8 @@ data class KidProgress(
         "weekStart=$weekStartEpochDay",
         "weekRounds=$weekRounds",
         "weekCatches=$weekCatches",
-        "weekTasks=$weekTasks"
+        "weekTasks=$weekTasks",
+        "lifetime=$lifetimePoints"
     ).joinToString(";")
 
     companion object {
@@ -139,7 +148,9 @@ data class KidProgress(
                 weekStartEpochDay = long("weekStart", -1),
                 weekRounds = int("weekRounds").coerceAtLeast(0),
                 weekCatches = int("weekCatches").coerceAtLeast(0),
-                weekTasks = int("weekTasks").coerceAtLeast(0)
+                weekTasks = int("weekTasks").coerceAtLeast(0),
+                lifetimePoints = long("lifetime", 0)
+                    .coerceAtLeast(0)
             )
         }
     }
@@ -207,7 +218,12 @@ object KidLogic {
         val base = rolloverWeek(progress, todayEpochDay)
         val totalCatches = base.totalCatches + stats.catches
         val totalSnacks = base.totalSnacks + stats.snacksEaten
+        val lifetimeBefore = base.lifetimePoints
+        val lifetimeAfter = LifetimeLogic.add(
+            lifetimeBefore, stats.points
+        )
         val updated = base.copy(
+            lifetimePoints = lifetimeAfter,
             totalRounds = base.totalRounds + 1,
             totalCatches = totalCatches,
             totalSnacks = totalSnacks,
@@ -246,6 +262,15 @@ object KidLogic {
         if (totalSnacks >= 50) earned += Sticker.SNACK_PRO
         if (stats.treatsCollected > 0) earned += Sticker.GOLD_TREAT
         if (stats.treatsStolen > 0) earned += Sticker.TREAT_THIEF
+        for (milestone in LifetimeLogic.newMilestones(
+            lifetimeBefore, lifetimeAfter
+        )) {
+            earned += when (milestone) {
+                100L -> Sticker.LIFETIME_100
+                1_000L -> Sticker.LIFETIME_1000
+                else -> Sticker.LIFETIME_10000
+            }
+        }
         return award(updated, earned)
     }
 

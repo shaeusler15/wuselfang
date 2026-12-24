@@ -410,3 +410,17 @@ Ehrlich Prototyp-Anteil: Figuren sind schattierte Kugeln
 mit Billboards statt modellierter Meshes, keine Texturen/
 Schattenwurf-Lichtberechnung – niedlich und lesbar statt
 realistisch.
+
+
+### Lifetime-Punkte (v0.11.0, Simons Wunsch 2026-12-24)
+
+Nach jeder Runde zählen die eigenen Rundenpunkte dauerhaft
+aufs Lebenszeit-Konto (pro Kind/Profil bzw. lokal, KidStore,
+rückwärtskompatibel). Podium: Sterne/Münzen fliegen zum
+Konto-Zähler, Hochzähl-Animation (ease-out, 1,9 s), Jubel-
+Sound + Haptik, „+X Punkte aus dieser Runde“. Konto-Stand
+auf Home (Album-Zeile) und im Album sichtbar. Meilensteine
+100/1.000/10.000 als Sticker. Bots sammeln nicht aufs
+eigene Konto; nur eigene Punkte. Keine Monetarisierung/
+Shop-Währung. (Von Simon für v0.10.0 gewünscht, kam nach
+dessen Release an, daher in v0.11.0 umgesetzt.)

@@ -97,6 +97,7 @@ fun HostScreen(
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
+    lifetimeBefore: Long = 0,
     onFriendJoined: () -> Unit = {},
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
@@ -232,7 +233,8 @@ fun HostScreen(
             onHome = onExit,
             homeLabel = "Lobby verlassen",
             parentTimerText = parentTimerText,
-            onRoundAwarded = onRoundAwarded
+            onRoundAwarded = onRoundAwarded,
+            lifetimeBefore = lifetimeBefore
         )
 
         NetPhase.ERROR -> MessageScreen(
@@ -491,6 +493,7 @@ fun JoinScreen(
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
+    lifetimeBefore: Long = 0,
     onFriendJoined: () -> Unit = {},
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
@@ -639,7 +642,8 @@ fun JoinScreen(
             onHome = onExit,
             homeLabel = "Lobby verlassen",
             parentTimerText = parentTimerText,
-            onRoundAwarded = onRoundAwarded
+            onRoundAwarded = onRoundAwarded,
+            lifetimeBefore = lifetimeBefore
         )
 
         NetPhase.DISCONNECTED, NetPhase.ERROR -> MessageScreen(

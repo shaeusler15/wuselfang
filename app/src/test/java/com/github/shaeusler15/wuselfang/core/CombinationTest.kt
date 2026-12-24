@@ -238,4 +238,36 @@ class CombinationTest {
             CameraMode.TOTAL, CameraMode.THREE_D.toggled()
         )
     }
+
+    @Test
+    fun `Lifetime Konto Addition Persistenz Meilensteine`() {
+        assertEquals(150L, LifetimeLogic.add(100L, 50))
+        assertEquals(100L, LifetimeLogic.add(100L, -5))
+        assertEquals(
+            listOf(100L, 1_000L),
+            LifetimeLogic.newMilestones(90L, 1_500L)
+        )
+        assertEquals(100L, LifetimeLogic.countUpValue(100, 200, 0.0))
+        assertEquals(200L, LifetimeLogic.countUpValue(100, 200, 1.0))
+        val mid = LifetimeLogic.countUpValue(100, 200, 0.5)
+        assertTrue(mid in 101..199)
+        assertEquals(0, LifetimeLogic.flyingStars(0))
+        assertTrue(LifetimeLogic.flyingStars(90) > 10)
+        // Persistenz + Profilwechsel (getrennte Stände).
+        val a = KidLogic.awardRound(
+            KidProgress(lifetimePoints = 90),
+            OwnRoundStats(GameModeType.CLASSIC, points = 25),
+            todayEpochDay = 20_000
+        )
+        assertEquals(115L, a.progress.lifetimePoints)
+        assertTrue(Sticker.LIFETIME_100 in a.newStickers)
+        val decoded = KidProgress.decode(a.progress.encode())
+        assertEquals(115L, decoded.lifetimePoints)
+        val b = KidProgress(lifetimePoints = 5)
+        assertEquals(5L, b.lifetimePoints)
+        // Altes Format ohne lifetime-Feld lädt mit 0.
+        assertEquals(
+            0L, KidProgress.decode("rounds=3").lifetimePoints
+        )
+    }
 }

@@ -644,6 +644,7 @@ private fun WuselfangApp() {
                     parentTimerText = parentTimerText,
                     parentTimerAlert = parentTimerAlert,
                     onRoundAwarded = { awardRound(it) },
+                    lifetimeBefore = kidProgress.lifetimePoints,
                     onFriendJoined = { awardFriendJoined() },
                     cameraMode = stored.cameraMode,
                     onToggleCamera = {
@@ -665,6 +666,7 @@ private fun WuselfangApp() {
                     parentTimerText = parentTimerText,
                     parentTimerAlert = parentTimerAlert,
                     onRoundAwarded = { awardRound(it) },
+                    lifetimeBefore = kidProgress.lifetimePoints,
                     onFriendJoined = { awardFriendJoined() },
                     cameraMode = stored.cameraMode,
                     onToggleCamera = {
@@ -776,6 +778,7 @@ private fun WuselfangApp() {
                                 partyRound = session.roundNumber,
                                 nextMode = partyNextMode,
                                 onRoundAwarded = { awardRound(it) },
+                    lifetimeBefore = kidProgress.lifetimePoints,
                                 againLabel = "Nächste Party-Runde 🎉",
                                 againEnabled = canStartNewRound(),
                                 parentTimerText = parentTimerText,
@@ -797,6 +800,7 @@ private fun WuselfangApp() {
                                 game = finishedGame,
                                 feedback = feedback,
                                 onRoundAwarded = { awardRound(it) },
+                    lifetimeBefore = kidProgress.lifetimePoints,
                                 againEnabled = canStartNewRound(),
                                 parentTimerText = parentTimerText,
                                 onAgain = {
