@@ -101,3 +101,5 @@ Mehr wird erst mal nicht optimiert.
   („Optionen“ statt „Einstellungen“), Knopf-Texte
   einzeilig mit Ellipsis, Inhalt scrollt wie bisher.
   Schrift-/Displaywechsel ohne Activity-Neuerstellung.
+
+<!-- v0.12.4 CI-Wiederholung nach rotem Lauf 51634504414 -->
