@@ -16,7 +16,6 @@ import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.FeedbackSettings
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
-import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.RandomCharacter
 
 enum class JoystickSide { LEFT, RIGHT }
