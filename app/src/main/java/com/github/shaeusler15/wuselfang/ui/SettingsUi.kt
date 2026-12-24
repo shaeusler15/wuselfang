@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -148,7 +149,8 @@ fun SettingsToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    switchTag: String? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -162,7 +164,15 @@ fun SettingsToggleRow(
             )
             Text(subtitle, fontSize = 14.sp, color = MUTED)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = if (switchTag != null) {
+                Modifier.testTag(switchTag)
+            } else {
+                Modifier
+            }
+        )
     }
 }
 

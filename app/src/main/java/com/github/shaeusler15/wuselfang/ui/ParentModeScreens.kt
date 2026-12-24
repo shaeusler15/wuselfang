@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -444,6 +445,7 @@ fun ChildPickerScreen(
                             if (isCurrent) GREEN_DARK else SAND_BORDER,
                             RoundedCornerShape(24.dp)
                         )
+                        .testTag("child_pick")
                         .clickable {
                             if (isCurrent) {
                                 // Kein Wechsel: keine PIN nötig.
@@ -593,7 +595,8 @@ fun ChildTasksScreen(
                                     )
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier.fillMaxWidth().height(52.dp)
+                                .testTag("child_task_done"),
                             shape = RoundedCornerShape(26.dp)
                         ) {
                             Text(
@@ -735,7 +738,8 @@ fun ParentAreaScreen(
                 checked = state.enabled,
                 onCheckedChange = {
                     onStateChange(state.copy(enabled = it))
-                }
+                },
+                switchTag = "parent_mode_switch"
             )
             Text(
                 "Kein Konto, keine Cloud, keine Werbung. Andere " +
@@ -867,7 +871,8 @@ fun ParentAreaScreen(
                                         )
                                     )
                                 },
-                                modifier = Modifier.weight(1f).height(50.dp),
+                                modifier = Modifier.weight(1f).height(50.dp)
+                                    .testTag("parent_approve"),
                                 shape = RoundedCornerShape(25.dp)
                             ) { Text("Genehmigen ✅", fontWeight = FontWeight.Bold) }
                             OutlinedButton(
@@ -1127,6 +1132,7 @@ fun ParentAreaScreen(
                 label = { Text("Eigene Aufgabe") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
+                    .testTag("parent_new_task_title")
             )
             StepperRow(
                 label = "Wert",
@@ -1180,7 +1186,8 @@ fun ParentAreaScreen(
                     newTaskTitle = ""
                 },
                 enabled = newTaskTitle.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(54.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp)
+                    .testTag("parent_add_task"),
                 shape = RoundedCornerShape(27.dp)
             ) {
                 Text(
@@ -1304,6 +1311,7 @@ fun ParentAreaScreen(
             label = { Text("Name des Kindes") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
+                .testTag("parent_new_child_name")
         )
         ColorPicker(newChildColor) { newChildColor = it }
         Button(
@@ -1326,7 +1334,8 @@ fun ParentAreaScreen(
                 newChildName = ""
             },
             enabled = newChildName.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().height(56.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp)
+                .testTag("parent_add_child"),
             shape = RoundedCornerShape(28.dp)
         ) {
             Text(

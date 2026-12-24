@@ -19,6 +19,7 @@ import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.Role
+import com.github.shaeusler15.wuselfang.core.SessionSummary
 import com.github.shaeusler15.wuselfang.core.SnackKind
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.StoredProfile
@@ -86,6 +87,37 @@ class ScreenshotTest {
             composeRule.runOnIdle { current = entry }
             composeRule.mainClock.advanceTimeBy(600)
             save("home-${entry.first}")
+        }
+    }
+
+    @Test
+    fun homeKartenInVierGroessen() {
+        // Update- + Sitzungs-Abschluss-Karte (v0.12.0).
+        composeRule.mainClock.autoAdvance = false
+        var current by mutableStateOf(sizes.first())
+        composeRule.setContent {
+            val size = current.second
+            Box(Modifier.size(size.first.dp, size.second.dp)) {
+                ProfileScreen(
+                    stored = StoredProfile(),
+                    onChange = {},
+                    onPlay = {},
+                    onCreateGame = {},
+                    onJoinGame = {},
+                    updateVersion = "0.13.0",
+                    sessionSummary = SessionSummary(
+                        winnerName = "Mia",
+                        durationMinutes = 32,
+                        rounds = 7,
+                        totalPoints = 1240
+                    )
+                )
+            }
+        }
+        for (entry in sizes) {
+            composeRule.runOnIdle { current = entry }
+            composeRule.mainClock.advanceTimeBy(600)
+            save("home-karten-${entry.first}")
         }
     }
 
