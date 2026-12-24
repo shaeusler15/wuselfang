@@ -52,7 +52,10 @@ deinem Handy.
 
 Einfach die neueste APK über den Button oben herunterladen und
 installieren. Die alte Version wird automatisch ersetzt, deine
-Einstellungen bleiben erhalten.
+Einstellungen bleiben erhalten. Die App selbst weist ab
+v0.12.0 auf dem Startbildschirm freundlich auf neue Versionen
+hin (höchstens eine anonyme Prüfung pro Tag, nur mit
+Internet; im Eltern-Modus sehen Kinder den Hinweis nicht).
 
 Wer Updates lieber automatisch bekommen möchte, kann die App zusätzlich
 über [Obtainium](https://github.com/ImranR98/Obtainium) einrichten – für

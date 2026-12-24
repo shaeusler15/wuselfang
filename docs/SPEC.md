@@ -438,9 +438,8 @@ Runden + Sitzungsdauer; Dazukommen/Gehen sauber (Summen
 bleiben stehen). Podium zeigt kompakte Sitzungs-Karte mit
 Mini-Rangliste, nicht überladen. Lokal persistiert
 (SessionStore) für Familien-Anbindung. Abschluss-Karte am
-Sitzungsende: bewusst schlank – die Podium-Karte der
-letzten Runde ist der Abschluss-Stand; eine separate
-End-Karte auf Home ist als Ausbaustufe offen.
+Sitzungsende: seit v0.12.0 auf Home (Sieger, Dauer,
+Runden, Gesamtpunkte), wegwischbar/✕, nur einmal.
 (Von Simon für v0.10.0 gewünscht, kam nach dessen Release
 an, daher in v0.11.0.)
 
@@ -457,3 +456,20 @@ der App nicht verraten (Sticker-Hinweise bewusst vage):
 5. Tab-Icons hüpfen beim Wechsel (schon v0.10.0).
 (Von Simon für v0.10.0 gewünscht, kam nach dessen Release
 an, daher v0.11.1 zusammen mit Emulator-Test-Fixes.)
+
+
+### Update-Hinweis + Test-Lücken (v0.12.0, Simon 2026-12-24)
+
+Die App fragt höchstens einmal am Tag und nur mit
+Internet anonym die GitHub-Releases-API nach der neuesten
+Version (kein Konto, keine persönlichen Daten). Ist sie
+neuer als die installierte, zeigt Home eine freundliche
+Karte; ein Tipp öffnet den APK-Download
+(`releases/latest/download/wuselfang.apk`), ✕ blendet
+diese Version aus. Ohne Internet: still, kein Fehler,
+kein Warten – Spielen bleibt komplett offline. Im
+Eltern-Modus sehen Kinder den Hinweis nie (nur Eltern,
+also bei ausgeschaltetem Eltern-Modus auf Home).
+Test-Lücken aus docs/TEST-COVERAGE.md geschlossen:
+komplette Eltern-Modus-Emulator-Journey und alle fünf
+Modi bis zum Podium als Journey.

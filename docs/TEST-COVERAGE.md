@@ -1,4 +1,4 @@
-# Test-Abdeckung (v0.10.0 Test-Pipeline)
+# Test-Abdeckung (v0.10.0 Pipeline, v0.12.0 komplett)
 
 Jede Funktion → welche Testart sie abdeckt. Grundsatz: Keine
 Doppelung – was Unit-Tests schon beweisen, wird im Emulator
@@ -7,14 +7,14 @@ Nutzer-Reisen durch die echte App.
 
 | Funktion | Unit | UI/Screenshot | Emulator-Reise |
 |---|---|---|---|
-| Modi (Klassisch/Infektion/Versteinern/Kronenklau/Bombenfangen/Party) | ✅ ModeTest, Sprint4Test, CombinationTest (alle Modi × alle 32 Extra-Kombis) | – | Training starten/abbrechen |
+| Modi (Klassisch/Infektion/Versteinern/Kronenklau/Bombenfangen/Party) | ✅ ModeTest, Sprint4Test, CombinationTest (alle Modi × alle 32 Extra-Kombis) | – | ✅ Alle 5 Modi bis Podium (ModeJourneyTest, kurze Runden) + Training |
 | Extras (Schrumpfen/Freimal/Hindernisse/Power-ups/Naschen) | ✅ ModifierTest, SnackCameraTest, CombinationTest | Arena-Screenshots mit Naschen | – |
 | Naschen: Spawn/Punkte/Item klauen/Bots/Balance | ✅ SnackCameraTest inkl. 3-Seed-Simulation | Arena-Screenshots (Item-Träger, gefallenes Item) | – |
 | Kamera Totale/Nah dran/Schräg (+3D ab v0.11) | ✅ Transformation, Glättung, Minimap, Rand-Pfeile, Tilt-Projektion | Arena-Screenshots alle Kameras × 4 Größen | Kamera-Knopf im Spiel, Einstellung persistiert nach Neustart |
 | Tab-Navigation (Home/Album/Figur/Einstellungen, Wischen) | ✅ TabLogic (Reihenfolge/Wischen) | Home-Screenshots 4 Größen | Tabs antippen + Wischen |
 | Figur-Editor, Zufalls-Charakter, Fang-Effekte | ✅ FigureBoundsTest, RandomCharacterTest, CatchParticlesTest | – | Figur-Tab öffnen |
 | Stickeralbum/Tagesüberraschung/Familien-Woche | ✅ KidsTest, Nasch-Sticker in SnackCameraTest | – | Album-Tab öffnen |
-| Eltern-Modus (PIN, Profile, Aufgaben, Timer) | ✅ ParentModeTest (39 Tests) | – | Lücke: komplette Eltern-Reise (siehe unten) |
+| Eltern-Modus (PIN, Profile, Aufgaben, Timer) | ✅ ParentModeTest (39 Tests) | – | ✅ Komplette Reise: PIN, 2 Kinder, Aufgabe, erledigen, genehmigen, Guthaben 10→25, Kindwechsel mit PIN (ParentJourneyTest) |
 | LAN-Protokoll (alt/neu, Modifier, Naschen) | ✅ ProtocolTest, ModifierProtocolTest, SnackProtocolTest | – | Lobby erstellen/verlassen |
 | LAN-Multiplayer (TCP, Join, Späteinsteiger, Party) | ✅ MultiplayerIntegrationTest, ModifierIntegrationTest | – | Lücke: echtes WLAN mit 2 Geräten (manuell) |
 | Bots (Stärke, Verhalten, Naschen) | ✅ BotSkillTest, SnackCameraTest | – | Training mit Bots |
@@ -24,6 +24,8 @@ Nutzer-Reisen durch die echte App.
 | Einstellungen/Persistenz | ✅ ProfileStoreTest | – | Kamera-Einstellung nach Neustart |
 | Hintergründe | ✅ BackgroundTest | Home-Screenshots | – |
 | Live-Rang, Rundendauer | ✅ LiveRankTest, RoundTimeTest | – | – |
+| Update-Hinweis (GitHub-Check, Drosselung, Eltern-Gate) | ✅ UpdateCheckTest (Vergleich/Parsing/1×Tag/Gate) | ✅ Home-Karten-Screenshots 4 Größen | – (Netz im Emulator nicht ehrlich prüfbar) |
+| Sitzungs-Abschluss-Karte Home | ✅ SessionSummaryTest (nur nach Pause, einmalig, Persistenz) | ✅ Home-Karten-Screenshots 4 Größen | – |
 
 ## Wo läuft was?
 
@@ -39,13 +41,8 @@ Nutzer-Reisen durch die echte App.
 
 ## Bekannte Lücken (ehrlich)
 
-- Komplette Eltern-Modus-Reise im Emulator (PIN setzen →
-  Kind anlegen → Aufgabe → genehmigen → spielen) ist noch
-  nicht als Journey gebaut; die Logik ist per Unit-Tests
-  abgedeckt.
-- Alle Modi bis zum Podium als UI-Reise fehlt (Rundendauer
-  min. 30 s × 5 Modi); Modus-Logik + Podium sind unit-
-  getestet, Training-Start/-Abbruch ist Journey.
+- (Geschlossen in v0.12.0: Eltern-Modus-Reise und alle
+  Modi bis Podium sind jetzt Emulator-Journeys.)
 - Echtes WLAN-Multiplayer mit zwei Geräten (NSD-Discovery)
   bleibt manueller Test – kein Emulator kann das ehrlich
   abbilden.
