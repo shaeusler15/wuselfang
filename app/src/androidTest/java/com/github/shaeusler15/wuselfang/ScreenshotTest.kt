@@ -57,13 +57,9 @@ class ScreenshotTest {
         val context = instrumentation.targetContext
         // AGP zieht additionalTestOutputDir vor dem
         // Deinstallieren herunter (sonst weg).
-        val outputDir = InstrumentationRegistry.getArguments()
-            .getString("additionalTestOutputDir")
-        val dir = if (outputDir != null) {
-            File(outputDir, "screenshots")
-        } else {
-            File(context.getExternalFilesDir(null), "screenshots")
-        }
+        val dir = File(
+            context.getExternalFilesDir(null), "screenshots"
+        )
         dir.mkdirs()
         FileOutputStream(File(dir, "$name.png")).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
