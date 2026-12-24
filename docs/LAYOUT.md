@@ -86,9 +86,13 @@ entschieden von einer reinen Funktion
 
 Mehr wird erst mal nicht optimiert.
 
-- **Tab-Leiste** (v0.10.0): unten volle Fensterbreite,
-  🏠 Home links, 🏆 Album, 🎨 Figur, ⚙️ Einstellungen ganz
-  rechts (Foldable: Home/Einstellungen bei den Daumen).
+- **Tab-Leiste** (v0.10.0, Reihenfolge v0.13.0): unten
+  volle Fensterbreite, 🏠 Home links, 🎨 Figur, 🏆 Album,
+  ⚙️ Optionen ganz rechts (Foldable: Home/Optionen bei
+  den Daumen). Home hat keine doppelten Knöpfe zu den
+  Tabs; Spiel-Einstellungen als ⚙️-Icon rechts neben
+  „Mit Bots üben“; Name links oben auf der Figuren-Bühne
+  (nur Anzeige, Ändern im Figur-Bereich).
   Wischen wechselt den Tab (HorizontalPager); Slider und
   vertikales Scrollen in den Tabs bleiben bedienbar.
   Unterbereiche (Spiel-Einstellungen, Eltern, Lobby, Spiel)

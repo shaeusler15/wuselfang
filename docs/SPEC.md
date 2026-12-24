@@ -186,7 +186,7 @@ Arena als gekippte Ellipse (`TiltProjection`, y-Stauchung
 Schatten; Simulation/Protokoll unverändert, pro Spieler,
 Kamera-Knopf schaltet reihum Totale → Nah dran → Schräg.
 Dazu **Tab-Navigation** unten wie Magic Sort (🏠 Home,
-🏆 Album, 🎨 Figur, ⚙️ Einstellungen ganz rechts, Wischen
+🎨 Figur, 🏆 Album, ⚙️ Optionen ganz rechts, Wischen
 wechselt Tab, `core/Tabs.kt` + HorizontalPager;
 Spiel-Einstellungen/Eltern/Lobby/Spiel bleiben eigene
 Seiten mit Zurück unten) und **Test-Pipeline**:
@@ -526,3 +526,25 @@ Modi bis zum Podium als Journey.
   (2,5 s) statt abruptem Podium; Podium erklärt
   „Alle versteinert!“, Versteinerte sehen den
   Befrei-Hinweis.
+
+### Home aufgeräumt + Soundpakete (v0.13.0, Simon 2026-12-25)
+
+- Home ohne doppelte Knöpfe: Figur/Album/Optionen nur
+  unten im Menü (Reihenfolge Home, Figur, Album,
+  Optionen). Spiel-Einstellungen als ⚙️-Icon-Knopf
+  rechts neben „Mit Bots üben“. Auf Home bleiben Bühne,
+  Hinweis-Karten (Update/Sitzung) und die Spiel-Buttons.
+- Name auf Home nicht änderbar: steht links oben auf der
+  Figuren-Bühne (einzeilig, große Schrift schneidet
+  nichts ab); Ändern geht im Figur-Bereich.
+- Soundpakete (Einstellungen → Ton & Vibration, Antippen
+  = Vorschau): 🎈 Echte Kinderstimmen (Standard, kurze
+  CC0-Aufnahmen hui/wow/hihihi/Jubel, Quellen in
+  `docs/SOUNDS.md`, ca. 52 KB), 🗣️ Hui & Wow
+  (Formant-Synthese), 🔊 Klassisch (bisherig), 🐾
+  Tierisch. Raum-Tauglichkeit: eigene Ereignisse klar,
+  fremde leiser, Rate-Limits, keine Dauer-Sounds.
+- Podium: Name, Figur und Statistik bleiben in der
+  Auswertung sichtbar, auch wenn ein Spieler nach
+  Rundenende die App verlässt (Identität in der
+  Rangliste eingefroren, Protokoll rückwärtskompatibel).
