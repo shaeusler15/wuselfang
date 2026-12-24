@@ -335,6 +335,55 @@ class ClientSession(private val profile: PlayerProfile) {
                     )
                 }
 
+                is Protocol.Message.SnackEaten -> {
+                    state = state.copy(
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.playerId,
+                            targetId = message.playerId,
+                            freed = false,
+                            kind = NetEffectKind.SNACK,
+                            snackKind = message.kind,
+                            points = message.points
+                        )
+                    )
+                }
+
+                is Protocol.Message.TreatPickedUp -> {
+                    state = state.copy(
+                        catchCounter = if (
+                            message.playerId == state.ownId
+                        ) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.playerId,
+                            targetId = message.playerId,
+                            freed = false,
+                            kind = NetEffectKind.TREAT,
+                            snackKind = message.kind,
+                            points = message.points,
+                            stolen = message.stolen
+                        )
+                    )
+                }
+
+                is Protocol.Message.TreatDropped -> {
+                    state = state.copy(
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = message.playerId,
+                            targetId = message.playerId,
+                            freed = false,
+                            kind = NetEffectKind.TREAT_DROP,
+                            snackKind = message.kind
+                        )
+                    )
+                }
+
                 is Protocol.Message.End -> {
                     state = state.copy(
                         phase = NetPhase.ENDED,

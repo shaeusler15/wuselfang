@@ -72,6 +72,7 @@ import com.github.shaeusler15.wuselfang.ui.ParentGateScreen
 import com.github.shaeusler15.wuselfang.ui.ProfileScreen
 import com.github.shaeusler15.wuselfang.ui.ResultEntry
 import com.github.shaeusler15.wuselfang.ui.crownDetail
+import com.github.shaeusler15.wuselfang.ui.snackDetail
 import com.github.shaeusler15.wuselfang.ui.ResultScreen
 import java.time.LocalDate
 import kotlinx.coroutines.delay
@@ -633,6 +634,14 @@ private fun WuselfangApp() {
                     parentTimerAlert = parentTimerAlert,
                     onRoundAwarded = { awardRound(it) },
                     onFriendJoined = { awardFriendJoined() },
+                    cameraMode = stored.cameraMode,
+                    onToggleCamera = {
+                        val newStored = stored.copy(
+                            cameraMode = stored.cameraMode.toggled()
+                        )
+                        stored = newStored
+                        store.save(newStored)
+                    },
                     onExit = { screen = Screen.PROFILE }
                 )
 
@@ -646,6 +655,14 @@ private fun WuselfangApp() {
                     parentTimerAlert = parentTimerAlert,
                     onRoundAwarded = { awardRound(it) },
                     onFriendJoined = { awardFriendJoined() },
+                    cameraMode = stored.cameraMode,
+                    onToggleCamera = {
+                        val newStored = stored.copy(
+                            cameraMode = stored.cameraMode.toggled()
+                        )
+                        stored = newStored
+                        store.save(newStored)
+                    },
                     onExit = { screen = Screen.PROFILE }
                 )
 
@@ -664,6 +681,15 @@ private fun WuselfangApp() {
                         parentTimerAlert = parentTimerAlert,
                         partyRound = party?.roundNumber ?: 0,
                         partyTotals = partyTotals,
+                        cameraMode = stored.cameraMode,
+                        onToggleCamera = {
+                            val newStored = stored.copy(
+                                cameraMode =
+                                    stored.cameraMode.toggled()
+                            )
+                            stored = newStored
+                            store.save(newStored)
+                        },
                         onRoundEnd = { finishedGame ->
                             lastGame = finishedGame
                             party?.let { session ->
@@ -697,18 +723,32 @@ private fun WuselfangApp() {
                                     ResultEntry(
                                         player.name, player.figure,
                                         player.score, player.id == 0,
-                                        detail = crownDetail(
+                                        detail = listOfNotNull(
+                                            crownDetail(
                                                 finishedGame.modeType,
                                                 player.crownSeconds,
                                                 player.crownSteals
                                             ),
+                                            snackDetail(
+                                                player.snacksEaten,
+                                                player.snackPoints,
+                                                player.treatsCollected,
+                                                player.treatsStolen
+                                            )
+                                        ).joinToString(" · ")
+                                            .ifEmpty { null },
                                         catches = player.catches,
                                         frees = player.frees,
                                         crownSeconds = player.crownSeconds,
                                         crownSteals = player.crownSteals,
                                         bombPasses = player.bombPasses,
                                         bombExplosions = player.bombExplosions,
-                                        dashes = player.dashes
+                                        dashes = player.dashes,
+                                        snacksEaten = player.snacksEaten,
+                                        snackPoints = player.snackPoints,
+                                        treatsCollected =
+                                            player.treatsCollected,
+                                        treatsStolen = player.treatsStolen
                                     )
                                 },
                                 mode = finishedGame.modeType,

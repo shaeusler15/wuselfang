@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -60,6 +61,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Balance
+import com.github.shaeusler15.wuselfang.core.CameraLogic
+import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.CameraView
+import com.github.shaeusler15.wuselfang.core.FieldSnack
+import com.github.shaeusler15.wuselfang.core.SnackKind
 import com.github.shaeusler15.wuselfang.core.preferredInput
 import com.github.shaeusler15.wuselfang.core.CatchEffect
 import com.github.shaeusler15.wuselfang.core.ControlSettings
@@ -100,11 +106,16 @@ import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.atan2
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
 private const val HUMAN_ID = 0
+
+/** Welt-/Bild-Punkt (core) → Compose-Offset. */
+private fun Vec2.toOffset(): Offset =
+    Offset(x.toFloat(), y.toFloat())
 
 /** Effekt-Index der 💣-Signatur (Explosion). */
 const val BOMB_EFFECT_INDEX = 11
@@ -142,8 +153,37 @@ data class RenderPlayer(
     /** Restzeit Turbo-Schuh in Sekunden (0 = keiner). */
     val turboLeft: Double = 0.0,
     /** Restzeit Doppelpunkte in Sekunden (0 = keine). */
-    val doublePointsLeft: Double = 0.0
+    val doublePointsLeft: Double = 0.0,
+    /** Getragenes besonderes Item (Naschen, goldener Ring). */
+    val carriedTreat: SnackKind? = null
 )
+
+/** Leckerei, wie die Arena sie zeichnet (Training + LAN). */
+data class RenderSnack(
+    val id: Int,
+    val pos: Vec2,
+    val kind: SnackKind,
+    val remainingSeconds: Double,
+    val dropped: Boolean = false
+) {
+    companion object {
+        fun fromField(snack: FieldSnack, now: Double): RenderSnack =
+            RenderSnack(
+                snack.id, snack.pos, snack.kind,
+                snack.remainingSeconds(now), snack.dropped
+            )
+    }
+}
+
+/** Punkte-Popup über einer Figur (Naschen, steigt + verblasst). */
+data class ScorePopup(
+    val pos: Vec2,
+    val text: String,
+    val startSeconds: Double,
+    val targetId: Int = -1
+) {
+    fun isDone(now: Double): Boolean = now - startSeconds > 0.95
+}
 
 /** Power-up-Sternchen, wie die Arena es zeichnet (Training + LAN). */
 data class RenderPowerUp(
@@ -174,6 +214,9 @@ fun GameScreen(
     /** Eltern-Timer für die Kopfzeile, falls aktiv (v0.7.4). */
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
+    /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
+    cameraMode: CameraMode = CameraMode.DEFAULT,
+    onToggleCamera: (() -> Unit)? = null,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -202,6 +245,10 @@ fun GameScreen(
     // Laufende Modifier-Animationen (Sternchen/Schild-Abpraller).
     var modifierBursts by remember {
         mutableStateOf<List<ModifierBurst>>(emptyList())
+    }
+    // Punkte-Popups vom Naschen.
+    var scorePopups by remember {
+        mutableStateOf<List<ScorePopup>>(emptyList())
     }
     // Zustandsübergänge für Freimal-/Schrumpf-Sounds (nur eigene
     // Figur, dosiert): null = noch nicht beobachtet.
@@ -400,11 +447,74 @@ fun GameScreen(
                                 )
                             }
 
+                            is GameEvent.SnackEaten -> {
+                                val eater =
+                                    game.playerById(event.playerId)
+                                if (eater != null) {
+                                    scorePopups = scorePopups +
+                                        ScorePopup(
+                                            pos = eater.pos,
+                                            text = "+${event.points.toInt()} " +
+                                                event.kind.emoji,
+                                            startSeconds = game.time,
+                                            targetId = eater.id
+                                        )
+                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID, 0
+                                )
+                            }
+
+                            is GameEvent.TreatPickedUp -> {
+                                val carrier =
+                                    game.playerById(event.playerId)
+                                if (carrier != null) {
+                                    scorePopups = scorePopups +
+                                        ScorePopup(
+                                            pos = carrier.pos,
+                                            text = "+${event.points.toInt()} " +
+                                                event.kind.emoji,
+                                            startSeconds = game.time,
+                                            targetId = carrier.id
+                                        )
+                                    modifierBursts = modifierBursts +
+                                        ModifierBurst(
+                                            pos = carrier.pos,
+                                            emoji = event.kind.emoji,
+                                            startSeconds = game.time,
+                                            targetId = carrier.id
+                                        )
+                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID, 0
+                                )
+                            }
+
+                            is GameEvent.TreatDropped -> {
+                                val loser =
+                                    game.playerById(event.playerId)
+                                if (loser != null) {
+                                    modifierBursts = modifierBursts +
+                                        ModifierBurst(
+                                            pos = loser.pos,
+                                            emoji = event.kind.emoji,
+                                            startSeconds = game.time,
+                                            targetId = loser.id
+                                        )
+                                }
+                                feedback?.onGameEvent(
+                                    event, HUMAN_ID, 0
+                                )
+                            }
+
                             GameEvent.RoundOver -> Unit
                         }
                     }
                     effects = effects.filter { !it.isDone(game.time) }
                     modifierBursts = modifierBursts.filter {
+                        !it.isDone(game.time)
+                    }
+                    scorePopups = scorePopups.filter {
                         !it.isDone(game.time)
                     }
                     // Freimal betreten/verlassen + Schrumpf-Start
@@ -509,6 +619,8 @@ fun GameScreen(
         },
         parentTimerText = parentTimerText,
         parentTimerAlert = parentTimerAlert,
+        cameraMode = cameraMode,
+        onToggleCamera = onToggleCamera,
         hud = {
             // Kompakte Kopfzeile (v0.7.4): Restzeit + Platz
             // in einer Zeile, bricht auf schmalen Displays
@@ -571,7 +683,8 @@ fun GameScreen(
                     player.islandCooldownLeft(game.time),
                 hasShield = player.hasShield,
                 turboLeft = player.turboLeft(game.time),
-                doublePointsLeft = player.doublePointsLeft(game.time)
+                doublePointsLeft = player.doublePointsLeft(game.time),
+                carriedTreat = player.carriedTreat
             )
         },
         fieldRadius = game.fieldRadius,
@@ -587,6 +700,11 @@ fun GameScreen(
             )
         },
         modifierBursts = modifierBursts,
+        snacks = game.snacks.map {
+            RenderSnack.fromField(it, game.time)
+        },
+        scorePopups = scorePopups,
+        cameraMode = cameraMode,
         time = game.time,
         mode = mode,
         effects = effects,
@@ -728,7 +846,12 @@ fun ArenaCanvas(
     obstacles: List<Obstacle> = emptyList(),
     powerUp: RenderPowerUp? = null,
     modifierBursts: List<ModifierBurst> = emptyList(),
-    burstTime: Double = effectTime
+    burstTime: Double = effectTime,
+    /** Leckereien auf dem Feld (Naschen 🍓). */
+    snacks: List<RenderSnack> = emptyList(),
+    scorePopups: List<ScorePopup> = emptyList(),
+    /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
+    cameraMode: CameraMode = CameraMode.DEFAULT
 ) {
     // Anzeige-Radius: Basis (ohne Schrumpfen), nie kleiner als
     // der aktuelle – alter Host ohne Basisradius zoomt wie früher.
@@ -742,6 +865,43 @@ fun ArenaCanvas(
     val onTouchInputState = rememberUpdatedState(onTouchInput)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
+    // Kamera-Mitte (Nah dran): fährt sanft hinter der eigenen
+    // Figur her, eigener Bild-Takt gegen Ruckeln.
+    var cameraCenter by remember { mutableStateOf<Vec2?>(null) }
+    var lastCameraFrame by remember { mutableStateOf(0L) }
+    val playersState = rememberUpdatedState(players)
+    LaunchedEffect(cameraMode) {
+        // Moduswechsel: sofort einrasten statt quer zu fahren.
+        cameraCenter = null
+        lastCameraFrame = 0L
+    }
+    LaunchedEffect(cameraMode, ownId) {
+        if (cameraMode == CameraMode.CLOSE) {
+            while (true) {
+                withFrameNanos { frame ->
+                    val own = playersState.value
+                        .firstOrNull { it.id == ownId }
+                    if (own != null) {
+                        val current = cameraCenter
+                        cameraCenter = if (current == null ||
+                            lastCameraFrame == 0L
+                        ) {
+                            own.pos
+                        } else {
+                            val dt = ((frame - lastCameraFrame) /
+                                1_000_000_000.0).coerceIn(0.0, 0.1)
+                            CameraLogic.smoothCenter(
+                                current, own.pos, dt
+                            )
+                        }
+                        lastCameraFrame = frame
+                    }
+                }
+            }
+        }
+    }
+    val cameraCenterState = rememberUpdatedState(cameraCenter)
+    val cameraModeState = rememberUpdatedState(cameraMode)
     // Feste Blümchen-Deko auf der Wiese (deterministisch).
     val flowers = remember {
         val random = Random(42)
@@ -766,14 +926,17 @@ fun ArenaCanvas(
                     var pressed = true
                     var position = down.position
                     while (pressed) {
-                        val scale = (min(size.width, size.height) / 2f) /
-                            (displayRadiusState.value.toFloat() * 1.02f)
-                        val center = Offset(size.width / 2f, size.height / 2f)
                         val ownPos = ownPosState.value
-                        val ownPx = Offset(
-                            center.x + ownPos.x.toFloat() * scale,
-                            center.y + ownPos.y.toFloat() * scale
+                        val view = CameraLogic.viewFor(
+                            mode = cameraModeState.value,
+                            ownPos = cameraCenterState.value
+                                ?: ownPos,
+                            baseFieldRadius =
+                                displayRadiusState.value,
+                            screenWidthPx = size.width.toDouble(),
+                            screenHeightPx = size.height.toDouble()
                         )
+                        val ownPx = view.worldToScreen(ownPos).toOffset()
                         val delta = position - ownPx
                         val full = min(size.width, size.height) * 0.22f
                         onTouchInputState.value(
@@ -796,14 +959,33 @@ fun ArenaCanvas(
             }
         }
     ) {
-        val scale = (min(size.width, size.height) / 2f) /
-            (displayRadius.toFloat() * 1.02f)
-        val center = Offset(size.width / 2f, size.height / 2f)
+        // Kamera (v0.9.0): Totale wie bisher, Nah dran zoomt
+        // auf die eigene Figur und fährt mit. Alle Koordinaten
+        // laufen über diese Sicht; Simulation unverändert.
+        val ownPos = players.firstOrNull { it.id == ownId }?.pos
+            ?: Vec2.ZERO
+        val view = CameraLogic.viewFor(
+            mode = cameraMode,
+            ownPos = cameraCenter ?: ownPos,
+            baseFieldRadius = displayRadius,
+            screenWidthPx = size.width.toDouble(),
+            screenHeightPx = size.height.toDouble()
+        )
+        val scale = view.scale.toFloat()
+        val center = view.worldToScreen(Vec2.ZERO).toOffset()
         val fieldPx = fieldRadius.toFloat() * scale
         val displayPx = displayRadius.toFloat() * scale
 
-        fun toPx(pos: Vec2): Offset =
-            Offset(center.x + pos.x.toFloat() * scale, center.y + pos.y.toFloat() * scale)
+        fun toPx(pos: Vec2): Offset = view.worldToScreen(pos).toOffset()
+
+        // Nah dran: außerhalb der Arena dunkler, damit der
+        // Arena-Rand im Ausschnitt klar erkennbar bleibt.
+        if (cameraMode == CameraMode.CLOSE) {
+            drawRect(
+                color = Color(0xFF3E6B4F).copy(alpha = 0.55f),
+                size = size
+            )
+        }
 
         // Wiese: weiche Farbfläche mit Ringen und hellem Rand-Glanz.
         // Immer in Basisgröße – das Schrumpfen legt danach eine
@@ -836,6 +1018,11 @@ fun ArenaCanvas(
 
         val flowerColors = listOf(Color(0xFFFFAFCC), Color(0xFFFFD93D), Color.White)
         flowers.forEach { (pos, colorIndex) ->
+            if (cameraMode == CameraMode.CLOSE &&
+                !view.isVisible(pos * displayRadius, marginPx = 40.0)
+            ) {
+                return@forEach
+            }
             val px = toPx(pos * displayRadius)
             // Blümchen mit fünf Blütenblättern, dezent.
             for (petal in 0 until 5) {
@@ -986,8 +1173,26 @@ fun ArenaCanvas(
             )
         }
 
+        // Leckereien (Naschen 🍓) unter den Figuren.
+        for (snack in snacks) {
+            if (cameraMode == CameraMode.CLOSE &&
+                !view.isVisible(snack.pos, marginPx = 60.0)
+            ) {
+                continue
+            }
+            drawSnack(
+                snack, { pos -> toPx(pos) }, scale, time,
+                density, textMeasurer
+            )
+        }
+
         // Von hinten nach vorne zeichnen (y-Reihenfolge).
         players.sortedBy { it.pos.y }.forEach { player ->
+            if (cameraMode == CameraMode.CLOSE &&
+                !view.isVisible(player.pos, marginPx = 160.0)
+            ) {
+                return@forEach
+            }
             // Effekt-Wirkung auf die gefangene Figur (Wackeln bei
             // 💣, Umarmungs-Druck bei 💖, Eis-Schleier bei ❄️).
             val effectFrame = effects
@@ -1103,6 +1308,24 @@ fun ArenaCanvas(
                     color = Color(0xFFFFE082).copy(alpha = 0.35f),
                     radius = playerPx * 1.28f * pulse,
                     center = px
+                )
+            }
+
+            // Naschen: Item-Träger mit goldenem Doppel-Ring,
+            // für alle sichtbar (klauen lohnt sich!).
+            if (player.carriedTreat != null) {
+                val pulse = 1f + (sin(time * 7.0) * 0.07).toFloat()
+                drawCircle(
+                    color = Color(0xFFFFB703).copy(alpha = 0.95f),
+                    radius = playerPx * 1.44f * pulse,
+                    center = px,
+                    style = Stroke(width = 6f)
+                )
+                drawCircle(
+                    color = Color(0xFFFFE29A).copy(alpha = 0.85f),
+                    radius = playerPx * 1.60f * pulse,
+                    center = px,
+                    style = Stroke(width = 3f)
                 )
             }
 
@@ -1249,6 +1472,10 @@ fun ArenaCanvas(
                             Color(0xFFFFF3D6)
                     )
                 }
+                // Getragenes besonderes Item als Badge.
+                player.carriedTreat?.let { treat ->
+                    add(treat.emoji to Color(0xFFFFE29A))
+                }
             }
             var badgesTopY = nameTopLeft.y
             if (badges.isNotEmpty()) {
@@ -1362,6 +1589,54 @@ fun ArenaCanvas(
             toPx = { pos -> toPx(pos) },
             playerPositions = players.associate { it.id to it.pos }
         )
+
+        // Punkte-Popups vom Naschen steigen auf + verblassen.
+        for (popup in scorePopups) {
+            val age = (time - popup.startSeconds).coerceAtLeast(0.0)
+            val anchor = players.firstOrNull {
+                it.id == popup.targetId
+            }?.pos ?: popup.pos
+            if (cameraMode == CameraMode.CLOSE &&
+                !view.isVisible(anchor, marginPx = 90.0)
+            ) {
+                continue
+            }
+            val alpha = (1.0 - age / 0.95).coerceIn(0.0, 1.0)
+                .toFloat()
+            val base = toPx(anchor)
+            val layout = textMeasurer.measure(
+                AnnotatedString(popup.text),
+                TextStyle(
+                    fontSize = (playerPx / density * 0.95f).sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF2E7D4F).copy(alpha = alpha),
+                    shadow = Shadow(
+                        color = Color.White.copy(alpha = alpha),
+                        offset = Offset(1.5f, 1.5f),
+                        blurRadius = 2f
+                    )
+                )
+            )
+            drawText(
+                layout,
+                topLeft = Offset(
+                    base.x - layout.size.width / 2f,
+                    base.y - playerPx * 2.5f -
+                        (age * playerPx * 1.1).toFloat()
+                )
+            )
+        }
+
+        // Orientierung im Zoom: Minimap + Rand-Pfeile.
+        if (cameraMode == CameraMode.CLOSE) {
+            drawMinimap(
+                players, snacks, ownId, displayRadius, density,
+                textMeasurer
+            )
+            drawEdgeArrows(
+                players, view, ownId, time, density, textMeasurer
+            )
+        }
     }
 }
 
@@ -1914,6 +2189,260 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFieldPowerUp(
     }
 }
 
+/**
+ * Leckerei auf dem Feld (Naschen 🍓): Emoji mit Schatten,
+ * besondere Items größer mit goldenem Leuchten + Pulsieren,
+ * kurz vor dem Verschwinden verblassend.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSnack(
+    snack: RenderSnack,
+    toPx: (Vec2) -> Offset,
+    scale: Float,
+    time: Double,
+    density: Float,
+    textMeasurer: TextMeasurer
+) {
+    val center = toPx(snack.pos)
+    val special = snack.kind.special
+    val pulse = if (special) {
+        1f + (sin(time * 5.5) * 0.10).toFloat()
+    } else {
+        1f + (sin(time * 3.0 + snack.id) * 0.04).toFloat()
+    }
+    val radius = Balance.PLAYER_RADIUS.toFloat() * scale *
+        (if (special) 0.95f else 0.55f) * pulse
+    val alpha = (snack.remainingSeconds / 2.0)
+        .coerceIn(0.25, 1.0).toFloat()
+    // Schatten + bei besonderen Items goldenes Leuchten.
+    drawOval(
+        color = Color.Black.copy(alpha = 0.16f * alpha),
+        topLeft = Offset(
+            center.x - radius * 0.75f,
+            center.y + radius * 0.70f
+        ),
+        size = Size(radius * 1.5f, radius * 0.36f)
+    )
+    if (special) {
+        drawCircle(
+            color = Color(0xFFFFD93D).copy(
+                alpha = (0.34 + 0.12 * sin(time * 5.5)).toFloat() *
+                    alpha
+            ),
+            radius = radius * 1.55f,
+            center = center
+        )
+        drawCircle(
+            color = Color(0xFFFFB703).copy(alpha = 0.9f * alpha),
+            radius = radius * 1.28f,
+            center = center,
+            style = Stroke(width = 4f)
+        )
+        // Gefallenes Item: Klau-Hinweis (5 Punkte).
+        if (snack.dropped) {
+            val hint = textMeasurer.measure(
+                AnnotatedString("+5"),
+                TextStyle(
+                    fontSize = (radius / density * 0.72f).sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFFB26A00).copy(alpha = alpha)
+                )
+            )
+            drawText(
+                hint,
+                topLeft = Offset(
+                    center.x - hint.size.width / 2f,
+                    center.y - radius * 2.15f
+                )
+            )
+        }
+    }
+    val layout = textMeasurer.measure(
+        AnnotatedString(snack.kind.emoji),
+        TextStyle(
+            fontSize = (radius * 2f / density * 0.92f).sp,
+            color = Color.Black.copy(alpha = alpha)
+        )
+    )
+    drawText(
+        layout,
+        topLeft = Offset(
+            center.x - layout.size.width / 2f,
+            center.y - layout.size.height / 2f
+        )
+    )
+}
+
+/**
+ * Minimap im Zoom (v0.9.0): kompakt oben links in der Arena,
+ * verdeckt keine Steuerung. Alle Spieler als Punkte in ihrer
+ * Farbe, Fänger/Bombe rot umringt, Item-Träger golden,
+ * eigene Figur weiß umringt + größer. Besonderes Item auf
+ * dem Feld als goldener Stern-Punkt.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMinimap(
+    players: List<RenderPlayer>,
+    snacks: List<RenderSnack>,
+    ownId: Int,
+    baseRadius: Double,
+    density: Float,
+    textMeasurer: TextMeasurer
+) {
+    val mapSize = (min(size.width, size.height) * 0.24f)
+        .coerceIn(64f * density, 120f * density)
+    val origin = Offset(10f * density, 10f * density)
+    val corner = CornerRadius(14f * density, 14f * density)
+    drawRoundRect(
+        color = Color(0xFF2F5233).copy(alpha = 0.72f),
+        topLeft = origin,
+        size = Size(mapSize, mapSize),
+        cornerRadius = corner
+    )
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.85f),
+        topLeft = origin,
+        size = Size(mapSize, mapSize),
+        cornerRadius = corner,
+        style = Stroke(width = 2f)
+    )
+    val mapCenter = Offset(
+        origin.x + mapSize / 2f, origin.y + mapSize / 2f
+    )
+    // Arena-Kreis in der Minimap.
+    drawCircle(
+        color = Color(0xFFB8E4C0).copy(alpha = 0.30f),
+        radius = mapSize / 2f - 3f * density,
+        center = mapCenter
+    )
+    fun mapPx(world: Vec2): Offset {
+        val fraction = CameraLogic.minimapFraction(
+            world, baseRadius
+        )
+        return Offset(
+            origin.x + (fraction.x * mapSize).toFloat(),
+            origin.y + (fraction.y * mapSize).toFloat()
+        )
+    }
+    // Besonderes Item auf dem Feld: goldener Punkt + ✨.
+    snacks.firstOrNull { it.kind.special }?.let { treat ->
+        val pos = mapPx(treat.pos)
+        drawCircle(Color(0xFFFFD93D), 5f * density, pos)
+        val layout = textMeasurer.measure(
+            AnnotatedString("✨"),
+            TextStyle(fontSize = 9.sp)
+        )
+        drawText(
+            layout,
+            topLeft = Offset(
+                pos.x - layout.size.width / 2f,
+                pos.y - layout.size.height - 2f
+            )
+        )
+    }
+    for (player in players) {
+        val pos = mapPx(player.pos)
+        val own = player.id == ownId
+        val dotRadius = (if (own) 5.5f else 4.2f) * density
+        drawCircle(
+            color = Color(player.figure.bodyColorArgb),
+            radius = dotRadius,
+            center = pos
+        )
+        val ring = when {
+            own -> Color.White
+            player.carriedTreat != null -> Color(0xFFFFB703)
+            player.role == Role.CATCHER ||
+                player.role == Role.BOMB -> Color(0xFFE63946)
+            player.role == Role.CROWN -> Color(0xFFFFD93D)
+            else -> null
+        }
+        if (ring != null) {
+            drawCircle(
+                color = ring,
+                radius = dotRadius + 2.2f * density,
+                center = pos,
+                style = Stroke(width = 2.4f * density)
+            )
+        }
+    }
+}
+
+/**
+ * Rand-Pfeile im Zoom (v0.9.0): zeigen zu Fängern/Bombe
+ * (rot, mit Rollen-Emoji) und Item-Trägern (golden) außerhalb
+ * des Bildes, damit man nicht blind in sie hineinläuft.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEdgeArrows(
+    players: List<RenderPlayer>,
+    view: CameraView,
+    ownId: Int,
+    time: Double,
+    density: Float,
+    textMeasurer: TextMeasurer
+) {
+    val targets = players.filter { player ->
+        player.id != ownId &&
+            (player.role == Role.CATCHER ||
+                player.role == Role.BOMB ||
+                player.carriedTreat != null)
+    }
+    for (target in targets) {
+        val indicator = CameraLogic.edgeIndicator(
+            view, target.pos, insetPx = 34.0 * density
+        ) ?: continue
+        val pos = indicator.screenPos.toOffset()
+        val treatCarrier = target.carriedTreat != null &&
+            target.role != Role.CATCHER && target.role != Role.BOMB
+        val color = if (treatCarrier) {
+            Color(0xFFFFB703)
+        } else {
+            Color(0xFFE63946)
+        }
+        val pulse = 1f + (sin(time * 6.0) * 0.08).toFloat()
+        val radius = 17f * density * pulse
+        // Pfeil-Dreieck in Zielrichtung.
+        val angle = indicator.angleRad
+        val tip = Offset(
+            pos.x + (cos(angle) * radius * 1.25f).toFloat(),
+            pos.y + (sin(angle) * radius * 1.25f).toFloat()
+        )
+        val leftAngle = angle + 2.55
+        val rightAngle = angle - 2.55
+        val arrow = Path().apply {
+            moveTo(tip.x, tip.y)
+            lineTo(
+                pos.x + (cos(leftAngle) * radius).toFloat(),
+                pos.y + (sin(leftAngle) * radius).toFloat()
+            )
+            lineTo(
+                pos.x + (cos(rightAngle) * radius).toFloat(),
+                pos.y + (sin(rightAngle) * radius).toFloat()
+            )
+            close()
+        }
+        drawCircle(
+            color = Color.White.copy(alpha = 0.92f),
+            radius = radius * 0.92f,
+            center = pos
+        )
+        drawPath(arrow, color.copy(alpha = 0.92f))
+        val emoji = target.carriedTreat?.emoji ?: when (target.role) {
+            Role.BOMB -> "💣"
+            else -> "🏃"
+        }
+        val layout = textMeasurer.measure(
+            AnnotatedString(emoji),
+            TextStyle(fontSize = 13.sp)
+        )
+        drawText(
+            layout,
+            topLeft = Offset(
+                pos.x - layout.size.width / 2f,
+                pos.y - layout.size.height / 2f
+            )
+        )
+    }
+}
+
 /** Ein Eintrag auf dem Podium (Bot-Spiel wie LAN). */
 data class ResultEntry(
     val name: String,
@@ -1929,7 +2458,12 @@ data class ResultEntry(
     val crownSteals: Int = 0,
     val bombPasses: Int = 0,
     val bombExplosions: Int = 0,
-    val dashes: Int = 0
+    val dashes: Int = 0,
+    /** Naschen-Statistik (v0.9.0). */
+    val snacksEaten: Int = 0,
+    val snackPoints: Double = 0.0,
+    val treatsCollected: Int = 0,
+    val treatsStolen: Int = 0
 )
 
 @Composable
@@ -1948,16 +2482,27 @@ fun ResultScreen(
             ResultEntry(
                 player.name, player.figure, player.score,
                 player.id == HUMAN_ID,
-                detail = crownDetail(
-                    game.modeType, player.crownSeconds, player.crownSteals
-                ),
+                detail = listOfNotNull(
+                    crownDetail(
+                        game.modeType, player.crownSeconds,
+                        player.crownSteals
+                    ),
+                    snackDetail(
+                        player.snacksEaten, player.snackPoints,
+                        player.treatsCollected, player.treatsStolen
+                    )
+                ).joinToString(" · ").ifEmpty { null },
                 catches = player.catches,
                 frees = player.frees,
                 crownSeconds = player.crownSeconds,
                 crownSteals = player.crownSteals,
                 bombPasses = player.bombPasses,
                 bombExplosions = player.bombExplosions,
-                dashes = player.dashes
+                dashes = player.dashes,
+                snacksEaten = player.snacksEaten,
+                snackPoints = player.snackPoints,
+                treatsCollected = player.treatsCollected,
+                treatsStolen = player.treatsStolen
             )
         },
         mode = game.modeType,
@@ -2021,7 +2566,9 @@ fun ResultScreen(
                     crownSteals = it.crownSteals,
                     bombPasses = it.bombPasses,
                     bombExplosions = it.bombExplosions,
-                    dashes = it.dashes
+                    dashes = it.dashes,
+                    snacksEaten = it.snacksEaten,
+                    treatsCollected = it.treatsCollected
                 )
             },
             mode
@@ -2047,6 +2594,9 @@ fun ResultScreen(
                     bombPasses = own.bombPasses,
                     bombExplosions = own.bombExplosions,
                     dashes = own.dashes,
+                    snacksEaten = own.snacksEaten,
+                    treatsCollected = own.treatsCollected,
+                    treatsStolen = own.treatsStolen,
                     won = humanRank == 1,
                     party = partyRound > 0
                 )
@@ -2292,4 +2842,23 @@ fun crownDetail(
     "👑 ${crownSeconds.toInt()} s Krone · $crownSteals× geklaut"
 } else {
     null
+}
+
+/** Naschen-Statistik fürs Podium (v0.9.0, null ohne Naschen). */
+fun snackDetail(
+    snacksEaten: Int,
+    snackPoints: Double,
+    treatsCollected: Int,
+    treatsStolen: Int
+): String? {
+    if (snacksEaten <= 0) return null
+    return buildString {
+        append("🍓 $snacksEaten genascht (+${snackPoints.toInt()})")
+        if (treatsCollected > 0) {
+            append(" · ✨ ${treatsCollected}× Item")
+            if (treatsStolen > 0) {
+                append(" ($treatsStolen geklaut 🦝)")
+            }
+        }
+    }
 }

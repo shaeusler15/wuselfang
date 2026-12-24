@@ -74,9 +74,9 @@ class ModifierTest {
         assertEquals(ModifierSettings.NONE, ModifierSettings())
         assertFalse(ModifierSettings.NONE.anyEnabled)
         assertTrue(ModifierSettings.ALL.anyEnabled)
-        assertEquals(15, ModifierSettings.ALL.toMask())
-        // Alle 16 Kombinationen überleben die Maske.
-        for (mask in 0..15) {
+        assertEquals(31, ModifierSettings.ALL.toMask())
+        // Alle 32 Kombinationen überleben die Maske.
+        for (mask in 0..31) {
             assertEquals(mask, ModifierSettings.fromMask(mask).toMask())
         }
         // Fehlend/negativ = keine Modifier (alter Host/Client).

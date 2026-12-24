@@ -145,7 +145,7 @@ die Arena im Fokus steht).
 
 ## 🎁 Extras (Spiel-Modifier)
 
-Vier Extras lassen sich in den Spiel-Einstellungen einzeln dazuschalten
+Fünf Extras lassen sich in den Spiel-Einstellungen einzeln dazuschalten
 und mit jedem Modus kombinieren – auch im Party-Mix. Der Host wählt,
 alle sehen die Auswahl in der Lobby und oben im Spiel.
 
@@ -161,6 +161,28 @@ alle sehen die Auswahl in der Lobby und oben im Spiel.
   einsammelt, bekommt zufällig einen Turbo-Schuh 👟 (5 Sekunden
   schneller), ein Schutzschild 🛡️ (der nächste Fang prallt ab) oder
   Doppelpunkte ✨ für 10 Sekunden.
+- **Naschen 🍓** – Wie bei slither.io liegen überall Leckereien:
+  Beeren 🍓 (1 Punkt), Äpfel 🍎 (2) und Kekse 🍪 (3) spawnen laufend
+  einzeln und in kleinen Häufchen – einfach darüberlaufen! Selten
+  gibt es eine Goldbeere ✨ oder Torte 🎂 für 10 Punkte. Die trägt
+  man dann sichtbar mit goldenem Ring – wird man gefangen oder
+  berührt, fällt sie zu Boden und andere können sie klauen
+  (5 Punkte). Punkte gibt es sofort beim Aufheben, Verlieren kostet
+  keine. Bots naschen mit, auf dem Podium steht, wer wie viel
+  genascht hat, und im Stickeralbum warten Nasch-Sticker.
+
+## 📷 Kamera: Totale oder Nah dran
+
+Jeder Spieler stellt seine Kamera selbst ein
+(**Einstellungen → Kamera**, oder mitten im Spiel über den kleinen
+Kamera-Knopf unten in der Mitte): **Totale 🗺️** zeigt die ganze
+Arena wie bisher. **Nah dran 🔍** zoomt wie bei slither.io auf die
+eigene Figur, die Kamera fährt sanft mit und die Figuren sind groß –
+gerade auf kleinen Displays. Damit man sich nicht verirrt, gibt es
+eine **Minimap** oben links in der Arena (alle Spieler als Punkte,
+Fänger rot, Item-Träger golden, du weiß umringt) und **Rand-Pfeile**
+zu Fängern und Item-Trägern außerhalb des Bildes. Die Einstellung
+gilt nur für dein Handy, alle anderen sehen ihre eigene Ansicht.
 
 ## 👨‍👩‍👧 Eltern-Modus (optional)
 

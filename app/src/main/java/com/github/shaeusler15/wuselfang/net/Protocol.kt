@@ -16,6 +16,7 @@ import com.github.shaeusler15.wuselfang.core.ObstacleKind
 import com.github.shaeusler15.wuselfang.core.PowerUpKind
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.SafeIsland
+import com.github.shaeusler15.wuselfang.core.SnackKind
 import com.github.shaeusler15.wuselfang.core.Vec2
 import java.util.Base64
 import java.util.Locale
@@ -87,7 +88,19 @@ object Protocol {
         /** Restzeit Doppelpunkte in Sekunden (0 = keine). */
         val doublePointsLeft: Double = 0.0,
         /** Schutzschild bereit (alter Host: false). */
-        val hasShield: Boolean = false
+        val hasShield: Boolean = false,
+        /** Getragenes besonderes Item (Naschen, alter Host: null). */
+        val carriedTreat: SnackKind? = null
+    )
+
+    /** Leckerei im Snapshot (Naschen, alter Host: keine). */
+    data class SnackSnapshot(
+        val id: Int,
+        val pos: Vec2,
+        val kind: SnackKind,
+        val remainingSeconds: Double,
+        /** Gefallenes Item (klaubar, 5 Punkte). */
+        val dropped: Boolean = false
     )
 
     /** Power-up-Sternchen im Snapshot (Position, Art, Restzeit). */
@@ -112,7 +125,9 @@ object Protocol {
         /** Hindernisse (leer = keine/alter Host). */
         val obstacles: List<Obstacle> = emptyList(),
         /** Aktuelles Sternchen (null = keins da). */
-        val powerUp: PowerUpSnapshot? = null
+        val powerUp: PowerUpSnapshot? = null,
+        /** Leckereien auf dem Feld (Naschen, leer = keine). */
+        val snacks: List<SnackSnapshot> = emptyList()
     )
 
     data class RankEntry(
@@ -126,7 +141,12 @@ object Protocol {
         val frees: Int = 0,
         val bombPasses: Int = 0,
         val bombExplosions: Int = 0,
-        val dashes: Int = 0
+        val dashes: Int = 0,
+        /** Naschen-Statistik (v0.9.0, optional). */
+        val snacksEaten: Int = 0,
+        val snackPoints: Double = 0.0,
+        val treatsCollected: Int = 0,
+        val treatsStolen: Int = 0
     )
 
     sealed interface Message {
@@ -208,6 +228,27 @@ object Protocol {
             val victimId: Int
         ) : Message
 
+        /** Leckerei genascht (alter Client ignoriert die Zeile). */
+        data class SnackEaten(
+            val playerId: Int,
+            val kind: SnackKind,
+            val points: Double
+        ) : Message
+
+        /** Besonderes Item aufgehoben (alter Client ignoriert). */
+        data class TreatPickedUp(
+            val playerId: Int,
+            val kind: SnackKind,
+            val points: Double,
+            val stolen: Boolean
+        ) : Message
+
+        /** Besonderes Item verloren (alter Client ignoriert). */
+        data class TreatDropped(
+            val playerId: Int,
+            val kind: SnackKind
+        ) : Message
+
         data class End(
             val ranking: List<RankEntry>,
             val endReason: EndReason = EndReason.TIME_UP,
@@ -278,7 +319,10 @@ object Protocol {
                     fmt(p.islandCooldownLeft.coerceAtLeast(0.0)),
                     fmt(p.turboLeft.coerceAtLeast(0.0)),
                     fmt(p.doublePointsLeft.coerceAtLeast(0.0)),
-                    if (p.hasShield) "1" else "0"
+                    if (p.hasShield) "1" else "0",
+                    // Getragenes Item hinten dran: alter
+                    // Client liest nur bis zum Schild.
+                    (p.carriedTreat?.ordinal ?: -1).toString()
                 ).joinToString(",")
             })
             // Arena-Zusatzfelder: alter Client ignoriert sie.
@@ -287,6 +331,8 @@ object Protocol {
             append('|').append(encodeIsland(s.safeIsland))
             append('|').append(encodeObstacles(s.obstacles))
             append('|').append(encodePowerUp(s.powerUp))
+            // Leckereien hinten dran: alter Client ignoriert sie.
+            append('|').append(encodeSnacks(s.snacks))
         }
 
         is Message.Caught -> "EVENT|CAUGHT|${message.catcherId}|${message.caughtId}"
@@ -307,6 +353,17 @@ object Protocol {
 
         is Message.ShieldBlocked ->
             "EVENT|SHIELD|${message.attackerId}|${message.victimId}"
+
+        is Message.SnackEaten ->
+            "EVENT|SNACK|${message.playerId}|${message.kind.ordinal}" +
+                "|${fmt(message.points)}"
+
+        is Message.TreatPickedUp ->
+            "EVENT|TREAT|${message.playerId}|${message.kind.ordinal}" +
+                "|${fmt(message.points)}|${if (message.stolen) 1 else 0}"
+
+        is Message.TreatDropped ->
+            "EVENT|DROP|${message.playerId}|${message.kind.ordinal}"
 
         is Message.End -> buildString {
             append("END|")
@@ -463,7 +520,17 @@ object Protocol {
                                 turboLeft = decodeSeconds(f.getOrNull(14)),
                                 doublePointsLeft =
                                     decodeSeconds(f.getOrNull(15)),
-                                hasShield = f.getOrNull(16) == "1"
+                                hasShield = f.getOrNull(16) == "1",
+                                // Feld 17 (getragenes Item)
+                                // optional: alter Host = keins.
+                                carriedTreat = f.getOrNull(17)
+                                    ?.toIntOrNull()
+                                    ?.takeIf { it >= 0 }
+                                    ?.let {
+                                        SnackKind.entries
+                                            .getOrNull(it)
+                                    }
+                                    ?.takeIf { it.special }
                             )
                         }
                     }
@@ -489,7 +556,11 @@ object Protocol {
                             obstacles =
                                 decodeObstacles(parts.getOrNull(8)),
                             powerUp =
-                                decodePowerUp(parts.getOrNull(9))
+                                decodePowerUp(parts.getOrNull(9)),
+                            // Feld 10 (Leckereien) optional:
+                            // alter Host = keine.
+                            snacks =
+                                decodeSnacks(parts.getOrNull(10))
                         )
                     )
                 }
@@ -512,6 +583,29 @@ object Protocol {
                         }
                         "SHIELD" -> Message.ShieldBlocked(
                             parts[2].toInt(), parts[3].toInt()
+                        )
+                        "SNACK" -> Message.SnackEaten(
+                            parts[2].toInt(),
+                            SnackKind.fromOrdinal(
+                                parts[3].toIntOrNull()
+                            ),
+                            parts.getOrNull(4)?.toDoubleOrNull()
+                                ?.takeIf { it.isFinite() } ?: 0.0
+                        )
+                        "TREAT" -> Message.TreatPickedUp(
+                            parts[2].toInt(),
+                            SnackKind.fromOrdinal(
+                                parts[3].toIntOrNull()
+                            ),
+                            parts.getOrNull(4)?.toDoubleOrNull()
+                                ?.takeIf { it.isFinite() } ?: 0.0,
+                            stolen = parts.getOrNull(5) == "1"
+                        )
+                        "DROP" -> Message.TreatDropped(
+                            parts[2].toInt(),
+                            SnackKind.fromOrdinal(
+                                parts[3].toIntOrNull()
+                            )
                         )
                         // Unbekannte Events ignorieren (neuerer Host).
                         else -> null
@@ -646,6 +740,46 @@ object Protocol {
         )
     }
 
+    /** Leckereien als "id,art,x,y,rest,gefallen;...", "-" = keine. */
+    private fun encodeSnacks(snacks: List<SnackSnapshot>): String =
+        if (snacks.isEmpty()) {
+            "-"
+        } else {
+            snacks.joinToString(";") { snack ->
+                listOf(
+                    snack.id.toString(),
+                    snack.kind.ordinal.toString(),
+                    fmt(snack.pos.x), fmt(snack.pos.y),
+                    fmt(snack.remainingSeconds.coerceAtLeast(0.0)),
+                    if (snack.dropped) "1" else "0"
+                ).joinToString(",")
+            }
+        }
+
+    private fun decodeSnacks(text: String?): List<SnackSnapshot> {
+        if (text.isNullOrEmpty() || text == "-") return emptyList()
+        // Kaputte Einträge überspringen statt Snapshot zu verlieren.
+        return text.split(";").mapNotNull { entry ->
+            val f = entry.split(",")
+            if (f.size < 5) return@mapNotNull null
+            val id = f[0].toIntOrNull() ?: return@mapNotNull null
+            val kind = f[1].toIntOrNull()
+                ?.let { SnackKind.entries.getOrNull(it) }
+                ?: return@mapNotNull null
+            val x = f[2].toDoubleOrNull()?.takeIf { it.isFinite() }
+                ?: return@mapNotNull null
+            val y = f[3].toDoubleOrNull()?.takeIf { it.isFinite() }
+                ?: return@mapNotNull null
+            SnackSnapshot(
+                id = id,
+                pos = Vec2(x, y),
+                kind = kind,
+                remainingSeconds = decodeSeconds(f[4]),
+                dropped = f.getOrNull(5) == "1"
+            )
+        }
+    }
+
     private fun encodeRankEntry(entry: RankEntry): String = listOf(
         entry.id.toString(),
         fmt(entry.score),
@@ -655,7 +789,11 @@ object Protocol {
         entry.frees.toString(),
         entry.bombPasses.toString(),
         entry.bombExplosions.toString(),
-        entry.dashes.toString()
+        entry.dashes.toString(),
+        entry.snacksEaten.toString(),
+        fmt(entry.snackPoints),
+        entry.treatsCollected.toString(),
+        entry.treatsStolen.toString()
     ).joinToString(",")
 
     private fun decodeRanking(text: String): List<RankEntry>? {
@@ -672,7 +810,11 @@ object Protocol {
                 frees = f.getOrNull(5)?.toIntOrNull() ?: 0,
                 bombPasses = f.getOrNull(6)?.toIntOrNull() ?: 0,
                 bombExplosions = f.getOrNull(7)?.toIntOrNull() ?: 0,
-                dashes = f.getOrNull(8)?.toIntOrNull() ?: 0
+                dashes = f.getOrNull(8)?.toIntOrNull() ?: 0,
+                snacksEaten = f.getOrNull(9)?.toIntOrNull() ?: 0,
+                snackPoints = f.getOrNull(10)?.toDoubleOrNull() ?: 0.0,
+                treatsCollected = f.getOrNull(11)?.toIntOrNull() ?: 0,
+                treatsStolen = f.getOrNull(12)?.toIntOrNull() ?: 0
             )
         }
     }

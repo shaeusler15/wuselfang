@@ -174,7 +174,7 @@ class ModifierProtocolTest {
         val snap = Protocol.decode(
             "SNAP|10.000|80.000|55.000|" +
                 "1,0.000,0.000,0.000,0.000,0,5.000,0,0,0.000" +
-                "|15|kaputt|kaputt|1,2,3,0;kaputt;4,5,6,99|kaputt"
+                "|31|kaputt|kaputt|1,2,3,0;kaputt;4,5,6,99|kaputt"
         ) as Protocol.Message.Snap
         assertEquals(ModifierSettings.ALL, snap.snapshot.modifiers)
         assertEquals(55.0, snap.snapshot.baseFieldRadius, 0.001)
@@ -210,7 +210,7 @@ class ModifierProtocolTest {
             )
         )
         assertTrue(lobbyLine.startsWith("LOBBY|90|2||"))
-        assertTrue(lobbyLine.endsWith("|15"))
+        assertTrue(lobbyLine.endsWith("|31"))
 
         val startLine = Protocol.encode(
             Protocol.Message.Start(

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.ControlMode
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
@@ -76,6 +77,9 @@ fun GameLayout(
     /** Eltern-Timer „⏰ 12:34“, falls im Eltern-Modus aktiv. */
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
+    /** Kamera pro Spieler (v0.9.0), im Spiel umschaltbar. */
+    cameraMode: CameraMode = CameraMode.DEFAULT,
+    onToggleCamera: (() -> Unit)? = null,
     arena: @Composable BoxScope.() -> Unit
 ) {
     val floating = controls.mode == ControlMode.FLOATING
@@ -157,6 +161,7 @@ fun GameLayout(
                     }
                 }
                 ExitPill(exitLabel, onExit)
+                CameraPill(cameraMode, onToggleCamera)
             }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -237,6 +242,7 @@ fun GameLayout(
                     }
                 }
                 ExitPill(exitLabel, onExit)
+                CameraPill(cameraMode, onToggleCamera)
             }
         }
     }
@@ -339,6 +345,39 @@ private fun GameHeader(
                 )
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         )
+    }
+}
+
+/**
+ * Kamera-Knopf (v0.9.0): klein, Daumen-nah über der
+ * Abbrechen-Pille unten in der Mitte, schaltet zwischen
+ * Totale und Nah dran um. Liegt über der Steuer-Ebene,
+ * damit der Floating Joystick ihn nicht schluckt.
+ */
+@Composable
+private fun BoxScope.CameraPill(
+    cameraMode: CameraMode,
+    onToggleCamera: (() -> Unit)?
+) {
+    if (onToggleCamera == null) return
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = 56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.92f))
+            .border(
+                1.5.dp, Color(0xFFB8E4C0), RoundedCornerShape(16.dp)
+            )
+    ) {
+        TextButton(onClick = onToggleCamera) {
+            Text(
+                "Kamera: ${cameraMode.displayName}",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF2E7D4F)
+            )
+        }
     }
 }
 

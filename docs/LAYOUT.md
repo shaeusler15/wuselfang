@@ -57,6 +57,13 @@ entschieden von einer reinen Funktion
   gegenüberliegenden unteren Ecken über der
   Abbrechen/Verlassen-Pille unten in der Mitte zwischen
   den Daumen – nichts überlappt.
+- **Kamera-Knopf** (v0.9.0): kleine Pille unten in der Mitte
+  über der Abbrechen-Pille („Kamera: Totale 🗺️/Nah dran 🔍“),
+  Daumen-nah, über der Steuer-Ebene (Floating Joystick schluckt
+  ihn nicht), verdeckt weder Joystick noch Flitz. Im Zoom
+  sitzt die Minimap kompakt oben links in der Arena
+  (24 % der kleineren Arena-Seite, 64–120 dp), Rand-Pfeile
+  am Arena-Rand – Steuerung/HUD bleiben unverändert.
 - Formular-Aktionen (z. B. „Verbinden“ beim Raumcode,
   PIN-/Aufgaben-Knöpfe) bleiben beim jeweiligen Inhalt,
   damit sie nicht hinter der Tastatur verschwinden.

@@ -45,6 +45,14 @@ enum class GameModifier(
         description = "Alle paar Sekunden erscheint ein Sternchen: " +
             "Turbo-Schuh 👟, Schutzschild 🛡️ oder Doppelpunkte ✨!",
         bit = 8
+    ),
+    SNACKS(
+        label = "Naschen",
+        emoji = "🍓",
+        description = "Leckereien liegen überall: Darüberlaufen " +
+            "gibt Punkte! Goldbeere ✨/Torte 🎂 geben 10 – aber " +
+            "wer dich fängt, lässt sie fallen und kann sie klauen!",
+        bit = 16
     );
 
     val displayName: String get() = "$label $emoji"
@@ -60,16 +68,18 @@ data class ModifierSettings(
     val shrinkingField: Boolean = false,
     val safeIsland: Boolean = false,
     val obstacles: Boolean = false,
-    val powerUps: Boolean = false
+    val powerUps: Boolean = false,
+    val snacks: Boolean = false
 ) {
     val anyEnabled: Boolean
-        get() = shrinkingField || safeIsland || obstacles || powerUps
+        get() = shrinkingField || safeIsland || obstacles || powerUps || snacks
 
     fun isEnabled(modifier: GameModifier): Boolean = when (modifier) {
         GameModifier.SHRINKING_FIELD -> shrinkingField
         GameModifier.SAFE_ISLAND -> safeIsland
         GameModifier.OBSTACLES -> obstacles
         GameModifier.POWER_UPS -> powerUps
+        GameModifier.SNACKS -> snacks
     }
 
     /** Kopie mit einem Modifier an/aus (für Schalter in der UI). */
@@ -79,6 +89,7 @@ data class ModifierSettings(
             GameModifier.SAFE_ISLAND -> copy(safeIsland = enabled)
             GameModifier.OBSTACLES -> copy(obstacles = enabled)
             GameModifier.POWER_UPS -> copy(powerUps = enabled)
+            GameModifier.SNACKS -> copy(snacks = enabled)
         }
 
     fun toggled(modifier: GameModifier): ModifierSettings =
@@ -94,6 +105,7 @@ data class ModifierSettings(
         if (safeIsland) mask = mask or GameModifier.SAFE_ISLAND.bit
         if (obstacles) mask = mask or GameModifier.OBSTACLES.bit
         if (powerUps) mask = mask or GameModifier.POWER_UPS.bit
+        if (snacks) mask = mask or GameModifier.SNACKS.bit
         return mask
     }
 
@@ -103,7 +115,8 @@ data class ModifierSettings(
             shrinkingField = true,
             safeIsland = true,
             obstacles = true,
-            powerUps = true
+            powerUps = true,
+            snacks = true
         )
 
         /**
@@ -118,7 +131,8 @@ data class ModifierSettings(
                     mask and GameModifier.SHRINKING_FIELD.bit != 0,
                 safeIsland = mask and GameModifier.SAFE_ISLAND.bit != 0,
                 obstacles = mask and GameModifier.OBSTACLES.bit != 0,
-                powerUps = mask and GameModifier.POWER_UPS.bit != 0
+                powerUps = mask and GameModifier.POWER_UPS.bit != 0,
+                snacks = mask and GameModifier.SNACKS.bit != 0
             )
         }
     }

@@ -116,6 +116,24 @@ fun FeedbackPlayer.onNetEffect(
         )
         NetEffectKind.SHIELD ->
             GameEvent.ShieldBlocked(event.actorId, event.targetId)
+        NetEffectKind.SNACK -> GameEvent.SnackEaten(
+            event.actorId,
+            event.snackKind
+                ?: com.github.shaeusler15.wuselfang.core.SnackKind.BERRY,
+            event.points
+        )
+        NetEffectKind.TREAT -> GameEvent.TreatPickedUp(
+            event.actorId,
+            event.snackKind
+                ?: com.github.shaeusler15.wuselfang.core.SnackKind.CAKE,
+            event.points,
+            event.stolen
+        )
+        NetEffectKind.TREAT_DROP -> GameEvent.TreatDropped(
+            event.actorId,
+            event.snackKind
+                ?: com.github.shaeusler15.wuselfang.core.SnackKind.CAKE
+        )
     }
     onGameEvent(gameEvent, ownId, actorEffectIndex)
 }

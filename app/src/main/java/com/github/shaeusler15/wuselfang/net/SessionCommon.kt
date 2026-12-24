@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang.net
 
 import com.github.shaeusler15.wuselfang.core.PowerUpKind
+import com.github.shaeusler15.wuselfang.core.SnackKind
 
 import java.io.BufferedReader
 import java.io.BufferedWriter
@@ -25,7 +26,13 @@ enum class NetEffectKind {
     /** Power-up eingesammelt ([NetEffectEvent.powerUpKind]). */
     POWERUP,
     /** Schutzschild hat einen Fang o. ä. abgeprallt. */
-    SHIELD
+    SHIELD,
+    /** Leckerei genascht ([NetEffectEvent.snackKind]). */
+    SNACK,
+    /** Besonderes Item aufgehoben. */
+    TREAT,
+    /** Besonderes Item verloren. */
+    TREAT_DROP
 }
 
 /**
@@ -47,7 +54,13 @@ data class NetEffectEvent(
     /** Was passiert ist (Sound/Haptik-Auswahl in der UI). */
     val kind: NetEffectKind = NetEffectKind.CAUGHT,
     /** Bei POWERUP: welche Art eingesammelt wurde, sonst null. */
-    val powerUpKind: PowerUpKind? = null
+    val powerUpKind: PowerUpKind? = null,
+    /** Bei SNACK/TREAT/TREAT_DROP: welche Leckerei, sonst null. */
+    val snackKind: SnackKind? = null,
+    /** Punkte des Ereignisses (Popup), 0 = keine. */
+    val points: Double = 0.0,
+    /** Bei TREAT: gefallenes Item geklaut. */
+    val stolen: Boolean = false
 )
 
 /**

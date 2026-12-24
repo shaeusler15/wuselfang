@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BackgroundTheme
+import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.DailyGiftResult
 import com.github.shaeusler15.wuselfang.core.KidProgress
 import com.github.shaeusler15.wuselfang.core.KidSayings
@@ -420,7 +421,8 @@ private fun ProfileHome(
                 " · Sounds " +
                 (if (stored.feedback.soundEnabled) "an" else "aus") +
                 " · Vibration " +
-                (if (stored.feedback.vibrationEnabled) "an" else "aus"),
+                (if (stored.feedback.vibrationEnabled) "an" else "aus") +
+                " · Kamera " + stored.cameraMode.displayName,
             onClick = { onOpenSection(ProfileSection.SETTINGS) }
         )
         EntryRow(
@@ -1092,6 +1094,44 @@ private fun SettingsScreen(
             }
         }
 
+        SettingsGroup(
+            icon = "📷", title = "Kamera",
+            subtitle = if (stored.cameraMode == CameraMode.CLOSE) {
+                "Nah dran 🔍 – Kamera fährt mit deiner Figur mit"
+            } else {
+                "Totale 🗺️ – ganze Arena sichtbar"
+            }
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = stored.cameraMode == CameraMode.TOTAL,
+                    onClick = {
+                        onChange(
+                            stored.copy(cameraMode = CameraMode.TOTAL)
+                        )
+                    },
+                    label = { Text("🗺️ Totale") }
+                )
+                FilterChip(
+                    selected = stored.cameraMode == CameraMode.CLOSE,
+                    onClick = {
+                        onChange(
+                            stored.copy(cameraMode = CameraMode.CLOSE)
+                        )
+                    },
+                    label = { Text("🔍 Nah dran") }
+                )
+            }
+            Text(
+                "Nah dran zoomt auf deine Figur wie bei " +
+                    "slither.io – mit Minimap und Rand-Pfeilen. " +
+                    "Jeder Spieler stellt es für sich ein, auch " +
+                    "mitten im Spiel über den Kamera-Knopf unten.",
+                fontSize = 14.sp,
+                color = Color(0xFF5D5348)
+            )
+        }
+
         SettingsGroup(icon = "🔊", title = "Ton & Vibration") {
             SettingsToggleRow(
                 title = "Sounds",
@@ -1253,7 +1293,7 @@ private fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            "Wuselfang v0.8.0 🐾",
+            "Wuselfang v0.9.0 🐾",
             fontSize = 14.sp,
             color = Color(0xFF5D5348)
         )

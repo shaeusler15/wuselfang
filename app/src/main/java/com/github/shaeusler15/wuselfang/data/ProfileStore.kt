@@ -2,6 +2,7 @@ package com.github.shaeusler15.wuselfang.data
 
 import android.content.Context
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
+import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.Accessory
@@ -66,7 +67,12 @@ data class StoredProfile(
      * Wählbarer animierter Hintergrund (v0.7.5): vier
      * Themen, Sonnenuntergang Standard, Animation an.
      */
-    val background: BackgroundSettings = BackgroundSettings()
+    val background: BackgroundSettings = BackgroundSettings(),
+    /**
+     * Kamera pro Spieler (v0.9.0): Totale (Standard) oder
+     * Nah dran mit mitfahrender Kamera. Nur lokale Ansicht.
+     */
+    val cameraMode: CameraMode = CameraMode.DEFAULT
 ) {
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
     val effectiveProfile: PlayerProfile
@@ -130,6 +136,9 @@ class ProfileStore(context: Context) {
         background = BackgroundSettings.fromStored(
             prefs.getString(KEY_BACKGROUND_THEME, null),
             prefs.getBoolean(KEY_BACKGROUND_ANIMATED, true)
+        ),
+        cameraMode = CameraMode.fromStored(
+            prefs.getString(KEY_CAMERA_MODE, null)
         )
         )
     }
@@ -167,6 +176,7 @@ class ProfileStore(context: Context) {
             .putBoolean(
                 KEY_BACKGROUND_ANIMATED, stored.background.animated
             )
+            .putString(KEY_CAMERA_MODE, stored.cameraMode.name)
             .apply()
     }
 
@@ -244,5 +254,6 @@ class ProfileStore(context: Context) {
         const val KEY_CONTROL_SENSITIVITY = "control_sensitivity"
         const val KEY_BACKGROUND_THEME = "background_theme"
         const val KEY_BACKGROUND_ANIMATED = "background_animated"
+        const val KEY_CAMERA_MODE = "camera_mode"
     }
 }

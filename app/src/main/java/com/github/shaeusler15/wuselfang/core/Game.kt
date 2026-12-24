@@ -114,6 +114,19 @@ class Game(
     private var nextPowerUpAt: Double =
         Balance.POWER_UP_INTERVAL_SECONDS
 
+    /**
+     * Leckereien auf dem Feld (Naschen 🍓, leer ohne Modifier).
+     * Normale + höchstens ein besonderes Item (gefallen oder
+     * frisch gespawnt); getragen steht es am Spieler.
+     */
+    private val mutableSnacks = mutableListOf<FieldSnack>()
+    val snacks: List<FieldSnack> get() = mutableSnacks
+
+    private var nextSnackId = 1
+    private var nextSnackSpawnAt = 0.0
+    private var nextTreatSpawnAt =
+        Balance.TREAT_SPAWN_INTERVAL_SECONDS * 0.5
+
     val timeLeft: Double get() = (roundSeconds - time).coerceAtLeast(0.0)
 
     private val pendingEvents = mutableListOf<GameEvent>()
@@ -121,6 +134,10 @@ class Game(
     init {
         require(players.size >= 2) { "Mindestens 2 Spieler nötig" }
         mode.setup(this, random)
+        // Naschen: Arena von Anfang an mit Leckereien füllen.
+        if (modifiers.snacks) {
+            fillSnacks(initial = true)
+        }
         // Niemand startet in einem Hindernis oder schon geschützt
         // auf dem Freimal (Startaufstellung kann dort landen).
         players.forEach { sanitizeSpawn(it) }
@@ -233,6 +250,8 @@ class Game(
      */
     fun removePlayer(id: Int, random: Random = Random.Default) {
         val leaving = mutablePlayers.firstOrNull { it.id == id } ?: return
+        // Getragenes Item fällt zu Boden und bleibt klaubar.
+        dropCarriedTreat(leaving)
         mutablePlayers.remove(leaving)
         if (phase == GamePhase.FINISHED) return
         if (mutablePlayers.size < 2) {
@@ -277,6 +296,7 @@ class Game(
         }
         updateSafeIsland()
         updatePowerUp()
+        updateSnacks()
         checkTouches()
         mode.onTick(this, stepDt)
 
@@ -548,7 +568,246 @@ class Game(
         // das Schild bewusst nicht.
         if (shieldBlocks(a, b)) return true
         if (shieldBlocks(b, a)) return true
-        return mode.onTouch(this, a, b) || mode.onTouch(this, b, a)
+        val eventsBefore = pendingEvents.size
+        val touched = mode.onTouch(this, a, b) || mode.onTouch(this, b, a)
+        if (touched && modifiers.snacks) {
+            // Naschen: Wer gefangen/infiziert/versteinert wird,
+            // die Krone verliert oder die Bombe bekommt, lässt
+            // sein besonderes Item fallen (klaubar). Befreien
+            // und Schild-Abpraller lassen nichts fallen.
+            pendingEvents.drop(eventsBefore).forEach { event ->
+                when (event) {
+                    is GameEvent.Caught -> playerById(event.caughtId)
+                        ?.let {
+                            dropCarriedTreat(
+                                it, playerById(event.catcherId)?.pos
+                            )
+                        }
+                    is GameEvent.CrownStolen ->
+                        playerById(event.victimId)?.let {
+                            dropCarriedTreat(
+                                it, playerById(event.thiefId)?.pos
+                            )
+                        }
+                    is GameEvent.BombPassed ->
+                        playerById(event.toId)?.let {
+                            dropCarriedTreat(
+                                it, playerById(event.fromId)?.pos
+                            )
+                        }
+                    else -> Unit
+                }
+            }
+        }
+        return touched
+    }
+
+    // ---------- Naschen 🍓 (siehe Snacks.kt) ----------
+
+    /**
+     * Leckereien pro Schritt: abgelaufene weg, Nachschub bis
+     * zur Ziel-Anzahl (einzeln + kleine Häufchen, slither-
+     * artig ungleichmäßig), selten ein besonderes Item,
+     * Einsammeln durch Darüberlaufen.
+     */
+    private fun updateSnacks() {
+        if (!modifiers.snacks) return
+        mutableSnacks.removeAll { time >= it.expiresAt }
+        if (time >= nextSnackSpawnAt && time < roundSeconds) {
+            nextSnackSpawnAt =
+                time + Balance.SNACK_SPAWN_INTERVAL_SECONDS
+            fillSnacks(initial = false)
+        }
+        // Besonderes Item: nur eins in der Arena (getragen
+        // oder auf dem Feld), sonst geht der Überblick verloren.
+        val treatPresent = players.any { it.carriedTreat != null } ||
+            mutableSnacks.any { it.kind.special }
+        if (!treatPresent && time >= nextTreatSpawnAt &&
+            time < roundSeconds - 5.0
+        ) {
+            nextTreatSpawnAt =
+                time + Balance.TREAT_SPAWN_INTERVAL_SECONDS
+            val pos = SnackLogic.randomSnackPosition(
+                fieldRadius, obstacles, safeIsland,
+                players.map { it.pos }, random
+            )
+            if (pos != null) {
+                mutableSnacks += FieldSnack(
+                    id = nextSnackId++,
+                    pos = pos,
+                    kind = SnackLogic.randomSpecialKind(random),
+                    spawnedAt = time,
+                    expiresAt = time + Balance.TREAT_LIFETIME_SECONDS
+                )
+            }
+        }
+        // Einsammeln: nächste Figur an der Leckerei gewinnt.
+        // Versteinerte und Freimal-Geschützte naschen nicht
+        // (Schutz = keine Punkte, Leckerei bleibt liegen).
+        val eaten = mutableListOf<FieldSnack>()
+        for (snack in mutableSnacks) {
+            val collector = players
+                .filter { player ->
+                    player.role != Role.FROZEN &&
+                        !player.islandProtected &&
+                        snack.canPickUp(player.id, time) &&
+                        (player.carriedTreat == null ||
+                            !snack.kind.special)
+                }
+                .filter {
+                    it.pos.distanceTo(snack.pos) <=
+                        Balance.SNACK_PICKUP_DISTANCE
+                }
+                .minByOrNull { it.pos.distanceTo(snack.pos) }
+                ?: continue
+            eaten += snack
+            collectSnack(collector, snack)
+        }
+        mutableSnacks.removeAll(eaten)
+    }
+
+    /** Ziel-Anzahl normaler Leckereien auffüllen. */
+    private fun fillSnacks(initial: Boolean) {
+        val target = SnackLogic.targetCount(players.size)
+        var normalCount = mutableSnacks.count { !it.kind.special }
+        // Pro Aufruf nur ein paar, damit Nachschub wie bei
+        // slither.io laufend rieselt statt zu ploppen.
+        var budget = if (initial) target else 3
+        while (normalCount < target && budget > 0) {
+            // Manchmal ein kleines Häufchen statt einzelner.
+            val cluster = random.nextDouble() < 0.3
+            val center = if (cluster) {
+                SnackLogic.randomSnackPosition(
+                    fieldRadius, obstacles, safeIsland,
+                    players.map { it.pos }, random
+                )
+            } else {
+                null
+            }
+            val clusterSize = if (cluster) {
+                3 + random.nextInt(3)
+            } else {
+                1
+            }
+            var placedInCluster = 0
+            while (placedInCluster < clusterSize &&
+                normalCount < target && budget > 0
+            ) {
+                val pos = SnackLogic.randomSnackPosition(
+                    fieldRadius, obstacles, safeIsland,
+                    players.map { it.pos }, random,
+                    clusterCenter = center
+                ) ?: break
+                mutableSnacks += FieldSnack(
+                    id = nextSnackId++,
+                    pos = pos,
+                    kind = SnackLogic.randomNormalKind(random),
+                    spawnedAt = time,
+                    expiresAt = time +
+                        SnackLogic.normalLifetime(random)
+                )
+                normalCount++
+                placedInCluster++
+                budget--
+            }
+            if (placedInCluster == 0) break
+        }
+    }
+
+    /** Leckerei einsammeln: Punkte, Statistik, Ereignis. */
+    private fun collectSnack(player: PlayerState, snack: FieldSnack) {
+        val points = awardPoints(player, SnackLogic.pickupPoints(snack))
+        player.snacksEaten++
+        player.snackPoints += points
+        if (snack.kind.special) {
+            player.carriedTreat = snack.kind
+            player.treatsCollected++
+            if (snack.dropped) player.treatsStolen++
+            emit(
+                GameEvent.TreatPickedUp(
+                    playerId = player.id,
+                    kind = snack.kind,
+                    points = points,
+                    stolen = snack.dropped
+                )
+            )
+        } else {
+            emit(
+                GameEvent.SnackEaten(
+                    playerId = player.id,
+                    kind = snack.kind,
+                    points = points
+                )
+            )
+        }
+    }
+
+    /**
+     * Besonderes Item fallen lassen (gefangen/berührt,
+     * Explosion, Spieler geht): fällt neben die Figur,
+     * weg vom Angreifer, bleibt kurz klaubar liegen.
+     * Der Verlierer darf es erst nach kurzer Sperre wieder
+     * aufheben, damit Klauen wirklich möglich ist.
+     * Punkte gehen nicht verloren.
+     */
+    fun dropCarriedTreat(
+        player: PlayerState,
+        awayFrom: Vec2? = null
+    ) {
+        val kind = player.carriedTreat ?: return
+        player.carriedTreat = null
+        if (!modifiers.snacks) return
+        var direction = if (awayFrom != null) {
+            (player.pos - awayFrom).normalized()
+        } else {
+            Vec2.ZERO
+        }
+        if (direction == Vec2.ZERO) {
+            val angle = random.nextDouble() * 2.0 * Math.PI
+            direction = Vec2(cos(angle), sin(angle))
+        }
+        var pos = player.pos + direction * (Balance.PLAYER_RADIUS + 3.0)
+        // Im Feld bleiben, nicht in Hindernis/Freimal landen.
+        val maxDist = (fieldRadius - Balance.PLAYER_RADIUS)
+            .coerceAtLeast(0.0)
+        if (pos.length > maxDist && pos.length > 1e-9) {
+            pos = pos * (maxDist / pos.length)
+        }
+        if (obstacles.isNotEmpty()) {
+            pos = resolveObstacleCollision(
+                pos, Vec2.ZERO, obstacles
+            ).pos
+        }
+        val island = safeIsland
+        if (island != null && island.contains(pos)) {
+            val away = (pos - island.pos).normalized()
+            pos = island.pos + (if (away == Vec2.ZERO) {
+                direction
+            } else {
+                away
+            }) * (island.radius + Balance.PLAYER_RADIUS + 1.0)
+            if (pos.length > maxDist && pos.length > 1e-9) {
+                pos = pos * (maxDist / pos.length)
+            }
+        }
+        mutableSnacks += FieldSnack(
+            id = nextSnackId++,
+            pos = pos,
+            kind = kind,
+            spawnedAt = time,
+            expiresAt = time +
+                Balance.TREAT_DROPPED_LIFETIME_SECONDS,
+            dropped = true,
+            pickupBlockedId = player.id,
+            pickupBlockedUntil = time +
+                Balance.TREAT_DROPPER_BLOCK_SECONDS
+        )
+        // Nächstes frisches Item erst wieder, wenn dieses weg ist.
+        nextTreatSpawnAt = maxOf(
+            nextTreatSpawnAt,
+            time + Balance.TREAT_DROPPED_LIFETIME_SECONDS
+        )
+        emit(GameEvent.TreatDropped(player.id, kind))
     }
 
     /**

@@ -504,6 +504,8 @@ class BombMode(
         carrier.slowUntil = game.time + Balance.SLOW_SECONDS
         carrier.role = Role.RUNNER
         carrier.bombExplosions++
+        // Explosion lässt auch das besondere Item fallen.
+        game.dropCarriedTreat(carrier)
         game.emit(GameEvent.BombExploded(playerId = carrier.id))
         val next = game.players
             .filter { it.id != carrier.id }

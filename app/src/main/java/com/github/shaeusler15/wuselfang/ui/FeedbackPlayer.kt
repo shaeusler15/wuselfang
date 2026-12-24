@@ -271,6 +271,26 @@ class FeedbackPlayer(context: Context) {
                 if (own) vibrate(Haptics.SHIELD_BLOCK)
             }
 
+            is GameEvent.SnackEaten -> {
+                // Eigenes Naschen ploppt voll + Mini-Haptik,
+                // fremdes nur leise (viele Bots naschen sonst laut).
+                val own = event.playerId == ownId
+                play(SoundId.SNACK, if (own) 1.0 else 0.25)
+                if (own) vibrate(Haptics.SNACK)
+            }
+
+            is GameEvent.TreatPickedUp -> {
+                val own = event.playerId == ownId
+                play(SoundId.TREAT, if (own) 1.0 else 0.45)
+                if (own) vibrate(Haptics.TREAT)
+            }
+
+            is GameEvent.TreatDropped -> {
+                val own = event.playerId == ownId
+                play(SoundId.TREAT_DROP, if (own) 1.0 else 0.4)
+                if (own) vibrate(Haptics.SHIELD_BLOCK)
+            }
+
             GameEvent.RoundOver -> Unit
         }
     }

@@ -34,7 +34,12 @@ enum class Sticker(
     TASK_FIRST("⭐", "Erste Aufgabe", "Erledige eine Aufgabe (Eltern-Modus)."),
     TASK_FIVE("🌟", "Aufgaben-Star", "Erledige insgesamt 5 Aufgaben."),
     FRIEND_JOINED("👋", "Freund ist da", "Ein Mitspieler tritt per WLAN bei."),
-    DAILY_GIFT("🎁", "Tagesüberraschung", "Öffne deine Tagesüberraschung.")
+    DAILY_GIFT("🎁", "Tagesüberraschung", "Öffne deine Tagesüberraschung."),
+    // Naschen 🍓 (v0.9.0), hinten anhängen.
+    SNACK_FIRST("🍓", "Erste Leckerei", "Nasche deine erste Leckerei (Extra Naschen)."),
+    SNACK_PRO("🍪", "Nasch-Profi", "Nasche insgesamt 50 Leckereien."),
+    GOLD_TREAT("✨", "Gold-Nascher", "Sammle eine Goldbeere oder Torte ein."),
+    TREAT_THIEF("🦝", "Item-Klauer", "Klau ein gefallenes besonderes Item.")
 }
 
 /** Eigene Rundenstatistik für Sticker/Titel. */
@@ -47,6 +52,9 @@ data class OwnRoundStats(
     val bombPasses: Int = 0,
     val bombExplosions: Int = 0,
     val dashes: Int = 0,
+    val snacksEaten: Int = 0,
+    val treatsCollected: Int = 0,
+    val treatsStolen: Int = 0,
     val won: Boolean = false,
     val party: Boolean = false
 )
@@ -62,6 +70,7 @@ data class KidProgress(
     val totalRounds: Int = 0,
     val totalCatches: Int = 0,
     val totalTasks: Int = 0,
+    val totalSnacks: Int = 0,
     val modesPlayed: Set<GameModeType> = emptySet(),
     /** Epoch-Day der zuletzt geöffneten Tagesüberraschung. */
     val dailyGiftEpochDay: Long = -1,
@@ -84,6 +93,7 @@ data class KidProgress(
         "rounds=$totalRounds",
         "catches=$totalCatches",
         "tasks=$totalTasks",
+        "snacks=$totalSnacks",
         "modes=" + modesPlayed.joinToString(",") { it.name },
         "giftDay=$dailyGiftEpochDay",
         "gifts=$giftsOpened",
@@ -116,6 +126,7 @@ data class KidProgress(
                 totalRounds = int("rounds").coerceAtLeast(0),
                 totalCatches = int("catches").coerceAtLeast(0),
                 totalTasks = int("tasks").coerceAtLeast(0),
+                totalSnacks = int("snacks").coerceAtLeast(0),
                 modesPlayed = (map["modes"] ?: "")
                     .split(",")
                     .mapNotNull { name ->
@@ -195,9 +206,11 @@ object KidLogic {
     ): AwardResult {
         val base = rolloverWeek(progress, todayEpochDay)
         val totalCatches = base.totalCatches + stats.catches
+        val totalSnacks = base.totalSnacks + stats.snacksEaten
         val updated = base.copy(
             totalRounds = base.totalRounds + 1,
             totalCatches = totalCatches,
+            totalSnacks = totalSnacks,
             modesPlayed = base.modesPlayed + stats.mode,
             weekRounds = base.weekRounds + 1,
             weekCatches = base.weekCatches + stats.catches
@@ -229,6 +242,10 @@ object KidLogic {
             GameModeType.PARTY -> Sticker.PARTY
         }
         if (stats.party) earned += Sticker.PARTY
+        if (stats.snacksEaten > 0) earned += Sticker.SNACK_FIRST
+        if (totalSnacks >= 50) earned += Sticker.SNACK_PRO
+        if (stats.treatsCollected > 0) earned += Sticker.GOLD_TREAT
+        if (stats.treatsStolen > 0) earned += Sticker.TREAT_THIEF
         return award(updated, earned)
     }
 
@@ -305,7 +322,9 @@ data class PlayerRoundStats(
     val crownSteals: Int = 0,
     val bombPasses: Int = 0,
     val bombExplosions: Int = 0,
-    val dashes: Int = 0
+    val dashes: Int = 0,
+    val snacksEaten: Int = 0,
+    val treatsCollected: Int = 0
 )
 
 /**
@@ -344,6 +363,10 @@ fun assignTitles(
             .firstOrNull { players[it].bombExplosions == 0 }
             ?.let { give(it, "🛡️ Cool geblieben") }
     }
+    bestBy { it.snacksEaten.toDouble() }
+        ?.let { give(it, "🍓 Nasch-Profi") }
+    bestBy { it.treatsCollected.toDouble() }
+        ?.let { give(it, "✨ Gold-Nascher") }
     bestBy { it.dashes.toDouble() }
         ?.let { give(it, "💨 Schnellster Flitzer") }
     bestBy { it.score }?.let { give(it, "⭐ Punkte-Sammler") }

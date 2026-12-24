@@ -57,6 +57,7 @@ import com.github.shaeusler15.wuselfang.core.partyLiveRank
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.RoundCountdown
 import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
@@ -97,6 +98,9 @@ fun HostScreen(
     parentTimerAlert: Boolean = false,
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
     onFriendJoined: () -> Unit = {},
+    /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
+    cameraMode: CameraMode = CameraMode.DEFAULT,
+    onToggleCamera: (() -> Unit)? = null,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -197,6 +201,8 @@ fun HostScreen(
             controls = controls,
             parentTimerText = parentTimerText,
             parentTimerAlert = parentTimerAlert,
+            cameraMode = cameraMode,
+            onToggleCamera = onToggleCamera,
             onSendInput = session::setLocalInput,
             onDash = session::requestLocalDash,
             onLeave = onExit
@@ -486,6 +492,9 @@ fun JoinScreen(
     parentTimerAlert: Boolean = false,
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
     onFriendJoined: () -> Unit = {},
+    /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
+    cameraMode: CameraMode = CameraMode.DEFAULT,
+    onToggleCamera: (() -> Unit)? = null,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -602,6 +611,8 @@ fun JoinScreen(
             controls = controls,
             parentTimerText = parentTimerText,
             parentTimerAlert = parentTimerAlert,
+            cameraMode = cameraMode,
+            onToggleCamera = onToggleCamera,
             onSendInput = currentSession::sendInput,
             onDash = currentSession::requestDash,
             onLeave = onExit
@@ -989,14 +1000,24 @@ private fun resultEntries(
         figure = player?.figure ?: com.github.shaeusler15.wuselfang.core.FigureConfig(),
         score = entry.score,
         isOwn = entry.id == ownId,
-        detail = crownDetail(mode, entry.crownSeconds, entry.crownSteals),
+        detail = listOfNotNull(
+            crownDetail(mode, entry.crownSeconds, entry.crownSteals),
+            snackDetail(
+                entry.snacksEaten, entry.snackPoints,
+                entry.treatsCollected, entry.treatsStolen
+            )
+        ).joinToString(" · ").ifEmpty { null },
         catches = entry.catches,
         frees = entry.frees,
         crownSeconds = entry.crownSeconds,
         crownSteals = entry.crownSteals,
         bombPasses = entry.bombPasses,
         bombExplosions = entry.bombExplosions,
-        dashes = entry.dashes
+        dashes = entry.dashes,
+        snacksEaten = entry.snacksEaten,
+        snackPoints = entry.snackPoints,
+        treatsCollected = entry.treatsCollected,
+        treatsStolen = entry.treatsStolen
     )
 }
 
@@ -1027,6 +1048,8 @@ private fun NetGameView(
     controls: ControlSettings = ControlSettings(),
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
+    cameraMode: CameraMode = CameraMode.DEFAULT,
+    onToggleCamera: (() -> Unit)? = null,
     onSendInput: (Vec2) -> Unit,
     onDash: () -> Unit,
     onLeave: () -> Unit
@@ -1041,6 +1064,10 @@ private fun NetGameView(
     // Laufende Modifier-Animationen (Sternchen/Schild-Abpraller).
     var modifierBursts by remember {
         mutableStateOf<List<ModifierBurst>>(emptyList())
+    }
+    // Punkte-Popups vom Naschen.
+    var scorePopups by remember {
+        mutableStateOf<List<ScorePopup>>(emptyList())
     }
     // Zustandsübergänge für Freimal-/Schrumpf-Sounds (nur eigene
     // Figur, dosiert): null/false = noch nicht beobachtet.
@@ -1067,6 +1094,31 @@ private fun NetGameView(
                 ?: actor?.catchEffect?.emojiIndex ?: 0
         )
         when (event.kind) {
+            NetEffectKind.SNACK, NetEffectKind.TREAT,
+            NetEffectKind.TREAT_DROP -> {
+                if (targetPos != null) {
+                    if (event.kind != NetEffectKind.TREAT_DROP) {
+                        scorePopups = scorePopups + ScorePopup(
+                            pos = targetPos,
+                            text = "+${event.points.toInt()} " +
+                                (event.snackKind?.emoji ?: "🍓"),
+                            startSeconds = effectClock,
+                            targetId = event.targetId
+                        )
+                    }
+                    if (event.kind != NetEffectKind.SNACK) {
+                        modifierBursts = modifierBursts +
+                            ModifierBurst(
+                                pos = targetPos,
+                                emoji = event.snackKind?.emoji
+                                    ?: "✨",
+                                startSeconds = effectClock,
+                                targetId = event.targetId
+                            )
+                    }
+                }
+            }
+
             NetEffectKind.POWERUP, NetEffectKind.SHIELD -> {
                 if (targetPos != null) {
                     modifierBursts = modifierBursts + ModifierBurst(
@@ -1163,6 +1215,9 @@ private fun NetGameView(
                 effectClock += dt
                 effects = effects.filter { !it.isDone(effectClock) }
                 modifierBursts = modifierBursts.filter {
+                    !it.isDone(effectClock)
+                }
+                scorePopups = scorePopups.filter {
                     !it.isDone(effectClock)
                 }
                 if (countdownRemaining > -0.6) {
@@ -1300,7 +1355,8 @@ private fun NetGameView(
                     .coerceAtLeast(0.0),
                 doublePointsLeft = (
                     snapPlayer.doublePointsLeft - ageSeconds
-                    ).coerceAtLeast(0.0)
+                    ).coerceAtLeast(0.0),
+                carriedTreat = snapPlayer.carriedTreat
             )
         }
     }
@@ -1328,6 +1384,8 @@ private fun NetGameView(
         },
         parentTimerText = parentTimerText,
         parentTimerAlert = parentTimerAlert,
+        cameraMode = cameraMode,
+        onToggleCamera = onToggleCamera,
         hud = {
             // Kompakte Kopfzeile (v0.7.4) wie im Training.
             RemainingTimeBadge(
@@ -1387,6 +1445,25 @@ private fun NetGameView(
         },
         modifierBursts = modifierBursts,
         burstTime = effectClock,
+        snacks = snap?.snacks?.map { snack ->
+            RenderSnack(
+                id = snack.id,
+                pos = snack.pos,
+                kind = snack.kind,
+                remainingSeconds = (
+                    snack.remainingSeconds - ageSeconds
+                    ).coerceAtLeast(0.0),
+                dropped = snack.dropped
+            )
+        } ?: emptyList(),
+        // Popup-Uhr (effectClock) auf Arena-Zeit umrechnen.
+        scorePopups = scorePopups.map { popup ->
+            popup.copy(
+                startSeconds = (snap?.time ?: 0.0) + ageSeconds -
+                    (effectClock - popup.startSeconds)
+            )
+        },
+        cameraMode = cameraMode,
         time = (snap?.time ?: 0.0) + ageSeconds,
         mode = mode,
         effects = effects,

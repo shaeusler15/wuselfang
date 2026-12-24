@@ -227,6 +227,15 @@ class PlayerState(
     var bombExplosions: Int = 0
     var dashes: Int = 0
 
+    /** Naschen 🍓 (v0.9.0): Statistik + getragenes Item. */
+    var snacksEaten: Int = 0
+    var snackPoints: Double = 0.0
+    var treatsCollected: Int = 0
+    var treatsStolen: Int = 0
+
+    /** Besonderes Item, das die Figur sichtbar trägt. */
+    var carriedTreat: SnackKind? = null
+
     /** Rest-Schutzzeit auf dem Freimal in Sekunden (0 = kein Schutz). */
     fun islandProtectionLeft(now: Double): Double =
         if (islandProtected) {
@@ -316,6 +325,28 @@ sealed interface GameEvent {
     data class ShieldBlocked(
         val attackerId: Int,
         val victimId: Int
+    ) : GameEvent
+
+    /** Leckerei genascht (Punkte-Popup + Plopp). */
+    data class SnackEaten(
+        val playerId: Int,
+        val kind: SnackKind,
+        val points: Double
+    ) : GameEvent
+
+    /** Besonderes Item aufgehoben (getragen, klaubar). */
+    data class TreatPickedUp(
+        val playerId: Int,
+        val kind: SnackKind,
+        val points: Double,
+        /** true = gefallenes Item geklaut (5 statt 10). */
+        val stolen: Boolean
+    ) : GameEvent
+
+    /** Besonderes Item verloren (fällt zu Boden, klaubar). */
+    data class TreatDropped(
+        val playerId: Int,
+        val kind: SnackKind
     ) : GameEvent
 
     data object RoundOver : GameEvent
@@ -454,6 +485,39 @@ object Balance {
 
     /** Doppelpunkte: Dauer (Faktor ist fest 2). */
     const val DOUBLE_POINTS_SECONDS = 10.0
+
+    // ---------- Naschen 🍓 (siehe Snacks.kt) ----------
+
+    /** Einsammel-Distanz für Leckereien (Figurenmitte). */
+    const val SNACK_PICKUP_DISTANCE = PLAYER_RADIUS + 1.8
+
+    /** Mindestabstand neuer Leckereien zu Figuren. */
+    const val SNACK_PLAYER_GAP = 7.0
+
+    /** Streu-Radius kleiner Leckerei-Häufchen. */
+    const val SNACK_CLUSTER_RADIUS = 7.0
+
+    /** Lebensdauer normaler Leckereien (zufällig dazwischen). */
+    const val SNACK_LIFETIME_MIN_SECONDS = 16.0
+    const val SNACK_LIFETIME_MAX_SECONDS = 30.0
+
+    /** Nachschub-Intervall, solange die Ziel-Anzahl fehlt. */
+    const val SNACK_SPAWN_INTERVAL_SECONDS = 0.7
+
+    /** Besonderes Item: Spawn-Intervall, wenn keins da ist. */
+    const val TREAT_SPAWN_INTERVAL_SECONDS = 24.0
+
+    /** Besonderes Item auf dem Feld verschwindet danach. */
+    const val TREAT_LIFETIME_SECONDS = 18.0
+
+    /** Gefallenes Item bleibt so lange klaubar liegen. */
+    const val TREAT_DROPPED_LIFETIME_SECONDS = 14.0
+
+    /** Klau-Punkte fürs Aufheben eines gefallenen Items. */
+    const val TREAT_STEAL_POINTS = 5.0
+
+    /** Verlierer darf sein Item erst danach wieder aufheben. */
+    const val TREAT_DROPPER_BLOCK_SECONDS = 2.5
 
     /** Kurzer Schutz nach einem Schild-Abpraller. */
     const val SHIELD_PROTECT_SECONDS = 1.5

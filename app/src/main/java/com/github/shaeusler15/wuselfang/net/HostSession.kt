@@ -749,6 +749,69 @@ class HostSession(
                     )
                 }
 
+                is GameEvent.SnackEaten -> {
+                    broadcastLocked(
+                        Protocol.Message.SnackEaten(
+                            event.playerId, event.kind, event.points
+                        )
+                    )
+                    state = state.copy(
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.playerId,
+                            targetId = event.playerId,
+                            freed = false,
+                            kind = NetEffectKind.SNACK,
+                            snackKind = event.kind,
+                            points = event.points
+                        )
+                    )
+                }
+
+                is GameEvent.TreatPickedUp -> {
+                    broadcastLocked(
+                        Protocol.Message.TreatPickedUp(
+                            event.playerId, event.kind,
+                            event.points, event.stolen
+                        )
+                    )
+                    state = state.copy(
+                        catchCounter = if (event.playerId == HOST_ID) {
+                            state.catchCounter + 1
+                        } else {
+                            state.catchCounter
+                        },
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.playerId,
+                            targetId = event.playerId,
+                            freed = false,
+                            kind = NetEffectKind.TREAT,
+                            snackKind = event.kind,
+                            points = event.points,
+                            stolen = event.stolen
+                        )
+                    )
+                }
+
+                is GameEvent.TreatDropped -> {
+                    broadcastLocked(
+                        Protocol.Message.TreatDropped(
+                            event.playerId, event.kind
+                        )
+                    )
+                    state = state.copy(
+                        lastEffect = NetEffectEvent(
+                            counter = (state.lastEffect?.counter ?: 0) + 1,
+                            actorId = event.playerId,
+                            targetId = event.playerId,
+                            freed = false,
+                            kind = NetEffectKind.TREAT_DROP,
+                            snackKind = event.kind
+                        )
+                    )
+                }
+
                 GameEvent.RoundOver -> Unit
             }
         }
@@ -759,7 +822,9 @@ class HostSession(
             Protocol.RankEntry(
                         it.id, it.score, it.crownSeconds, it.crownSteals,
                         it.catches, it.frees, it.bombPasses,
-                        it.bombExplosions, it.dashes
+                        it.bombExplosions, it.dashes,
+                        it.snacksEaten, it.snackPoints,
+                        it.treatsCollected, it.treatsStolen
                     )
         }
         val snapshot = snapshotOf(currentGame)
@@ -860,7 +925,8 @@ class HostSession(
                 turboLeft = player.turboLeft(currentGame.time),
                 doublePointsLeft =
                     player.doublePointsLeft(currentGame.time),
-                hasShield = player.hasShield
+                hasShield = player.hasShield,
+                carriedTreat = player.carriedTreat
             )
         },
         modifiers = currentGame.modifiers,
@@ -873,6 +939,16 @@ class HostSession(
                 kind = star.kind,
                 remainingSeconds =
                     star.remainingSeconds(currentGame.time)
+            )
+        },
+        snacks = currentGame.snacks.map { snack ->
+            Protocol.SnackSnapshot(
+                id = snack.id,
+                pos = snack.pos,
+                kind = snack.kind,
+                remainingSeconds =
+                    snack.remainingSeconds(currentGame.time),
+                dropped = snack.dropped
             )
         }
     )

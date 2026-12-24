@@ -136,10 +136,48 @@ schon, weil der Snapshot den aktuellen Feldradius trägt).
    inkl. Rundenende-Boni, nicht für Explosionsabzug/Median-Start).
    Bots sammeln ein, wenn nah und nicht in akuter Flucht/Jagd.
 
-Sounds/Haptik-Definitionen für die neuen Ereignisse stehen in
-`core/Sounds.kt`; Schalter, Arena-Anzeige (Insel/Hindernisse/
-Sternchen/Effekte) und Wiedergabe verdrahtet die UI noch. Nebel
-bleibt offen.
+5. **Naschen 🍓 (v0.9.0, Simons Idee nach slither.io):** Laufend
+   spawnen Leckereien ungleichmäßig (einzeln + kleine Häufchen,
+   Ziel-Anzahl `10 + 2×Spieler`, 12–36; Lebensdauer 16–30 s;
+   nicht auf Freimal/Hindernissen, nicht direkt auf Figuren).
+   Beere 🍓 1 Punkt (55 %), Apfel 🍎 2 (30 %), Keks 🍪 3 (15 %),
+   Punkte sofort beim Darüberlaufen, Plopp + Punkte-Popup.
+   Selten (alle ~24 s, max. eins in der Arena) ein besonderes
+   Item: Goldbeere ✨/Torte 🎂, 10 Punkte sofort beim Aufheben,
+   danach sichtbar getragen (goldener Doppel-Ring + Badge,
+   Minimap/Rand-Pfeil im Zoom). **Fallenlassen** bei: Fang/
+   Infektion/Versteinern (Opfer), Kronenklau (Opfer), Bomben-
+   Übergabe (Empfänger), Bomben-Explosion (Träger), Spieler geht.
+   Nicht bei Befreien oder Schild-Abpraller. Gefallenes Item
+   bleibt 14 s klaubar liegen, Klau gibt 5 Punkte, der Verlierer
+   ist 2,5 s gesperrt und verliert keine Punkte. Versteinerte und
+   Freimal-Geschützte naschen nicht, Doppelpunkte verdoppeln.
+   Bots naschen bei nahen Leckereien ohne akute Flucht/Jagd und
+   jagen Item-Träger bevorzugt. Fang bleibt 15 Punkte, Naschen
+   ist Zusatz (Balance-Simulation in `SnackCameraTest`).
+   Podium-Statistik + Titel (🍓 Nasch-Profi, ✨ Gold-Nascher),
+   Sticker (Erste Leckerei, Nasch-Profi 50, Gold-Nascher,
+   Item-Klauer). Protokoll: Snacks + getragenes Item als
+   Zusatzfelder im Snapshot, Events SNACK/TREAT/DROP – alte
+   Clients sehen kein Futter, das Spiel läuft weiter.
+
+### Kamera pro Spieler (v0.9.0)
+
+Einstellung „Kamera: Totale 🗺️ / Nah dran 🔍“ (Einstellungen,
+persistiert, Standard Totale), auch im Spiel über kleinen Knopf
+unten in der Mitte umschaltbar. Nur lokale Ansicht, Simulation/
+Protokoll unverändert. Nah dran: Sicht-Radius 45 % des
+Basisradius (28–48 Welt-Einheiten), Kamera folgt der eigenen
+Figur exponentiell geglättet (Sprünge > 35 Einheiten schnappen),
+Arena-Rand/Hindernisse/Insel/Futter korrekt im Ausschnitt,
+außerhalb der Arena dunkler. Orientierung: Minimap oben links
+in der Arena (Spieler-Punkte in Figurenfarbe, Fänger/Bombe rot,
+Item-Träger golden, eigene Figur weiß/größer, besonderes Item
+als ✨), Rand-Pfeile zu Fängern/Bombe (rot) und Item-Trägern
+(golden) außerhalb des Bildes. Reine Logik in `core/Camera.kt`
+(Transformation Welt↔Bildschirm, Glättung, Minimap-Anteile,
+Rand-Pfeil), Tests in `SnackCameraTest`. Funktioniert Handy
+hoch/quer, Foldable auf/zu, alle Modi/Extras.
 
 ### Eltern-/Kinder-Modus (v0.7.0, opt-in)
 

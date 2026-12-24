@@ -72,7 +72,11 @@ enum class SoundId {
     FIELD_SHRINK,   // Feld beginnt zu schrumpfen (Wirbel)
     CHEER,          // Jubel (Aufgabe geschafft, Sticker, Geschenk)
     GIGGLE,         // Kichern beim Antippen der Figur
-    START_CALL      // Start-Ruf „Auf die Plätze … Los!“-Jingle
+    START_CALL,     // Start-Ruf „Auf die Plätze … Los!“-Jingle
+    // Naschen (v0.9.0):
+    SNACK,          // Leckerei genascht (Plopp)
+    TREAT,          // Besonderes Item aufgehoben (Fanfare)
+    TREAT_DROP      // Besonderes Item verloren (Rutsch)
 }
 
 private fun note(
@@ -413,6 +417,35 @@ val EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
         ),
         minIntervalSeconds = 0.35
     ),
+    // Naschen: weiches Plopp, kurz und niedlich.
+    SoundId.SNACK to SoundDef(
+        "Naschen",
+        listOf(
+            note(520.0, 0.00, 0.12, 0.42, endFreq = 880.0),
+            note(1046.5, 0.05, 0.12, 0.30)
+        ),
+        minIntervalSeconds = 0.09
+    ),
+    // Besonderes Item: goldene Mini-Fanfare.
+    SoundId.TREAT to SoundDef(
+        "Goldbeere",
+        listOf(
+            note(783.99, 0.00, 0.16, 0.50, Waveform.TRIANGLE),
+            note(1046.5, 0.10, 0.16, 0.52, Waveform.TRIANGLE),
+            note(1318.5, 0.20, 0.30, 0.55, Waveform.TRIANGLE),
+            note(1568.0, 0.30, 0.36, 0.40)
+        ),
+        minIntervalSeconds = 0.3
+    ),
+    // Item verloren: freundlicher Rutsch nach unten.
+    SoundId.TREAT_DROP to SoundDef(
+        "Item verloren",
+        listOf(
+            note(880.0, 0.00, 0.28, 0.44, Waveform.TRIANGLE, 440.0),
+            note(587.33, 0.18, 0.22, 0.36, Waveform.TRIANGLE, 392.0)
+        ),
+        minIntervalSeconds = 0.3
+    ),
     // Start-Ruf: zwei kurze Trompeten-Stöße + Los!
     SoundId.START_CALL to SoundDef(
         "Start-Ruf",
@@ -561,10 +594,20 @@ object Haptics {
         "Freimal", longArrayOf(0, 35), strength = 0.45
     )
 
+    /** Leckerei genascht: Mini-Plopp. */
+    val SNACK = HapticPattern(
+        "Naschen", longArrayOf(0, 18), strength = 0.35
+    )
+
+    /** Besonderes Item: fröhlich doppelt wie Power-up. */
+    val TREAT = HapticPattern(
+        "Goldbeere", longArrayOf(0, 45, 50, 70), strength = 0.7
+    )
+
     val ALL: List<HapticPattern> = listOf(
         CAUGHT_OTHER, CAUGHT_SELF, FREED, CROWN, BOMB, EXPLOSION,
         DASH, DASH_READY, COUNTDOWN_TICK, COUNTDOWN_GO, ROUND_END,
-        POWERUP, SHIELD_BLOCK, SAFE_ISLAND
+        POWERUP, SHIELD_BLOCK, SAFE_ISLAND, SNACK, TREAT
     )
 }
 

@@ -181,10 +181,18 @@ class BotController(
             move = islandInput.move
             dash = islandInput.dash
         } else {
-            val powerUpInput = powerUpDecision(game, bot)
-            if (powerUpInput != null) {
-                move = powerUpInput.move
-                dash = powerUpInput.dash
+            // Besonderes Item zuerst, dann Sternchen, dann
+            // normale Leckereien – alles nur ohne akute Gefahr.
+            val snackInput = snackDecision(game, bot)
+            val powerUpInput = if (snackInput == null) {
+                powerUpDecision(game, bot)
+            } else {
+                null
+            }
+            val chosen = snackInput ?: powerUpInput
+            if (chosen != null) {
+                move = chosen.move
+                dash = chosen.dash
             }
         }
         if (game.obstacles.isNotEmpty() && move.length > 1e-9) {
@@ -362,6 +370,70 @@ class BotController(
     }
 
     /**
+     * Naschen-Entscheidung oder null (v0.9.0). Bots naschen,
+     * wenn eine Leckerei nah ist und keine akute Flucht/Jagd
+     * läuft – Fangverhalten bleibt wichtiger. Besonderes
+     * Item wird weiter verfolgt als normale Leckereien.
+     */
+    private fun snackDecision(
+        game: Game,
+        bot: PlayerState
+    ): PlayerInput? {
+        if (!game.modifiers.snacks || bot.islandProtected) {
+            return null
+        }
+        val threatDistance = threatFor(game, bot)
+            ?.pos?.distanceTo(bot.pos) ?: Double.MAX_VALUE
+        if (threatDistance < 20.0) return null
+        if (bot.role == Role.BOMB && game.bombUrgency > 0.6) {
+            return null
+        }
+        // Akute Jagd nicht fürs Naschen abbrechen.
+        val targetDistance = game.players
+            .filter { it.id != bot.id && !it.islandProtected }
+            .filter {
+                when (bot.role) {
+                    Role.CATCHER, Role.BOMB -> it.role == Role.RUNNER
+                    Role.RUNNER ->
+                        game.modeType == GameModeType.CROWN &&
+                            it.role == Role.CROWN
+                    else -> false
+                }
+            }
+            .minOfOrNull { it.pos.distanceTo(bot.pos) }
+            ?: Double.MAX_VALUE
+        if (targetDistance < 16.0) return null
+        val snack = game.snacks
+            .filter { snack ->
+                snack.canPickUp(bot.id, game.time) &&
+                    (bot.carriedTreat == null || !snack.kind.special)
+            }
+            .filter { snack ->
+                val dist = bot.pos.distanceTo(snack.pos)
+                if (snack.kind.special) dist < 42.0 else dist < 24.0
+            }
+            .minByOrNull { snack ->
+                val dist = bot.pos.distanceTo(snack.pos)
+                // Besonderes Item zählt wie viel näher.
+                if (snack.kind.special) dist * 0.4 else dist
+            } ?: return null
+        val distance = bot.pos.distanceTo(snack.pos)
+        if (threatDistance < 28.0 && distance > 14.0 &&
+            !snack.kind.special
+        ) {
+            return null
+        }
+        val dash = snack.kind.special && distance > 22.0 &&
+            bot.dashReady(game.time) &&
+            random.nextDouble() < skill.chaseDashChance * 0.5
+        return PlayerInput(
+            move = (snack.pos - bot.pos).normalized() *
+                skill.moveStrength,
+            dash = dash
+        )
+    }
+
+    /**
      * Versteinern: Läufer-Bots befreien Versteinerte, wenn der
      * Fänger weit genug weg ist – sonst lieber fliehen.
      */
@@ -418,7 +490,18 @@ class BotController(
             .filter { it.id != bot.id && predicate(it) }
         val target = candidates
             .filter { !it.islandProtected }
-            .minByOrNull { it.pos.distanceTo(bot.pos) }
+            .minByOrNull {
+                // Naschen: Item-Träger sind lohnende Ziele
+                // (Item fällt und kann geklaut werden).
+                val dist = it.pos.distanceTo(bot.pos)
+                if (game.modifiers.snacks &&
+                    it.carriedTreat != null
+                ) {
+                    dist * 0.65
+                } else {
+                    dist
+                }
+            }
         if (target == null) {
             // Alle Ziele sind auf dem Freimal geschützt: am
             // Inselrand warten statt sinnlos draufzulaufen.
