@@ -291,6 +291,23 @@ class MultiplayerIntegrationTest {
                 (ben.state.snapshot?.players?.size ?: 0) == 3 &&
                 host.state.phase == NetPhase.RUNNING
         }
+        // v0.12.2 Realgeräte-Befund: Nur der Host konnte
+        // laufen, Clients nicht (Input vom UI-Thread wurde
+        // von Android blockiert). Auch nach Reconnect muss
+        // Client-Input die Figur bewegen.
+        fun benPos(): Vec2 {
+            val own = ben.state.snapshot!!.players
+                .first { it.id == ben.state.ownId }
+            return Vec2(own.x, own.y)
+        }
+        val benStart = benPos()
+        repeat(20) {
+            ben.sendInput(Vec2(1.0, 0.0))
+            Thread.sleep(50)
+        }
+        waitUntil("Ben bewegt sich nach Reconnect", 10_000) {
+            benPos().distanceTo(benStart) > 3.0
+        }
         Thread.sleep(1_000)
         assertEquals(NetPhase.RUNNING, host.state.phase)
         assertTrue(anna.state.snapshot!!.timeLeft < leftBefore)

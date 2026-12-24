@@ -166,27 +166,50 @@ class ClientSession(private val profile: PlayerProfile) {
     private fun reconnectDelayMs(attempt: Int): Long =
         (600L * attempt).coerceAtMost(3_000L)
 
+    /**
+     * Sende-Thread (v0.12.2, Simons Realgeräte-Befund):
+     * Die UI ruft sendInput vom Main-Thread auf – Android
+     * verbietet Netzwerk dort (NetworkOnMainThreadException).
+     * Der erste INPUT-Versuch setzte die Verbindung auf
+     * „geschlossen“, Clients konnten sich nie bewegen,
+     * sahen aber weiter Snapshots (Host läuft). Darum
+     * läuft alles Senden über einen eigenen Thread,
+     * Reihenfolge bleibt erhalten.
+     */
+    private val sendExecutor =
+        java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "wuselfang-client-send").apply { isDaemon = true }
+        }
+
+    private fun sendAsync(message: Protocol.Message) {
+        val conn = connection ?: return
+        sendExecutor.execute { conn.send(message) }
+    }
+
     /** Eingabe an den Host (wird von der UI ~20×/s aufgerufen). */
     fun sendInput(move: Vec2) {
         lastMove = move
-        connection?.send(
+        sendAsync(
             Protocol.Message.Input(move.x, move.y, dashPending.getAndSet(false))
         )
     }
 
     fun requestDash() {
-        dashPending.set(true)
         // Sofort senden, damit der Dash nicht auf den nächsten Takt wartet.
-        connection?.send(
+        sendAsync(
             Protocol.Message.Input(lastMove.x, lastMove.y, dash = true)
         )
-        dashPending.set(false)
     }
 
     fun leave() {
         leavingVoluntarily = true
-        connection?.send(Protocol.Message.Bye)
-        connection?.close()
+        val conn = connection
+        if (conn != null) {
+            sendExecutor.execute {
+                conn.send(Protocol.Message.Bye)
+                conn.close()
+            }
+        }
         state = state.copy(phase = NetPhase.CLOSED)
     }
 

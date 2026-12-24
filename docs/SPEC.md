@@ -504,3 +504,7 @@ Modi bis zum Podium als Journey.
   Figur. Hintergrundmusik standardmäßig aus (einmalige
   Migration schaltet sie aus, danach zählt die eigene
   Einstellung; Schalter bleibt in den Einstellungen).
+- Multiplayer-Client-Input: Senden läuft über eigenen
+  Thread (Android verbietet Netzwerk auf dem UI-Thread;
+  vorher konnten Clients sich nicht bewegen, sahen aber
+  den Host laufen).
