@@ -123,6 +123,10 @@ fun ProfileScreen(
     updateVersion: String? = null,
     onOpenUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
+    /** Manuelle Update-Prüfung (v0.12.1), null = Fehler. */
+    onCheckUpdate: suspend () -> String? = { null },
+    /** Button nur ohne aktives Kind (Eltern-Gate). */
+    showUpdateButton: Boolean = true,
     /** Sitzungs-Abschluss (v0.12.0), null = keine Karte. */
     sessionSummary: SessionSummary? = null,
     onDismissSessionSummary: () -> Unit = {}
@@ -226,6 +230,9 @@ fun ProfileScreen(
                     feedback = feedback,
                     onChange = onChange,
                     onOpenParentMode = onOpenParentMode,
+                    onCheckUpdate = onCheckUpdate,
+                    onOpenUpdate = onOpenUpdate,
+                    showUpdateButton = showUpdateButton,
                     onBack = { goTab(MainTab.HOME) },
                     inTab = true
                 )
@@ -1162,6 +1169,9 @@ private fun SettingsScreen(
     feedback: FeedbackPlayer?,
     onChange: (StoredProfile) -> Unit,
     onOpenParentMode: () -> Unit = {},
+    onCheckUpdate: suspend () -> String? = { null },
+    onOpenUpdate: () -> Unit = {},
+    showUpdateButton: Boolean = true,
     onBack: () -> Unit,
     /** Als Tab: keine eigene Zurück-Leiste (Tab-Leiste unten). */
     inTab: Boolean = false
@@ -1529,6 +1539,80 @@ private fun SettingsScreen(
             value = "Kinderprofile, Aufgaben, Spielzeit-Minuten",
             onClick = onOpenParentMode
         )
+
+        if (showUpdateButton) {
+            SettingsGroup(
+                icon = "🔄", title = "Update",
+                subtitle = "Installiert: v${AppVersion.NAME}"
+            ) {
+                var checking by remember {
+                    mutableStateOf(false)
+                }
+                var result by remember {
+                    mutableStateOf<
+                        com.github.shaeusler15.wuselfang.core
+                            .UpdateLogic.ManualResult?
+                    >(null)
+                }
+                var latest by remember {
+                    mutableStateOf<String?>(null)
+                }
+                val scope =
+                    androidx.compose.runtime
+                        .rememberCoroutineScope()
+                if (result ==
+                    com.github.shaeusler15.wuselfang.core
+                        .UpdateLogic.ManualResult
+                        .UPDATE_AVAILABLE
+                ) {
+                    WarmButton(
+                        text = "Neue Version v$latest – " +
+                            "jetzt installieren ⬇️",
+                        onClick = {
+                            feedback?.play(SoundId.CLICK)
+                            onOpenUpdate()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    WarmButton(
+                        text = if (checking) {
+                            "Ich schaue kurz nach … 🔍"
+                        } else {
+                            "Auf neueste Version prüfen 🔄"
+                        },
+                        onClick = {
+                            if (!checking) {
+                                feedback?.play(SoundId.CLICK)
+                                checking = true
+                                result = null
+                                scope.launch {
+                                    latest = onCheckUpdate()
+                                    result = com.github
+                                        .shaeusler15.wuselfang
+                                        .core.UpdateLogic
+                                        .manualResult(
+                                            latest,
+                                            AppVersion.NAME
+                                        )
+                                    checking = false
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                result?.let { state ->
+                    Text(
+                        text = com.github.shaeusler15
+                            .wuselfang.core.UpdateLogic
+                            .manualMessage(state, latest),
+                        fontSize = 15.sp,
+                        color = Color(0xFF3B2F2F)
+                    )
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
         Text(

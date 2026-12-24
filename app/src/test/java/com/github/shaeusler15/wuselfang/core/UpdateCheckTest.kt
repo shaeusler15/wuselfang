@@ -97,4 +97,40 @@ class UpdateCheckTest {
             UpdateLogic.shouldShow("0.13.0", "0.12.0", null, true)
         )
     }
+
+    @Test
+    fun `Manuelle Pruefung Zustaende und Texte`() {
+        assertEquals(
+            UpdateLogic.ManualResult.UPDATE_AVAILABLE,
+            UpdateLogic.manualResult("0.13.0", "0.12.1")
+        )
+        assertEquals(
+            UpdateLogic.ManualResult.UP_TO_DATE,
+            UpdateLogic.manualResult("0.12.1", "0.12.1")
+        )
+        assertEquals(
+            UpdateLogic.ManualResult.UP_TO_DATE,
+            UpdateLogic.manualResult("0.11.0", "0.12.1")
+        )
+        assertEquals(
+            UpdateLogic.ManualResult.ERROR,
+            UpdateLogic.manualResult(null, "0.12.1")
+        )
+        assertTrue(
+            UpdateLogic.manualMessage(
+                UpdateLogic.ManualResult.UP_TO_DATE, "0.12.1"
+            ).contains("neueste Version")
+        )
+        assertTrue(
+            UpdateLogic.manualMessage(
+                UpdateLogic.ManualResult.UPDATE_AVAILABLE,
+                "0.13.0"
+            ).contains("v0.13.0")
+        )
+        assertTrue(
+            UpdateLogic.manualMessage(
+                UpdateLogic.ManualResult.ERROR, null
+            ).contains("keine Verbindung")
+        )
+    }
 }

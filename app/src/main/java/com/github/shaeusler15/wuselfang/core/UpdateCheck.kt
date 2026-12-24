@@ -76,6 +76,35 @@ object UpdateLogic {
      * zeigen (nur Eltern sehen den Hinweis, also wenn der
      * Eltern-Modus aus ist bzw. kein Kind aktiv spielt).
      */
+    /** Ergebnis der manuellen Prüfung (v0.12.1, Button). */
+    enum class ManualResult {
+        CHECKING, UP_TO_DATE, UPDATE_AVAILABLE, ERROR
+    }
+
+    fun manualResult(
+        latestVersion: String?,
+        currentVersion: String
+    ): ManualResult = when {
+        latestVersion.isNullOrBlank() -> ManualResult.ERROR
+        compareVersions(latestVersion, currentVersion) > 0 ->
+            ManualResult.UPDATE_AVAILABLE
+        else -> ManualResult.UP_TO_DATE
+    }
+
+    fun manualMessage(
+        result: ManualResult,
+        latestVersion: String?
+    ): String = when (result) {
+        ManualResult.CHECKING -> "Ich schaue kurz nach … 🔍"
+        ManualResult.UP_TO_DATE ->
+            "Du hast die neueste Version 🎉"
+        ManualResult.UPDATE_AVAILABLE ->
+            "Neue Version v$latestVersion ist da! 🎁"
+        ManualResult.ERROR ->
+            "Gerade keine Verbindung – versuch es später " +
+                "nochmal 📡"
+    }
+
     fun shouldShow(
         latestVersion: String?,
         currentVersion: String,

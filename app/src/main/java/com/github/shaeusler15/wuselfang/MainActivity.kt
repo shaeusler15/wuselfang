@@ -716,6 +716,21 @@ private fun WuselfangApp() {
                             // Kein Browser: still nichts tun.
                         }
                     },
+                    onCheckUpdate = {
+                        // Manuell (v0.12.1): Drosselung umgehen,
+                        // Ergebnis auch für die Home-Karte merken.
+                        val fetched = withContext(Dispatchers.IO) {
+                            UpdateFetcher.fetchLatestVersion()
+                        }
+                        updateStore.recordCheck(
+                            System.currentTimeMillis(), fetched
+                        )
+                        if (fetched != null) {
+                            latestUpdateVersion = fetched
+                        }
+                        fetched
+                    },
+                    showUpdateButton = !parentActive,
                     onDismissUpdate = {
                         latestUpdateVersion?.let { version ->
                             updateStore.dismiss(version)
