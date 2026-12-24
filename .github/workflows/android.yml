@@ -183,10 +183,20 @@ jobs:
           disable-animations: true
           script: |
             set +e
-            gradle :app:connectedDebugAndroidTest --stacktrace
+            # Manuell statt connectedDebugAndroidTest, damit
+            # Screenshots vor dem Deinstallieren abgeholt
+            # werden können.
+            gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
             RC=$?
+            if [ $RC -eq 0 ]; then
+              adb install -r app/build/outputs/apk/debug/app-debug.apk
+              adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+              adb shell am instrument -w -e additionalTestOutputDir /sdcard/Android/data/com.github.shaeusler15.wuselfang/files com.github.shaeusler15.wuselfang.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+              grep -q "FAILURES" instrument.log && RC=1
+              grep -q "^OK (" instrument.log || RC=1
+            fi
             mkdir -p screenshots
-            find app/build/outputs -name "*.png" -exec cp {} screenshots/ \; || true
+            adb pull /sdcard/Android/data/com.github.shaeusler15.wuselfang/files/screenshots/. screenshots/ || true
             ls -la screenshots/ || true
             exit $RC
 

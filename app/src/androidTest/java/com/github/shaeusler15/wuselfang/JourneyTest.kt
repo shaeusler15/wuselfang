@@ -1,6 +1,8 @@
 package com.github.shaeusler15.wuselfang
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -66,6 +68,28 @@ class JourneyTest {
                 ).fetchSemanticsNodes().isNotEmpty()
             }
         } catch (error: Throwable) {
+            try {
+                val bitmap = composeRule.onRoot()
+                    .captureToImage()
+                    .asAndroidBitmap()
+                val dir = java.io.File(
+                    androidx.test.platform.app
+                        .InstrumentationRegistry
+                        .getInstrumentation().targetContext
+                        .getExternalFilesDir(null),
+                    "screenshots"
+                )
+                dir.mkdirs()
+                java.io.FileOutputStream(
+                    java.io.File(dir, "journey-failure.png")
+                ).use { out ->
+                    bitmap.compress(
+                        android.graphics.Bitmap.CompressFormat.PNG,
+                        100, out
+                    )
+                }
+            } catch (ignored: Throwable) {
+            }
             throw AssertionError(
                 "Kamera-Pille fehlt. Baum:\n" +
                     composeRule.onRoot().printToString(),
