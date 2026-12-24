@@ -490,3 +490,11 @@ Modi bis zum Podium als Journey.
   Figur abzuschneiden, Tab-Label „Optionen“ einzeilig,
   Knopf-Texte einzeilig, Rest scrollt. Screenshot-Test
   320×560 dp mit fontScale 1,35.
+
+### Flachere Spiel-Buttons (v0.12.2, Simon 2026-12-24)
+
+- Die drei Home-Buttons (Spiel erstellen / beitreten /
+  Mit Bots üben) sind flacher: 54/54/50 statt 64/64/58 dp,
+  Abstand 8 statt 10 dp – prozentual weniger
+  Bildschirmhöhe, Touch-Ziel bleibt ≥ 48 dp, federnder
+  Look und Daumenzone unverändert.

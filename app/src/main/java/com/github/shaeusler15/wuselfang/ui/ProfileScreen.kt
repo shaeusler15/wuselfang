@@ -654,9 +654,13 @@ private fun ProfileHome(
         // Ein klarer nächster Schritt: Erstellen ist der
         // große grüne Haupt-Knopf, Beitreten Honig, Üben
         // ruhig daneben – Farben statt Text erklären.
+        // v0.12.2 (Simon): Spiel-Buttons flacher, damit sie
+        // prozentual weniger Bildschirmhöhe einnehmen
+        // (54/54/50 statt 64/64/58 dp, Touch-Ziel ≥ 48 dp).
         WarmButton(
             modifier = Modifier.testTag("create_game_button"),
             text = "Spiel erstellen 🎉",
+            heightDp = 54,
             onClick = {
                 feedback?.play(SoundId.CLICK)
                 onCreateGame()
@@ -667,6 +671,7 @@ private fun ProfileHome(
             topColor = Color(0xFFFFC46B),
             bottomColor = Color(0xFFE08A2E),
             contentColor = WarmInk,
+            heightDp = 54,
             onClick = {
                 feedback?.play(SoundId.CLICK)
                 onJoinGame()
@@ -682,7 +687,7 @@ private fun ProfileHome(
             topColor = WarmCard,
             bottomColor = WarmPeach,
             contentColor = WarmMeadowDark,
-            heightDp = 58,
+            heightDp = 50,
             onClick = {
                 feedback?.play(SoundId.CLICK)
                 onPlay()
@@ -736,7 +741,7 @@ private fun ProfileHome(
                 bottomBar = {
                     Column(
                         verticalArrangement =
-                            Arrangement.spacedBy(10.dp)
+                            Arrangement.spacedBy(8.dp)
                     ) { actions() }
                 }
             ) {
