@@ -111,7 +111,8 @@ fun ProfileScreen(
     todayEpochDay: Long = 0,
     onClaimDailyGift: () -> DailyGiftResult = {
         DailyGiftResult(kidProgress, sticker = null)
-    }
+    },
+    onEasterEgg: (Sticker) -> Unit = {}
 ) {
     // Tab-Navigation wie Magic Sort (v0.10.0): Home, Album,
     // Figur, Einstellungen ganz rechts; Wischen wechselt den
@@ -178,7 +179,8 @@ fun ProfileScreen(
                     onSwitchChild = onSwitchChild,
                     onOpenParentMode = onOpenParentMode,
                     kidProgress = kidProgress,
-                    todayEpochDay = todayEpochDay
+                    todayEpochDay = todayEpochDay,
+                        onEasterEgg = onEasterEgg
                 )
 
                 MainTab.ALBUM -> StickerAlbumScreen(
@@ -227,7 +229,10 @@ fun ProfileScreen(
  * Handy quer: zwei Spalten – Figur/Name links, Einstiege
  * und Aktionen rechts unten bei den Daumen.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class
+)
 @Composable
 private fun ProfileHome(
     stored: StoredProfile,
@@ -242,7 +247,8 @@ private fun ProfileHome(
     onSwitchChild: () -> Unit = {},
     onOpenParentMode: () -> Unit = {},
     kidProgress: KidProgress = KidProgress(),
-    todayEpochDay: Long = 0
+    todayEpochDay: Long = 0,
+    onEasterEgg: (Sticker) -> Unit = {}
 ) {
     val profile = stored.profile
 
@@ -253,7 +259,7 @@ private fun ProfileHome(
             large = true,
             trailing = {
                 Text(
-                    text = "v0.11.0",
+                    text = "v0.11.1",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF5D5348)
@@ -266,6 +272,26 @@ private fun ProfileHome(
         // wechselnde Sprüche, Hüpfen, Antippen = Kichern +
         // Herzchen. Ändern geht über den 🎨-Knopf/Einstieg.
         var tapCount by remember { mutableIntStateOf(0) }
+        // Easter Eggs (v0.11.1): Purzelbaum, Konfetti, Mini-Wusel.
+        val somersault = remember {
+            androidx.compose.animation.core.Animatable(0f)
+        }
+        var confetti by remember { mutableStateOf(false) }
+        var miniWusel by remember { mutableStateOf(false) }
+        var miniHearts by remember { mutableStateOf(false) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            // Mini-Wusel huscht selten vorbei.
+            while (true) {
+                kotlinx.coroutines.delay(
+                    (25_000L..50_000L).random()
+                )
+                miniWusel = true
+                kotlinx.coroutines.delay(4_500)
+                miniWusel = false
+                miniHearts = false
+            }
+        }
         var saying by remember(profile.name, todayEpochDay) {
             mutableStateOf(
                 KidSayings.greeting(
@@ -332,11 +358,41 @@ private fun ProfileHome(
                         )
                 )
                 .border(2.dp, WarmBorder, RoundedCornerShape(32.dp))
-                .clickable {
-                    tapCount++
-                    saying = KidSayings.tapSaying(tapCount.toLong())
-                    feedback?.play(SoundId.GIGGLE)
-                },
+                .androidx.compose.foundation.combinedClickable(
+                    onClick = {
+                        tapCount++
+                        feedback?.play(SoundId.GIGGLE)
+                        if (tapCount % 5 == 0) {
+                            // Purzelbaum + Sternchen!
+                            saying = "Wheee, Purzelbaum! 🤸✨"
+                            onEasterEgg(Sticker.EGG_SOMERSAULT)
+                            scope.launch {
+                                somersault.snapTo(0f)
+                                somersault.animateTo(
+                                    360f,
+                                    androidx.compose.animation.core
+                                        .tween(700)
+                                )
+                                somersault.snapTo(0f)
+                            }
+                        } else {
+                            saying = KidSayings.tapSaying(
+                                tapCount.toLong()
+                            )
+                        }
+                    },
+                    onLongClick = {
+                        // Konfetti-Regen!
+                        confetti = true
+                        saying = "Konfettiii! 🎊"
+                        feedback?.play(SoundId.CHEER)
+                        onEasterEgg(Sticker.EGG_CONFETTI)
+                        scope.launch {
+                            kotlinx.coroutines.delay(2_600)
+                            confetti = false
+                        }
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             FigurePreview(
@@ -344,6 +400,9 @@ private fun ProfileHome(
                 modifier = Modifier
                     .size(172.dp)
                     .offset(y = (-7 * hop).dp)
+                    .androidx.compose.ui.draw.rotate(
+                        somersault.value
+                    )
             )
             if (tapCount > 0) {
                 Text(
@@ -352,6 +411,37 @@ private fun ProfileHome(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 10.dp)
+                )
+            }
+            if (confetti) {
+                ConfettiRain()
+            }
+            if (miniWusel) {
+                val miniTransition = rememberInfiniteTransition(
+                    label = "miniWusel"
+                )
+                val miniX by miniTransition.animateFloat(
+                    initialValue = -140f,
+                    targetValue = 140f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 4500),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "miniX"
+                )
+                Text(
+                    text = if (miniHearts) "💖🐭💖" else "🐭💨",
+                    fontSize = 26.sp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(x = miniX.dp, y = (-8).dp)
+                        .clickable {
+                            miniHearts = true
+                            saying = "Hihi, Mini-Wusel! 🐭💖"
+                            feedback?.play(SoundId.GIGGLE)
+                            onEasterEgg(Sticker.EGG_MINI_WUSEL)
+                        }
+                        .padding(8.dp)
                 )
             }
             Box(
@@ -1564,5 +1654,41 @@ private fun CatchEffectPicker(
             fontWeight = FontWeight.Bold,
             color = Color(0xFF2E7D4F)
         )
+    }
+}
+
+/** Konfetti-Regen (Easter Egg, v0.11.1). */
+@Composable
+fun ConfettiRain() {
+    val transition = rememberInfiniteTransition(label = "confetti")
+    val fall by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "fall"
+    )
+    androidx.compose.foundation.Canvas(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        val colors = listOf(
+            Color(0xFFFF8FA3), Color(0xFFFFB84D),
+            Color(0xFF43A85C), Color(0xFF6EC6E8),
+            Color(0xFFFFD93D)
+        )
+        for (i in 0 until 70) {
+            val seedX = ((i * 73) % 100) / 100f
+            val seedY = ((i * 37) % 100) / 100f
+            val y = ((seedY + fall) % 1f) * size.height
+            val x = seedX * size.width +
+                kotlin.math.sin((fall * 6 + i).toDouble()).toFloat() * 14f
+            drawCircle(
+                color = colors[i % colors.size],
+                radius = 5f + (i % 4),
+                center = androidx.compose.ui.geometry.Offset(x, y)
+            )
+        }
     }
 }

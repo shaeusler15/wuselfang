@@ -43,7 +43,11 @@ enum class Sticker(
     // Lifetime-Punkte (v0.11.0), hinten anhängen.
     LIFETIME_100("🪙", "100 Punkte gesammelt", "Sammle insgesamt 100 Lifetime-Punkte."),
     LIFETIME_1000("💎", "1.000 Punkte gesammelt", "Sammle insgesamt 1.000 Lifetime-Punkte."),
-    LIFETIME_10000("👑", "10.000 Punkte gesammelt", "Sammle insgesamt 10.000 Lifetime-Punkte.")
+    LIFETIME_10000("👑", "10.000 Punkte gesammelt", "Sammle insgesamt 10.000 Lifetime-Punkte."),
+    // Easter Eggs (v0.11.1): Hinweise bewusst vage.
+    EGG_SOMERSAULT("🤸", "Purzelbaum", "Finde ein Geheimnis bei deiner Figur."),
+    EGG_CONFETTI("🎊", "Konfetti-Regen", "Finde ein Geheimnis auf der Startseite."),
+    EGG_MINI_WUSEL("🐭", "Mini-Wusel gefunden", "Irgendwo huscht etwas Kleines …")
 }
 
 /** Eigene Rundenstatistik für Sticker/Titel. */
@@ -293,6 +297,12 @@ object KidLogic {
         return award(updated, earned)
     }
 
+    /** Easter Egg entdeckt (v0.11.1). */
+    fun awardEasterEgg(
+        progress: KidProgress,
+        sticker: Sticker
+    ): AwardResult = award(progress, listOf(sticker))
+
     /** Ein echter Mitspieler ist per WLAN beigetreten. */
     fun awardFriendJoined(progress: KidProgress): AwardResult =
         award(progress, listOf(Sticker.FRIEND_JOINED))
@@ -431,7 +441,9 @@ object KidSayings {
         "Heute fühle ich mich superschnell! 🚀",
         "Psst … ich kenne ein Versteck! 🌿",
         "Hüpfen macht gute Laune! 🎈",
-        "Wer ist wohl heute der Fänger? 👀"
+        "Wer ist wohl heute der Fänger? 👀",
+        "Psst … tipp mich mal ganz oft an! 🤫",
+        "Ich träume von Goldbeeren … ✨"
     )
 
     val tap: List<String> = listOf(

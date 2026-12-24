@@ -640,6 +640,18 @@ private fun WuselfangApp() {
                     familyWeek = familyWeek,
                     todayEpochDay = today(),
                     onClaimDailyGift = { claimDailyGift() },
+                    onEasterEgg = { sticker ->
+                        val key = kidKey()
+                        val current = kidStore.load(key).copy(
+                            displayName = stored.profile.name
+                        )
+                        saveKid(
+                            key,
+                            KidLogic.awardEasterEgg(
+                                current, sticker
+                            ).progress
+                        )
+                    },
                     onOpenTasks = { screen = Screen.CHILD_TASKS },
                     onSwitchChild = {
                         switchFromChildId = selectedChildId

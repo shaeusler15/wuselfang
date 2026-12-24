@@ -443,3 +443,17 @@ letzten Runde ist der Abschluss-Stand; eine separate
 End-Karte auf Home ist als Ausbaustufe offen.
 (Von Simon für v0.10.0 gewünscht, kam nach dessen Release
 an, daher in v0.11.0.)
+
+### Easter Eggs (v0.11.1, Simons Wunsch 2026-12-24)
+
+Dezent, kinderfreundlich, stören die Bedienung nicht, in
+der App nicht verraten (Sticker-Hinweise bewusst vage):
+1. Figur auf Home 5× antippen → Purzelbaum mit Sternchen
+   + Sticker 🤸.
+2. Figur-Bühne lange drücken → Konfetti-Regen + Sticker 🎊.
+3. Mini-Wusel huscht alle 25–50 s über die Bühne,
+   Antippen → Kichern/Herzchen + Sticker 🐭.
+4. Seltene Sprechblasen-Sprüche mit Augenzwinkern.
+5. Tab-Icons hüpfen beim Wechsel (schon v0.10.0).
+(Von Simon für v0.10.0 gewünscht, kam nach dessen Release
+an, daher v0.11.1 zusammen mit Emulator-Test-Fixes.)
