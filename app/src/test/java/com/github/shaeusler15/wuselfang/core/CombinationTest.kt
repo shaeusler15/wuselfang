@@ -46,9 +46,12 @@ class CombinationTest {
                         bots.inputsFor(game, 1.0 / 30.0)
                     )
                 }
+                // Zeit läuft – oder Runde schon entschieden
+                // (Infektion/Versteinern kann in 5 s enden).
                 assertTrue(
                     "$type Maske $mask: Zeit läuft",
-                    game.time > 4.9
+                    game.time > 4.9 ||
+                        game.phase == GamePhase.FINISHED
                 )
                 assertTrue(
                     "$type Maske $mask: Punkte plausibel",
