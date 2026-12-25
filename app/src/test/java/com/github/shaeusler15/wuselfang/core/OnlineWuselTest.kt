@@ -108,7 +108,10 @@ class OnlineWuselTest {
             states.forEach { seen += it.action }
         }
         // Laufen, hüpfen, jagen, lachen, winken, zu zweit.
-        assertEquals(NpcAction.entries.toSet(), seen)
+        // TRICK kommt nur per Antippen, nicht von selbst.
+        assertEquals(
+            NpcAction.entries.toSet() - NpcAction.TRICK, seen
+        )
     }
 
     @Test
