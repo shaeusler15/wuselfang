@@ -364,7 +364,9 @@ val ANIMAL_EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
         minIntervalSeconds = 0.35
     ),
     SoundId.SNACK to SoundDef(
-        "Mjam-Quak", quak(240.0), minIntervalSeconds = 0.18
+        "Mjam-Quak",
+        listOf(voice(240.0, 0.0, 0.22, Vowel.A, 0.40, 192.0)),
+        minIntervalSeconds = 0.18
     ),
     SoundId.TREAT to SoundDef("Miau-Gold", miau(660.0)),
     SoundId.TREAT_DROP to SoundDef(
