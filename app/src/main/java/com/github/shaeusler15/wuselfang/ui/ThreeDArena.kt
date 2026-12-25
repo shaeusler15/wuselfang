@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,10 +38,11 @@ import com.github.shaeusler15.wuselfang.core.ObstacleKind
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.SafeIsland
 import com.github.shaeusler15.wuselfang.core.ThreeDCamera
+import com.github.shaeusler15.wuselfang.core.ThreeDControlLogic
+import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.ThreeDLogic
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.core.Vec3
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -66,39 +68,87 @@ fun ThreeDArenaCanvas(
     ownId: Int,
     time: Double,
     modifier: Modifier = Modifier,
-    /** Feld-Touch (feste Steuerung) wie in 2D. */
-    onTouchInput: (Vec2) -> Unit = {}
+    /** Feld-Touch (feste Steuerung) wie in 2D, Bildschirm-Vektor. */
+    onTouchInput: (Vec2) -> Unit = {},
+    /** 3D-Steuerungsart (v0.15.0), Standard Ruhig. */
+    controlMode: ThreeDControlMode = ThreeDControlMode.DEFAULT,
+    /**
+     * Gemeinsame Blickrichtung: Die Eingabe-Seite dreht den
+     * Joystick damit in Weltkoordinaten, Frei/Zwei Daumen
+     * setzen sie per Wisch.
+     */
+    headingState: MutableState<Double>? = null
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
     val playersState = rememberUpdatedState(players)
-    var heading by remember { mutableStateOf(-Math.PI / 2.0) }
+    val ownHeading = remember {
+        mutableStateOf(ThreeDControlLogic.FIXED_HEADING_RAD)
+    }
+    val headingHolder = headingState ?: ownHeading
+    var heading by headingHolder
     var lastFrame by remember { mutableStateOf(0L) }
+    val controlModeState = rememberUpdatedState(controlMode)
 
     LaunchedEffect(ownId) {
         while (true) {
             withFrameNanos { frame ->
                 val own = playersState.value
                     .firstOrNull { it.id == ownId }
-                if (own != null && own.vel.length > 2.0) {
-                    val target = atan2(own.vel.y, own.vel.x)
-                    val dt = if (lastFrame == 0L) {
-                        0.016
-                    } else {
-                        ((frame - lastFrame) / 1_000_000_000.0)
-                            .coerceIn(0.0, 0.1)
-                    }
-                    heading = ThreeDLogic.smoothHeading(
-                        heading, target, dt
-                    )
+                val dt = if (lastFrame == 0L) {
+                    0.016
+                } else {
+                    ((frame - lastFrame) / 1_000_000_000.0)
+                        .coerceIn(0.0, 0.1)
                 }
+                // Blickrichtung je Steuerungsart (v0.15.0):
+                // Ruhig gedämpft, Fest Norden, Frei/Zwei
+                // Daumen bleibt der Fingerwinkel.
+                heading = ThreeDControlLogic.headingFor(
+                    controlModeState.value, heading,
+                    own?.vel ?: Vec2.ZERO, dt
+                )
                 lastFrame = frame
             }
         }
     }
 
     Canvas(
-        modifier = modifier.pointerInput(Unit) {
+        modifier = modifier.pointerInput(controlMode) {
+            if (controlMode == ThreeDControlMode.TWO_THUMBS) {
+                // Zwei Daumen: Die Ebene darüber trennt
+                // Laufen (links) und Gucken (rechts).
+                return@pointerInput
+            }
+            if (controlMode == ThreeDControlMode.FREE) {
+                // Frei: Wisch auf der Arena dreht die Kamera.
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        var lastX = down.position.x
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes
+                                .firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) {
+                                pressed = false
+                            } else {
+                                change.consume()
+                                headingHolder.value =
+                                    ThreeDControlLogic.yawAfterDrag(
+                                        headingHolder.value,
+                                        (change.position.x - lastX)
+                                            .toDouble()
+                                    )
+                                lastX = change.position.x
+                            }
+                        }
+                    }
+                }
+                return@pointerInput
+            }
             // Feld-Touch: Richtung relativ zur Bildmitte
             // (eigene Figur ist dort), wie in 2D nutzbar.
             awaitPointerEventScope {

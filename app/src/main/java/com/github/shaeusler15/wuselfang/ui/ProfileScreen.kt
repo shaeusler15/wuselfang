@@ -67,6 +67,7 @@ import com.github.shaeusler15.wuselfang.core.AppVersion
 import com.github.shaeusler15.wuselfang.core.SessionSummary
 import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.DailyGiftResult
 import com.github.shaeusler15.wuselfang.core.KidProgress
 import com.github.shaeusler15.wuselfang.core.KidSayings
@@ -1438,6 +1439,34 @@ private fun SettingsScreen(
                     label = { Text("🧊 3D") }
                 )
             }
+            SectionLabel("3D-Steuerung 🧊")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ThreeDControlMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = stored.threeDControlMode == mode,
+                        onClick = {
+                            onChange(
+                                stored.copy(
+                                    threeDControlMode = mode
+                                )
+                            )
+                        },
+                        label = {
+                            Text("${mode.emoji} ${mode.label}")
+                        }
+                    )
+                }
+            }
+            Text(
+                stored.threeDControlMode.description +
+                    " – im Spiel über den Knopf oben " +
+                    "neben der Kamera wechselbar.",
+                fontSize = 14.sp,
+                color = Color(0xFF5D5348)
+            )
             Text(
                 "Nah dran zoomt auf deine Figur wie bei " +
                     "slither.io – mit Minimap und Rand-Pfeilen. " +

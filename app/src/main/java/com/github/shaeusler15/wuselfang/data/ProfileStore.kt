@@ -3,6 +3,7 @@ package com.github.shaeusler15.wuselfang.data
 import android.content.Context
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.Accessory
@@ -73,7 +74,10 @@ data class StoredProfile(
      * Kamera pro Spieler (v0.9.0): Totale (Standard) oder
      * Nah dran mit mitfahrender Kamera. Nur lokale Ansicht.
      */
-    val cameraMode: CameraMode = CameraMode.DEFAULT
+    val cameraMode: CameraMode = CameraMode.DEFAULT,
+    /** 3D-Steuerung (v0.15.0): Ruhig Standard. */
+    val threeDControlMode: ThreeDControlMode =
+        ThreeDControlMode.DEFAULT
 ) {
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
     val effectiveProfile: PlayerProfile
@@ -157,6 +161,9 @@ class ProfileStore(context: Context) {
         ),
         cameraMode = CameraMode.fromStored(
             prefs.getString(KEY_CAMERA_MODE, null)
+        ),
+        threeDControlMode = ThreeDControlMode.fromStored(
+            prefs.getString(KEY_3D_CONTROL_MODE, null)
         )
         )
     }
@@ -196,6 +203,10 @@ class ProfileStore(context: Context) {
                 KEY_BACKGROUND_ANIMATED, stored.background.animated
             )
             .putString(KEY_CAMERA_MODE, stored.cameraMode.name)
+            .putString(
+                KEY_3D_CONTROL_MODE,
+                stored.threeDControlMode.name
+            )
             .apply()
     }
 
@@ -276,5 +287,6 @@ class ProfileStore(context: Context) {
         const val KEY_BACKGROUND_THEME = "background_theme"
         const val KEY_BACKGROUND_ANIMATED = "background_animated"
         const val KEY_CAMERA_MODE = "camera_mode"
+        const val KEY_3D_CONTROL_MODE = "three_d_control_mode"
     }
 }

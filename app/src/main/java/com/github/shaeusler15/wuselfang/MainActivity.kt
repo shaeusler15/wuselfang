@@ -791,6 +791,15 @@ private fun WuselfangApp() {
                     onSessionRound = { recordSessionRound(it) },
                     onFriendJoined = { awardFriendJoined() },
                     cameraMode = stored.cameraMode,
+                    threeDControlMode = stored.threeDControlMode,
+                    onCycleThreeDControl = {
+                        val newStored = stored.copy(
+                            threeDControlMode =
+                                stored.threeDControlMode.toggled()
+                        )
+                        stored = newStored
+                        store.save(newStored)
+                    },
                     onToggleCamera = {
                         val newStored = stored.copy(
                             cameraMode = stored.cameraMode.toggled()
@@ -814,6 +823,15 @@ private fun WuselfangApp() {
                     onSessionRound = { recordSessionRound(it) },
                     onFriendJoined = { awardFriendJoined() },
                     cameraMode = stored.cameraMode,
+                    threeDControlMode = stored.threeDControlMode,
+                    onCycleThreeDControl = {
+                        val newStored = stored.copy(
+                            threeDControlMode =
+                                stored.threeDControlMode.toggled()
+                        )
+                        stored = newStored
+                        store.save(newStored)
+                    },
                     onToggleCamera = {
                         val newStored = stored.copy(
                             cameraMode = stored.cameraMode.toggled()
@@ -840,6 +858,15 @@ private fun WuselfangApp() {
                         partyRound = party?.roundNumber ?: 0,
                         partyTotals = partyTotals,
                         cameraMode = stored.cameraMode,
+                    threeDControlMode = stored.threeDControlMode,
+                    onCycleThreeDControl = {
+                        val newStored = stored.copy(
+                            threeDControlMode =
+                                stored.threeDControlMode.toggled()
+                        )
+                        stored = newStored
+                        store.save(newStored)
+                    },
                         onToggleCamera = {
                             val newStored = stored.copy(
                                 cameraMode =

@@ -64,6 +64,8 @@ import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.CameraLogic
 import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.ThreeDControlLogic
+import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.CameraView
 import com.github.shaeusler15.wuselfang.core.FieldSnack
 import com.github.shaeusler15.wuselfang.core.SnackKind
@@ -221,6 +223,9 @@ fun GameScreen(
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
     onToggleCamera: (() -> Unit)? = null,
+    threeDControlMode: ThreeDControlMode =
+        ThreeDControlMode.DEFAULT,
+    onCycleThreeDControl: (() -> Unit)? = null,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -242,6 +247,20 @@ fun GameScreen(
     val botController = remember { BotController(skill = botSkill) }
     val joystickValue = remember { mutableStateOf(Vec2.ZERO) }
     val arenaTouchValue = remember { mutableStateOf(Vec2.ZERO) }
+    // Gemeinsame 3D-Blickrichtung (v0.15.0): Arena setzt sie,
+    // Eingabe wird damit bildschirmrelativ gedreht.
+    val threeDHeading = remember {
+        mutableStateOf(ThreeDControlLogic.FIXED_HEADING_RAD)
+    }
+    val cameraModeForInput = rememberUpdatedState(cameraMode)
+    fun worldInput(raw: Vec2): Vec2 =
+        if (cameraModeForInput.value == CameraMode.THREE_D) {
+            ThreeDControlLogic.screenInputToWorld(
+                raw, threeDHeading.value
+            )
+        } else {
+            raw
+        }
     val dashRequested = remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
     // Laufende Fang-Effekte (Emoji-Animationen in der Arena).
@@ -310,9 +329,11 @@ fun GameScreen(
                         }
                     }
                     val inputs = HashMap(botController.inputsFor(game, dt))
-                    val moveInput = preferredInput(
-                        joystickValue.value,
-                        arenaTouchValue.value
+                    val moveInput = worldInput(
+                        preferredInput(
+                            joystickValue.value,
+                            arenaTouchValue.value
+                        )
                     )
                     inputs[HUMAN_ID] = PlayerInput(
                         move = moveInput,
@@ -625,6 +646,14 @@ fun GameScreen(
         parentTimerAlert = parentTimerAlert,
         cameraMode = cameraMode,
         onToggleCamera = onToggleCamera,
+        threeDControlMode = threeDControlMode,
+        onCycleThreeDControl = onCycleThreeDControl,
+        onLookDrag = { dragXPx ->
+            threeDHeading.value =
+                ThreeDControlLogic.yawAfterDrag(
+                    threeDHeading.value, dragXPx
+                )
+        },
         hud = {
             // Kompakte Kopfzeile (v0.7.4): Restzeit + Platz
             // in einer Zeile, bricht auf schmalen Displays
@@ -709,15 +738,19 @@ fun GameScreen(
         },
         scorePopups = scorePopups,
         cameraMode = cameraMode,
+        threeDControlMode = threeDControlMode,
+        threeDHeadingState = threeDHeading,
         time = game.time,
         mode = mode,
         effects = effects,
         effectTime = game.time,
         ownId = HUMAN_ID,
-        inputVector = preferredInput(
-                        joystickValue.value,
-                        arenaTouchValue.value
-                    ),
+        inputVector = worldInput(
+            preferredInput(
+                joystickValue.value,
+                arenaTouchValue.value
+            )
+        ),
         onTouchInput = { arenaTouchValue.value = it },
         modifier = Modifier.fillMaxSize()
     )
@@ -861,7 +894,11 @@ fun ArenaCanvas(
     snacks: List<RenderSnack> = emptyList(),
     scorePopups: List<ScorePopup> = emptyList(),
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
-    cameraMode: CameraMode = CameraMode.DEFAULT
+    cameraMode: CameraMode = CameraMode.DEFAULT,
+    threeDControlMode: ThreeDControlMode =
+        ThreeDControlMode.DEFAULT,
+    threeDHeadingState:
+        androidx.compose.runtime.MutableState<Double>? = null
 ) {
     // Echtes 3D (v0.11.0): eigener Renderer, gleiche Daten.
     if (cameraMode == CameraMode.THREE_D) {
@@ -876,7 +913,9 @@ fun ArenaCanvas(
             ownId = ownId,
             time = time,
             modifier = modifier,
-            onTouchInput = onTouchInput
+            onTouchInput = onTouchInput,
+            controlMode = threeDControlMode,
+            headingState = threeDHeadingState
         )
         return
     }

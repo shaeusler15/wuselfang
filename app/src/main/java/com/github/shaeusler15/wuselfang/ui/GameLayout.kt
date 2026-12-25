@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.ControlMode
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
@@ -88,9 +89,15 @@ fun GameLayout(
     /** Kamera pro Spieler (v0.9.0), im Spiel umschaltbar. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
     onToggleCamera: (() -> Unit)? = null,
+    threeDControlMode: ThreeDControlMode =
+        ThreeDControlMode.DEFAULT,
+    onCycleThreeDControl: (() -> Unit)? = null,
+    onLookDrag: (Double) -> Unit = {},
     arena: @Composable BoxScope.() -> Unit
 ) {
     val floating = controls.mode == ControlMode.FLOATING
+    val twoThumbs = cameraMode == CameraMode.THREE_D &&
+        threeDControlMode == ThreeDControlMode.TWO_THUMBS
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val widthDp = maxWidth.value.toInt()
         val heightDp = maxHeight.value.toInt()
@@ -115,6 +122,9 @@ fun GameLayout(
                         compact = compact,
                         cameraMode = cameraMode,
                         onToggleCamera = onToggleCamera,
+                        threeDControlMode = threeDControlMode,
+                        onCycleThreeDControl =
+                            onCycleThreeDControl,
                         exitLabel = exitLabel,
                         onExit = onExit,
                         modifier = Modifier.padding(
@@ -143,16 +153,28 @@ fun GameLayout(
                         )
                     }
                 }
-                if (floating) {
-                    FloatingJoystickLayer(
-                        value = joystickValue,
-                        sensitivity = controls.sensitivity,
-                        onSwipeDash = onSwipeDash,
-                        hintOnLeft = joystickSide == JoystickSide.LEFT,
-                        roundKey = roundKey,
-                        hintBottomPadding = 14.dp,
-                        compact = compact
-                    )
+                if (twoThumbs || floating) {
+                    if (twoThumbs) {
+                        TwoThumbLayer(
+                            value = joystickValue,
+                            sensitivity = controls.sensitivity,
+                            onSwipeDash = onSwipeDash,
+                            onLookDrag = onLookDrag,
+                            roundKey = roundKey,
+                            compact = compact
+                        )
+                    } else {
+                        FloatingJoystickLayer(
+                            value = joystickValue,
+                            sensitivity = controls.sensitivity,
+                            onSwipeDash = onSwipeDash,
+                            hintOnLeft =
+                                joystickSide == JoystickSide.LEFT,
+                            roundKey = roundKey,
+                            hintBottomPadding = 14.dp,
+                            compact = compact
+                        )
+                    }
                     // Dash-Button über der Steuer-Ebene, Ecke
                     // gegenüber der Joystick-Seite.
                     Box(
@@ -188,7 +210,16 @@ fun GameLayout(
                 ) {
                     arena()
                 }
-                if (floating) {
+                if (twoThumbs) {
+                    TwoThumbLayer(
+                        value = joystickValue,
+                        sensitivity = controls.sensitivity,
+                        onSwipeDash = onSwipeDash,
+                        onLookDrag = onLookDrag,
+                        roundKey = roundKey,
+                        compact = compact
+                    )
+                } else if (floating) {
                     FloatingJoystickLayer(
                         value = joystickValue,
                         sensitivity = controls.sensitivity,
@@ -212,6 +243,8 @@ fun GameLayout(
                     compact = compact,
                     cameraMode = cameraMode,
                     onToggleCamera = onToggleCamera,
+                    threeDControlMode = threeDControlMode,
+                    onCycleThreeDControl = onCycleThreeDControl,
                     exitLabel = exitLabel,
                     onExit = onExit,
                     overlay = true,
@@ -294,6 +327,9 @@ private fun GameHeader(
     compact: Boolean = false,
     cameraMode: CameraMode = CameraMode.DEFAULT,
     onToggleCamera: (() -> Unit)? = null,
+    threeDControlMode: ThreeDControlMode =
+        ThreeDControlMode.DEFAULT,
+    onCycleThreeDControl: (() -> Unit)? = null,
     exitLabel: String? = null,
     onExit: (() -> Unit)? = null,
     overlay: Boolean = false,
@@ -365,6 +401,17 @@ private fun GameHeader(
                 description = "Kamera: ${cameraMode.displayName}",
                 tag = "camera_button",
                 onClick = onToggleCamera
+            )
+        }
+        if (cameraMode == CameraMode.THREE_D &&
+            onCycleThreeDControl != null
+        ) {
+            HeaderIconButton(
+                text = threeDControlMode.emoji,
+                description = "3D-Steuerung: " +
+                    threeDControlMode.displayName,
+                tag = "three_d_control_button",
+                onClick = onCycleThreeDControl
             )
         }
         if (exitLabel != null && onExit != null) {

@@ -296,3 +296,212 @@ private fun JoystickHintArea(
         }
     }
 }
+
+/**
+ * Zwei Daumen (v0.15.0, wie PUBG Mobile, Simons Wunsch):
+ * Linker Daumen = Joystick zum Laufen (linke Hälfte),
+ * rechter Daumen wischt auf der rechten Hälfte zum
+ * Gucken/Drehen der 3D-Kamera – gleichzeitig, Multi-Touch
+ * sauber nach Finger-ID getrennt. Wisch-Dash mit dem
+ * Lauf-Daumen bleibt, Dash-Knopf liegt darüber.
+ * Hinweisflächen erklären beide Seiten zu Rundenbeginn
+ * und verschwinden nach der ersten Berührung.
+ */
+@Composable
+fun TwoThumbLayer(
+    value: MutableState<Vec2>,
+    sensitivity: Float,
+    onSwipeDash: (Vec2) -> Unit,
+    onLookDrag: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+    roundKey: Any = Unit,
+    compact: Boolean = false
+) {
+    var hasTouched by remember(roundKey) { mutableStateOf(false) }
+    var origin by remember { mutableStateOf<Offset?>(null) }
+    var current by remember { mutableStateOf(Offset.Zero) }
+    val sensitivityState = rememberUpdatedState(sensitivity)
+    val onSwipeDashState = rememberUpdatedState(onSwipeDash)
+    val onLookDragState = rememberUpdatedState(onLookDrag)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                val radiusPx = 64.dp.toPx()
+                val minSwipeDistancePx = 64.dp.toPx()
+                val minSwipeVelocityPx = 750.dp.toPx()
+                awaitPointerEventScope {
+                    var moveId: androidx.compose.ui.input.pointer
+                        .PointerId? = null
+                    var lookId: androidx.compose.ui.input.pointer
+                        .PointerId? = null
+                    var moveBase = Offset.Zero
+                    var lookLastX = 0f
+                    var swipeFired = false
+                    val samples = mutableListOf<TouchSample>()
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        for (change in event.changes) {
+                            if (change.pressed &&
+                                !change.previousPressed
+                            ) {
+                                // Neuer Finger: Hälfte entscheidet.
+                                // Oben gehört HUD/Buttons.
+                                if (change.position.y <
+                                    size.height * 0.30f
+                                ) {
+                                    continue
+                                }
+                                hasTouched = true
+                                if (com.github.shaeusler15
+                                        .wuselfang.core
+                                        .ThreeDControlLogic
+                                        .isMoveSide(
+                                            change.position.x
+                                                .toDouble(),
+                                            size.width.toDouble()
+                                        ) && moveId == null
+                                ) {
+                                    moveId = change.id
+                                    moveBase = change.position
+                                    origin = moveBase
+                                    current = change.position
+                                    swipeFired = false
+                                    samples.clear()
+                                    samples += TouchSample(
+                                        change.uptimeMillis,
+                                        change.position.x,
+                                        change.position.y
+                                    )
+                                    change.consume()
+                                } else if (lookId == null) {
+                                    lookId = change.id
+                                    lookLastX = change.position.x
+                                    change.consume()
+                                }
+                            } else if (change.pressed) {
+                                when (change.id) {
+                                    moveId -> {
+                                        change.consume()
+                                        current = change.position
+                                        samples += TouchSample(
+                                            change.uptimeMillis,
+                                            change.position.x,
+                                            change.position.y
+                                        )
+                                        samples.removeAll {
+                                            change.uptimeMillis -
+                                                it.timeMs > 300
+                                        }
+                                        if (!swipeFired) {
+                                            val swipe =
+                                                ControlLogic
+                                                    .detectSwipe(
+                                                        samples,
+                                                        minSwipeDistancePx,
+                                                        minSwipeVelocityPx
+                                                    )
+                                            if (swipe != null) {
+                                                swipeFired = true
+                                                onSwipeDashState
+                                                    .value(swipe)
+                                                moveBase =
+                                                    change.position
+                                                origin = moveBase
+                                                samples.clear()
+                                            }
+                                        }
+                                        val delta =
+                                            change.position - moveBase
+                                        value.value = ControlLogic
+                                            .joystickVector(
+                                                delta.x.toDouble(),
+                                                delta.y.toDouble(),
+                                                radiusPx.toDouble(),
+                                                sensitivityState.value
+                                            )
+                                    }
+                                    lookId -> {
+                                        change.consume()
+                                        onLookDragState.value(
+                                            (change.position.x -
+                                                lookLastX)
+                                                .toDouble()
+                                        )
+                                        lookLastX =
+                                            change.position.x
+                                    }
+                                }
+                            } else {
+                                when (change.id) {
+                                    moveId -> {
+                                        moveId = null
+                                        origin = null
+                                        value.value = Vec2.ZERO
+                                    }
+                                    lookId -> lookId = null
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+    ) {
+        val base = origin
+        if (base != null) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val radius = 64.dp.toPx()
+                drawCircle(
+                    color = Color(0xFFD8F3DC).copy(alpha = 0.75f),
+                    radius = radius,
+                    center = base
+                )
+                drawCircle(
+                    color = Color(0xFF8FD694),
+                    radius = radius - 3f,
+                    center = base,
+                    style = Stroke(width = 6f)
+                )
+                val delta = current - base
+                val length = delta.getDistance()
+                val maxOffset = radius * 0.62f
+                val knob = if (length > maxOffset && length > 0f) {
+                    base + delta * (maxOffset / length)
+                } else {
+                    current
+                }
+                drawCircle(
+                    Color.White.copy(alpha = 0.95f),
+                    radius = radius * 0.42f,
+                    center = knob
+                )
+                drawCircle(
+                    color = Color(0xFF2E7D4F),
+                    radius = radius * 0.42f,
+                    center = knob,
+                    style = Stroke(width = 6f)
+                )
+            }
+        }
+        if (!hasTouched) {
+            // Erklärt beide Daumen, klein/OPA-tauglich.
+            Text(
+                text = if (compact) {
+                    "👍 links laufen · rechts gucken 👀"
+                } else {
+                    "👍 Links laufen · rechts wischen = gucken 👀"
+                },
+                fontSize = if (compact) 12.sp else 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF2E7D4F),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = 0.88f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+    }
+}

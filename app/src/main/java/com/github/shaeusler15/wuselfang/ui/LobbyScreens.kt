@@ -60,6 +60,8 @@ import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.RoundCountdown
 import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.ThreeDControlLogic
+import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
@@ -109,6 +111,9 @@ fun HostScreen(
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
     onToggleCamera: (() -> Unit)? = null,
+    threeDControlMode: ThreeDControlMode =
+        ThreeDControlMode.DEFAULT,
+    onCycleThreeDControl: (() -> Unit)? = null,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -215,6 +220,8 @@ fun HostScreen(
             parentTimerAlert = parentTimerAlert,
             cameraMode = cameraMode,
             onToggleCamera = onToggleCamera,
+            threeDControlMode = threeDControlMode,
+            onCycleThreeDControl = onCycleThreeDControl,
             onSendInput = session::setLocalInput,
             onDash = session::requestLocalDash,
             onLeave = onExit
@@ -550,6 +557,9 @@ fun JoinScreen(
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
     onToggleCamera: (() -> Unit)? = null,
+    threeDControlMode: ThreeDControlMode =
+        ThreeDControlMode.DEFAULT,
+    onCycleThreeDControl: (() -> Unit)? = null,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -668,6 +678,8 @@ fun JoinScreen(
             parentTimerAlert = parentTimerAlert,
             cameraMode = cameraMode,
             onToggleCamera = onToggleCamera,
+            threeDControlMode = threeDControlMode,
+            onCycleThreeDControl = onCycleThreeDControl,
             onSendInput = currentSession::sendInput,
             onDash = currentSession::requestDash,
             onLeave = onExit
@@ -1111,12 +1123,27 @@ private fun NetGameView(
     parentTimerAlert: Boolean = false,
     cameraMode: CameraMode = CameraMode.DEFAULT,
     onToggleCamera: (() -> Unit)? = null,
+    threeDControlMode: ThreeDControlMode =
+        ThreeDControlMode.DEFAULT,
+    onCycleThreeDControl: (() -> Unit)? = null,
     onSendInput: (Vec2) -> Unit,
     onDash: () -> Unit,
     onLeave: () -> Unit
 ) {
     val joystickValue = remember { mutableStateOf(Vec2.ZERO) }
     val arenaTouchValue = remember { mutableStateOf(Vec2.ZERO) }
+    val threeDHeading = remember {
+        mutableStateOf(ThreeDControlLogic.FIXED_HEADING_RAD)
+    }
+    val cameraModeForInput = rememberUpdatedState(cameraMode)
+    fun worldInput(raw: Vec2): Vec2 =
+        if (cameraModeForInput.value == CameraMode.THREE_D) {
+            ThreeDControlLogic.screenInputToWorld(
+                raw, threeDHeading.value
+            )
+        } else {
+            raw
+        }
     val displayPositions = remember { HashMap<Int, Vec2>() }
     var tick by remember { mutableIntStateOf(0) }
     // Eigene Uhr für Emoji-Effekte (unabhängig von Snapshot-Zeit).
@@ -1357,9 +1384,11 @@ private fun NetGameView(
                 sinceSend += dt
                 if (sinceSend >= 1.0 / 30.0) {
                     sinceSend = 0.0
-                    val move = preferredInput(
-                        joystickValue.value,
-                        arenaTouchValue.value
+                    val move = worldInput(
+                        preferredInput(
+                            joystickValue.value,
+                            arenaTouchValue.value
+                        )
                     )
                     sendInputState.value(move)
                 }
@@ -1457,6 +1486,14 @@ private fun NetGameView(
         parentTimerAlert = parentTimerAlert,
         cameraMode = cameraMode,
         onToggleCamera = onToggleCamera,
+        threeDControlMode = threeDControlMode,
+        onCycleThreeDControl = onCycleThreeDControl,
+        onLookDrag = { dragXPx ->
+            threeDHeading.value =
+                ThreeDControlLogic.yawAfterDrag(
+                    threeDHeading.value, dragXPx
+                )
+        },
         hud = {
             // Kompakte Kopfzeile (v0.7.4) wie im Training.
             RemainingTimeBadge(
@@ -1489,7 +1526,7 @@ private fun NetGameView(
         controls = controls,
         onSwipeDash = { direction ->
             joystickValue.value = direction
-            onSendInput(direction)
+            onSendInput(worldInput(direction))
             onDash()
             feedback?.play(SoundId.DASH)
             feedback?.vibrate(Haptics.DASH)
@@ -1535,15 +1572,19 @@ private fun NetGameView(
             )
         },
         cameraMode = cameraMode,
+        threeDControlMode = threeDControlMode,
+        threeDHeadingState = threeDHeading,
         time = (snap?.time ?: 0.0) + ageSeconds,
         mode = mode,
         effects = effects,
         effectTime = effectClock,
         ownId = ownId,
-        inputVector = preferredInput(
-                        joystickValue.value,
-                        arenaTouchValue.value
-                    ),
+        inputVector = worldInput(
+            preferredInput(
+                joystickValue.value,
+                arenaTouchValue.value
+            )
+        ),
         onTouchInput = { arenaTouchValue.value = it },
         modifier = Modifier.fillMaxSize()
     )
