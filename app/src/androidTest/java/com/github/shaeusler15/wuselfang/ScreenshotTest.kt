@@ -520,8 +520,8 @@ class ScreenshotTest {
         composeRule.runOnIdle { current = null }
         composeRule.mainClock.advanceTimeBy(600)
         save("arena-3d-zwei-daumen")
-        // Haus-Panorama Zwischenzustände (v0.15.0).
-        var roomPos by mutableStateOf(0.5f)
+        // Kinderzimmer alle Bereiche + Zwischenstand (v0.16.1).
+        var roomPos by mutableStateOf(0f)
         composeRule.setContent {
             Box(Modifier.size(400.dp, 700.dp)) {
                 AppBackground(
@@ -535,11 +535,17 @@ class ScreenshotTest {
                 )
             }
         }
-        composeRule.mainClock.advanceTimeBy(300)
-        save("haus-panorama-home-wusel")
-        composeRule.runOnIdle { roomPos = 2.5f }
-        composeRule.mainClock.advanceTimeBy(300)
-        save("haus-panorama-sammel-schaltzentrale")
+        for ((pos, name) in listOf(
+            0f to "kinderzimmer-home",
+            0.5f to "kinderzimmer-zwischenstand",
+            1f to "kinderzimmer-wusel",
+            2f to "kinderzimmer-album",
+            3f to "kinderzimmer-optionen"
+        )) {
+            composeRule.runOnIdle { roomPos = pos }
+            composeRule.mainClock.advanceTimeBy(300)
+            save(name)
+        }
         // Lobby-Extras togglen: Layout darf nicht springen.
         var extras by mutableStateOf(ModifierSettings.NONE)
         composeRule.setContent {

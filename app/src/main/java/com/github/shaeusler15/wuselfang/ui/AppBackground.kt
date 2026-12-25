@@ -50,10 +50,10 @@ fun AppBackground(
     /** Raum beim Räume-Hintergrund (v0.14.0). */
     room: RoomKind = RoomKind.STAGE,
     /**
-     * Kontinuierliche Position im Haus-Panorama 0..3
-     * (v0.15.0): Bühne, Ankleide, Sammelzimmer,
-     * Schaltzentrale nebeneinander, gemeinsame
-     * Bodenlinie, Türbögen dazwischen. Null = fester Raum.
+     * Kontinuierliche Position im Kinderzimmer 0..3
+     * (v0.16.1): Kuschel-, Ankleide-, Regal- und
+     * Spielecke desselben Raums nebeneinander, gleiche
+     * Wand/Boden/Girlande. Null = fester Bereich.
      */
     roomPosition: Float? = null
 ) {
@@ -83,10 +83,10 @@ fun AppBackground(
         }
     }
     if (settings.theme == BackgroundTheme.ROOMS) {
-        // Haus-Panorama (v0.15.0, Simon): alle Räume ein
-        // zusammenhängendes Bild, Hintergrund-Offset an
-        // den Swipe-Fortschritt gekoppelt – man geht
-        // durchs Haus statt zu überblenden.
+        // Kinderzimmer-Panorama (v0.16.1, Simon): EIN
+        // gemütliches Zimmer, Hintergrund-Offset an den
+        // Swipe-Fortschritt gekoppelt – man wischt durch
+        // denselben Raum statt zu überblenden.
         val position = roomPosition
             ?: RoomKind.entries.indexOf(room).toFloat()
         Canvas(modifier = modifier) {
@@ -97,15 +97,6 @@ fun AppBackground(
                     translate(left = offset) {
                         drawRoom(kind, timeSec, veil)
                     }
-                }
-            }
-            // Türbögen an den Raumgrenzen (Übergänge).
-            for (boundary in 1..3) {
-                val x = (boundary - position) * size.width
-                if (x > -size.width * 0.1f &&
-                    x < size.width * 1.1f
-                ) {
-                    drawDoorArch(x)
                 }
             }
         }
@@ -533,11 +524,18 @@ private fun DrawScope.flowers(alpha: Float) {
 // ---------- Räume (v0.14.0) ----------
 
 /**
- * Eigene Raum-Zeichnung je Menüseite, inspiriert von den
- * Magic-Sort-Screenshots (Bühne, Sammlung, Werkstatt),
- * aber komplett selbst gezeichnet. Wände bleiben hell
- * genug für dunkle Tinte auf leicht transparenten Karten;
- * dunkle Akzente (Vorhang, Holz) sitzen an den Rändern.
+ * EIN gemütliches Kinderzimmer (v0.16.1, Simon war mit den
+ * getrennten Räumen total unzufrieden): gleiche Wandfarbe,
+ * gleicher Holzboden, gleiches Fensterlicht und eine
+ * durchgehende Girlande über alle vier Bereiche – man
+ * wischt durch denselben Raum, nicht durch ein Haus.
+ * Home = Kuschel-Ecke (Fenster, Bett, Teppich, Lampe,
+ * Spielsachen), Wusel = Ankleide-/Spiegel-Ecke,
+ * Album = Sammel-/Bücherregal-Ecke, Optionen =
+ * Schaltzentrale als Spielecke im selben Zimmer.
+ * Keine Bühne, keine Türbögen, keine getrennten Räume.
+ * Wände bleiben hell genug für dunkle Tinte auf leicht
+ * transparenten Karten; Möbel sitzen an Rändern/unten.
  */
 private fun DrawScope.drawRoom(
     room: RoomKind,
@@ -547,38 +545,38 @@ private fun DrawScope.drawRoom(
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return
-    val wall = when (room) {
-        RoomKind.STAGE -> listOf(
-            Color(0xFFF9DFC9), Color(0xFFF3C6B8)
-        )
-        RoomKind.DRESSING -> listOf(
-            Color(0xFFEAF6EC), Color(0xFFD8EDDC)
-        )
-        RoomKind.COLLECTION -> listOf(
-            Color(0xFFE3EEFA), Color(0xFFCFE0F2)
-        )
-        RoomKind.WORKSHOP -> listOf(
-            Color(0xFFF7E8CC), Color(0xFFEDD6AC)
-        )
-    }
-    sky(wall)
-    // Wandmuster: dezente Punkte/Sterne wie Tapete.
-    for (i in 0 until 40) {
+    // Gleiche warme Wand in jedem Bereich.
+    sky(listOf(Color(0xFFFDF0DC), Color(0xFFF7DFC2)))
+    // Tapeten-Sterne, in jedem Bereich gleiches Muster.
+    for (i in 0 until 36) {
         val x = frac(sin(i * 149.3f) * 27183.1f) * w
-        val y = frac(sin(i * 83.9f) * 15431.7f) * h * 0.72f
+        val y = frac(sin(i * 83.9f) * 15431.7f) * h * 0.68f
         drawCircle(
-            color = Color.White.copy(alpha = 0.20f),
-            radius = minOf(w, h) * 0.008f + 1.5f,
+            color = Color(0xFFF2C14E).copy(alpha = 0.22f),
+            radius = minOf(w, h) * 0.007f + 1.5f,
             center = Offset(x, y)
         )
     }
+    // Fensterlicht von links oben, überall gleich.
+    drawRect(
+        brush = Brush.linearGradient(
+            listOf(
+                Color(0xFFFFF3C4).copy(alpha = 0.35f),
+                Color.Transparent
+            ),
+            start = Offset(0f, 0f),
+            end = Offset(w * 0.9f, h * 0.8f)
+        ),
+        size = size
+    )
     when (room) {
-        RoomKind.STAGE -> drawStageRoom(timeSec)
-        RoomKind.DRESSING -> drawDressingRoom(timeSec)
-        RoomKind.COLLECTION -> drawCollectionRoom(timeSec)
-        RoomKind.WORKSHOP -> drawWorkshopRoom(timeSec)
+        RoomKind.STAGE -> drawCozyCorner(timeSec)
+        RoomKind.DRESSING -> drawDressingCorner(timeSec)
+        RoomKind.COLLECTION -> drawShelfCorner(timeSec)
+        RoomKind.WORKSHOP -> drawPlayControlCorner(timeSec)
     }
     drawWoodFloor()
+    drawGarland(timeSec)
     if (veilAlpha > 0f) {
         drawRect(
             color = Color(0xFFFFF9EC).copy(alpha = veilAlpha),
@@ -587,102 +585,250 @@ private fun DrawScope.drawRoom(
     }
 }
 
-/** Holzboden unten mit Dielen + Fußleiste (alle Räume). */
+/** Girlande oben, läuft über alle Bereiche weiter. */
+private fun DrawScope.drawGarland(timeSec: Float) {
+    val w = size.width
+    val h = size.height
+    val colors = listOf(
+        Color(0xFFE07840), Color(0xFF7FB069),
+        Color(0xFFF2C14E), Color(0xFF6BA8C9),
+        Color(0xFFE58BB1)
+    )
+    for (i in 0 until 10) {
+        val x = w * (0.03f + i * 0.105f)
+        val sag = sin(i / 9f * PI.toFloat()) * h * 0.018f
+        val sway = sin(timeSec * 1.4f + i) * 2f
+        val flag = Path().apply {
+            moveTo(x, h * 0.02f + sag)
+            lineTo(x + w * 0.07f, h * 0.02f + sag)
+            lineTo(x + w * 0.035f + sway, h * 0.075f + sag)
+            close()
+        }
+        drawPath(flag, color = colors[i % colors.size]
+            .copy(alpha = 0.85f))
+    }
+}
+
+/** Holzboden unten mit Dielen + Fußleiste (ein Raum). */
 private fun DrawScope.drawWoodFloor() {
     val w = size.width
     val h = size.height
     val floorTop = h * 0.80f
     drawRect(
         brush = Brush.verticalGradient(
-            listOf(Color(0xFFC98B5E), Color(0xFFA96F45)),
+            listOf(Color(0xFFD9A066), Color(0xFFB97F4C)),
             startY = floorTop, endY = h
         ),
         topLeft = Offset(0f, floorTop),
         size = Size(w, h - floorTop)
     )
     drawRect(
-        color = Color(0xFF8A5A38),
+        color = Color(0xFF9C6B3F),
         topLeft = Offset(0f, floorTop - h * 0.012f),
         size = Size(w, h * 0.012f)
     )
     for (i in 1..5) {
         val x = w * i / 6f
         drawLine(
-            color = Color(0xFF8A5A38).copy(alpha = 0.45f),
+            color = Color(0xFF9C6B3F).copy(alpha = 0.4f),
             start = Offset(x, floorTop),
             end = Offset(x - w * 0.04f, h),
             strokeWidth = 2f
         )
     }
-    // Weicher Teppich/Lichtfleck in der Mitte.
+}
+
+/** Runder Teppich auf dem Boden. */
+private fun DrawScope.drawRug(color: Color) {
+    val w = size.width
+    val h = size.height
     drawOval(
-        color = Color(0xFFFFE3B3).copy(alpha = 0.35f),
-        topLeft = Offset(w * 0.22f, h * 0.84f),
-        size = Size(w * 0.56f, h * 0.11f)
+        color = color.copy(alpha = 0.75f),
+        topLeft = Offset(w * 0.16f, h * 0.835f),
+        size = Size(w * 0.68f, h * 0.125f)
+    )
+    drawOval(
+        color = Color.White.copy(alpha = 0.35f),
+        topLeft = Offset(w * 0.26f, h * 0.855f),
+        size = Size(w * 0.48f, h * 0.085f)
     )
 }
 
-/** Bühne: Vorhang links/rechts, Lichterkette, Spotlicht. */
-private fun DrawScope.drawStageRoom(timeSec: Float) {
-    val w = size.width
-    val h = size.height
-    // Spotlicht-Kegel von oben.
-    val cone = Path().apply {
-        moveTo(w * 0.42f, 0f)
-        lineTo(w * 0.58f, 0f)
-        lineTo(w * 0.82f, h * 0.82f)
-        lineTo(w * 0.18f, h * 0.82f)
+/** Bilderrahmen an der Wand. */
+private fun DrawScope.drawPicture(
+    x: Float, y: Float, pw: Float, ph: Float, inner: Color
+) {
+    drawRoundRect(
+        color = Color(0xFFB08968),
+        topLeft = Offset(x, y),
+        size = Size(pw, ph),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(6f, 6f)
+    )
+    drawRect(
+        color = inner,
+        topLeft = Offset(x + pw * 0.08f, y + ph * 0.08f),
+        size = Size(pw * 0.84f, ph * 0.84f)
+    )
+    drawCircle(
+        color = Color(0xFFF2C14E),
+        radius = pw * 0.14f,
+        center = Offset(x + pw * 0.32f, y + ph * 0.34f)
+    )
+    val hill = Path().apply {
+        moveTo(x + pw * 0.08f, y + ph * 0.92f)
+        quadraticBezierTo(
+            x + pw * 0.45f, y + ph * 0.45f,
+            x + pw * 0.92f, y + ph * 0.92f
+        )
         close()
     }
-    drawPath(
-        cone, color = Color(0xFFFFF3B0).copy(alpha = 0.28f)
-    )
-    // Vorhang-Seiten mit Falten.
-    for (side in 0..1) {
-        val x0 = if (side == 0) 0f else w * 0.86f
-        drawRect(
-            brush = Brush.horizontalGradient(
-                listOf(Color(0xFF9E3B4E), Color(0xFFC2556B)),
-                startX = x0, endX = x0 + w * 0.14f
-            ),
-            topLeft = Offset(x0, 0f),
-            size = Size(w * 0.14f, h * 0.84f)
-        )
-        for (i in 1..3) {
-            drawLine(
-                color = Color(0xFF7C2A3C).copy(alpha = 0.6f),
-                start = Offset(x0 + w * 0.14f * i / 4f, 0f),
-                end = Offset(x0 + w * 0.14f * i / 4f, h * 0.84f),
-                strokeWidth = 3f
-            )
-        }
-    }
-    // Volant oben + Lichterkette (funkelt leicht).
-    drawRect(
-        color = Color(0xFF9E3B4E),
-        size = Size(w, h * 0.045f)
-    )
-    for (i in 0 until 9) {
-        val x = w * (0.08f + i * 0.105f)
-        val sag = sin(i / 8f * PI.toFloat()) * h * 0.02f
-        val twinkle = 0.65f + 0.35f *
-            sin(timeSec * 2.2f + i * 1.4f)
-        drawCircle(
-            color = Color(0xFFFFD93D).copy(alpha = twinkle),
-            radius = minOf(w, h) * 0.012f + 2f,
-            center = Offset(x, h * 0.065f + sag)
-        )
-    }
+    drawPath(hill, color = Color(0xFF7FB069).copy(alpha = 0.8f))
 }
 
-/** Ankleide: Spiegel mit Lämpchen, Kleiderstange, Teppich. */
-private fun DrawScope.drawDressingRoom(timeSec: Float) {
+/** Home: Kuschel-Ecke mit Fenster, Bett, Lampe, Spielzeug. */
+private fun DrawScope.drawCozyCorner(timeSec: Float) {
     val w = size.width
     val h = size.height
-    // Großer Bogen-Spiegel links.
-    val mirrorW = w * 0.34f
+    // Fenster links mit Vorhängen und Sonne.
+    val winX = w * 0.05f
+    val winY = h * 0.12f
+    val winW = w * 0.34f
+    val winH = h * 0.34f
+    drawRoundRect(
+        color = Color(0xFFB08968),
+        topLeft = Offset(winX, winY),
+        size = Size(winW, winH),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(14f, 14f)
+    )
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Color(0xFFBFE6F7), Color(0xFFE8F7FF)),
+            startY = winY, endY = winY + winH
+        ),
+        topLeft = Offset(winX + 6f, winY + 6f),
+        size = Size(winW - 12f, winH - 12f)
+    )
+    sun(
+        Offset(winX + winW * 0.72f, winY + winH * 0.28f),
+        winW * 0.13f, Color(0xFFFFD93D)
+    )
+    drawLine(
+        color = Color(0xFFB08968),
+        start = Offset(winX + winW / 2f, winY),
+        end = Offset(winX + winW / 2f, winY + winH),
+        strokeWidth = 5f
+    )
+    for (side in 0..1) {
+        val cx = if (side == 0) winX - w * 0.015f
+        else winX + winW - w * 0.055f
+        drawRoundRect(
+            color = Color(0xFFE58BB1).copy(alpha = 0.9f),
+            topLeft = Offset(cx, winY - h * 0.015f),
+            size = Size(w * 0.07f, winH * 1.08f),
+            cornerRadius = androidx.compose.ui.geometry
+                .CornerRadius(10f, 10f)
+        )
+    }
+    // Bilder rechts.
+    drawPicture(w * 0.68f, h * 0.14f, w * 0.20f, h * 0.15f,
+        Color(0xFFE8F7FF))
+    drawPicture(w * 0.80f, h * 0.34f, w * 0.15f, h * 0.11f,
+        Color(0xFFFFF3C4))
+    // Bett unten links: Rahmen, Matratze, Decke, Kissen.
+    val bedY = h * 0.66f
+    drawRoundRect(
+        color = Color(0xFFB08968),
+        topLeft = Offset(w * 0.03f, bedY - h * 0.10f),
+        size = Size(w * 0.07f, h * 0.24f),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(10f, 10f)
+    )
+    drawRoundRect(
+        color = Color.White,
+        topLeft = Offset(w * 0.06f, bedY),
+        size = Size(w * 0.52f, h * 0.075f),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(12f, 12f)
+    )
+    drawRoundRect(
+        color = Color(0xFF8FC1A9),
+        topLeft = Offset(w * 0.24f, bedY + h * 0.012f),
+        size = Size(w * 0.34f, h * 0.085f),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(12f, 12f)
+    )
+    drawRoundRect(
+        color = Color(0xFFFFF6E8),
+        topLeft = Offset(w * 0.085f, bedY - h * 0.035f),
+        size = Size(w * 0.16f, h * 0.055f),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(14f, 14f)
+    )
+    drawRect(
+        color = Color(0xFF9C6B3F),
+        topLeft = Offset(w * 0.06f, bedY + h * 0.075f),
+        size = Size(w * 0.52f, h * 0.03f)
+    )
+    // Lampe rechts mit warmem Schein.
+    val lampX = w * 0.86f
+    val glow = 0.20f + 0.04f * sin(timeSec * 2f)
+    drawCircle(
+        color = Color(0xFFFFE3B3).copy(alpha = glow),
+        radius = w * 0.16f,
+        center = Offset(lampX, h * 0.58f)
+    )
+    drawLine(
+        color = Color(0xFF8A5A38),
+        start = Offset(lampX, h * 0.80f),
+        end = Offset(lampX, h * 0.60f),
+        strokeWidth = 6f
+    )
+    val shade = Path().apply {
+        moveTo(lampX - w * 0.055f, h * 0.60f)
+        lineTo(lampX + w * 0.055f, h * 0.60f)
+        lineTo(lampX + w * 0.035f, h * 0.52f)
+        lineTo(lampX - w * 0.035f, h * 0.52f)
+        close()
+    }
+    drawPath(shade, color = Color(0xFFF2C14E))
+    // Spielsachen: Bauklötze + Ball auf dem Teppich.
+    drawRug(Color(0xFFE58BB1))
+    val blocks = listOf(
+        Triple(0.66f, 0.885f, Color(0xFFE07840)),
+        Triple(0.72f, 0.885f, Color(0xFF6BA8C9)),
+        Triple(0.69f, 0.845f, Color(0xFF7FB069))
+    )
+    for ((bx, by, color) in blocks) {
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(w * bx, h * by),
+            size = Size(w * 0.055f, h * 0.04f),
+            cornerRadius = androidx.compose.ui.geometry
+                .CornerRadius(5f, 5f)
+        )
+    }
+    drawCircle(
+        color = Color(0xFFE63946),
+        radius = w * 0.032f,
+        center = Offset(w * 0.60f, h * 0.915f)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.7f),
+        radius = w * 0.011f,
+        center = Offset(w * 0.59f, h * 0.905f)
+    )
+}
+
+/** Wusel: Ankleide-/Spiegel-Ecke im selben Zimmer. */
+private fun DrawScope.drawDressingCorner(timeSec: Float) {
+    val w = size.width
+    val h = size.height
+    // Bogen-Spiegel links.
+    val mirrorW = w * 0.32f
     val mirrorH = h * 0.52f
-    val mx = w * 0.07f
+    val mx = w * 0.06f
     val my = h * 0.14f
     drawRoundRect(
         color = Color(0xFFB08968),
@@ -701,318 +847,262 @@ private fun DrawScope.drawDressingRoom(timeSec: Float) {
         cornerRadius = androidx.compose.ui.geometry
             .CornerRadius(mirrorW / 2f, mirrorW / 2f)
     )
-    for (i in 0 until 6) {
-        val y = my + mirrorH * (0.12f + i * 0.15f)
-        val twinkle = 0.7f + 0.3f *
-            sin(timeSec * 2.6f + i * 1.1f)
+    for (i in 0 until 5) {
+        val twinkle = 0.6f + 0.4f *
+            sin(timeSec * 2.4f + i * 1.3f)
         drawCircle(
-            Color(0xFFFFD93D).copy(alpha = twinkle),
-            minOf(w, h) * 0.010f + 2f,
-            Offset(mx + w * 0.012f, y)
-        )
-        drawCircle(
-            Color(0xFFFFD93D).copy(alpha = twinkle),
-            minOf(w, h) * 0.010f + 2f,
-            Offset(mx + mirrorW - w * 0.012f, y)
-        )
-    }
-    // Kleiderstange rechts mit bunten Kleidern/Hüten.
-    val rackY = h * 0.22f
-    drawLine(
-        Color(0xFF8A5A38), Offset(w * 0.58f, rackY),
-        Offset(w * 0.95f, rackY), strokeWidth = 5f
-    )
-    drawLine(
-        Color(0xFF8A5A38), Offset(w * 0.60f, rackY),
-        Offset(w * 0.60f, h * 0.68f), strokeWidth = 5f
-    )
-    drawLine(
-        Color(0xFF8A5A38), Offset(w * 0.93f, rackY),
-        Offset(w * 0.93f, h * 0.68f), strokeWidth = 5f
-    )
-    val dressColors = listOf(
-        Color(0xFFFF8FA3), Color(0xFF7FC98F),
-        Color(0xFFFFB84D), Color(0xFF8EC9E8)
-    )
-    dressColors.forEachIndexed { i, color ->
-        val x = w * (0.63f + i * 0.085f)
-        val dress = Path().apply {
-            moveTo(x, rackY + h * 0.02f)
-            lineTo(x + w * 0.035f, rackY + h * 0.16f)
-            lineTo(x - w * 0.035f, rackY + h * 0.16f)
-            close()
-        }
-        drawPath(dress, color.copy(alpha = 0.9f))
-    }
-}
-
-/** Sammelzimmer: Regal mit Karten/Büchern, Tisch, Lampe. */
-private fun DrawScope.drawCollectionRoom(timeSec: Float) {
-    val w = size.width
-    val h = size.height
-    // Regal rechts mit drei Böden.
-    val shelfX = w * 0.56f
-    val shelfW = w * 0.38f
-    drawRoundRect(
-        color = Color(0xFF8A5A38).copy(alpha = 0.9f),
-        topLeft = Offset(shelfX, h * 0.12f),
-        size = Size(shelfW, h * 0.56f),
-        cornerRadius = androidx.compose.ui.geometry
-            .CornerRadius(14f, 14f)
-    )
-    val cardColors = listOf(
-        Color(0xFFFFD93D), Color(0xFFFF8FA3),
-        Color(0xFF7FC98F), Color(0xFF8EC9E8),
-        Color(0xFFC39BD3)
-    )
-    for (row in 0 until 3) {
-        val y = h * (0.16f + row * 0.18f)
-        drawRect(
-            color = Color(0xFF6E452A),
-            topLeft = Offset(shelfX, y + h * 0.13f),
-            size = Size(shelfW, h * 0.015f)
-        )
-        for (i in 0 until 4) {
-            drawRoundRect(
-                color = cardColors[(row * 4 + i) % 5]
-                    .copy(alpha = 0.92f),
-                topLeft = Offset(
-                    shelfX + shelfW * (0.06f + i * 0.24f), y
-                ),
-                size = Size(shelfW * 0.18f, h * 0.13f),
-                cornerRadius = androidx.compose.ui.geometry
-                    .CornerRadius(8f, 8f)
+            color = Color(0xFFFFD93D).copy(alpha = twinkle),
+            radius = minOf(w, h) * 0.011f + 2f,
+            center = Offset(
+                mx + mirrorW * (0.08f + i * 0.21f),
+                my + h * 0.02f
             )
-        }
+        )
     }
-    // Bilderrahmen links an der Wand.
+    // Kleiderschrank rechts, Tür einen Spalt offen.
+    val wardX = w * 0.60f
     drawRoundRect(
-        color = Color(0xFFB08968),
-        topLeft = Offset(w * 0.06f, h * 0.16f),
-        size = Size(w * 0.30f, h * 0.24f),
+        color = Color(0xFFC99B6A),
+        topLeft = Offset(wardX, h * 0.16f),
+        size = Size(w * 0.34f, h * 0.64f),
         cornerRadius = androidx.compose.ui.geometry
             .CornerRadius(12f, 12f)
     )
-    drawRoundRect(
-        color = Color(0xFFFFF6E8),
-        topLeft = Offset(w * 0.08f, h * 0.18f),
-        size = Size(w * 0.26f, h * 0.20f),
-        cornerRadius = androidx.compose.ui.geometry
-            .CornerRadius(8f, 8f)
+    drawRect(
+        color = Color(0xFF8A5A38),
+        topLeft = Offset(wardX + w * 0.165f, h * 0.16f),
+        size = Size(4f, h * 0.64f)
     )
-    sun(
-        center = Offset(w * 0.21f, h * 0.26f),
-        radius = minOf(w, h) * 0.035f,
-        color = Color(0xFFFFB84D)
-    )
-    hillLayer(0.36f, 0.015f, Color(0xFF7FC98F), 1f, 0.9f)
-    // Lampe mit warmem Schein.
-    val glow = 0.20f + 0.05f * sin(timeSec * 1.8f)
-    drawCircle(
-        Color(0xFFFFD93D).copy(alpha = glow),
-        minOf(w, h) * 0.16f, Offset(w * 0.16f, h * 0.58f)
-    )
-    drawLine(
-        Color(0xFF8A5A38), Offset(w * 0.16f, h * 0.60f),
-        Offset(w * 0.16f, h * 0.80f), strokeWidth = 5f
-    )
-    val shade = Path().apply {
-        moveTo(w * 0.11f, h * 0.60f)
-        lineTo(w * 0.21f, h * 0.60f)
-        lineTo(w * 0.19f, h * 0.52f)
-        lineTo(w * 0.13f, h * 0.52f)
-        close()
+    for (side in 0..1) {
+        drawCircle(
+            color = Color(0xFF8A5A38),
+            radius = 6f,
+            center = Offset(
+                wardX + w * (0.145f + side * 0.05f),
+                h * 0.48f
+            )
+        )
     }
-    drawPath(shade, Color(0xFFFFB84D))
+    // Kleiderstange mit bunten Sachen daneben.
+    drawLine(
+        color = Color(0xFF8A5A38),
+        start = Offset(w * 0.44f, h * 0.30f),
+        end = Offset(w * 0.58f, h * 0.30f),
+        strokeWidth = 5f
+    )
+    val clothes = listOf(
+        Color(0xFFE58BB1), Color(0xFF6BA8C9),
+        Color(0xFFF2C14E)
+    )
+    clothes.forEachIndexed { i, color ->
+        val cx = w * (0.455f + i * 0.045f)
+        drawRoundRect(
+            color = color.copy(alpha = 0.9f),
+            topLeft = Offset(cx, h * 0.315f),
+            size = Size(w * 0.038f, h * 0.16f),
+            cornerRadius = androidx.compose.ui.geometry
+                .CornerRadius(8f, 8f)
+        )
+    }
+    drawPicture(w * 0.45f, h * 0.13f, w * 0.13f, h * 0.10f,
+        Color(0xFFFFF3C4))
+    drawRug(Color(0xFF8FC1A9))
 }
 
-/** Schaltzentrale (Optionen): Schaltpult, Hebel, Lichter, Zahnräder – spannend statt Büro. */
-private fun DrawScope.drawWorkshopRoom(timeSec: Float) {
+/** Album: Sammel-/Bücherregal-Ecke im selben Zimmer. */
+private fun DrawScope.drawShelfCorner(timeSec: Float) {
     val w = size.width
     val h = size.height
-    // Lochwand rechts.
-    val boardX = w * 0.54f
-    val boardW = w * 0.40f
+    // Großes Holzregal rechts mit Büchern + Album-Karten.
+    val shelfX = w * 0.52f
+    val shelfW = w * 0.42f
     drawRoundRect(
-        color = Color(0xFFC9A227).copy(alpha = 0.55f),
-        topLeft = Offset(boardX, h * 0.14f),
-        size = Size(boardW, h * 0.42f),
+        color = Color(0xFFC99B6A),
+        topLeft = Offset(shelfX, h * 0.14f),
+        size = Size(shelfW, h * 0.66f),
         cornerRadius = androidx.compose.ui.geometry
-            .CornerRadius(14f, 14f)
+            .CornerRadius(12f, 12f)
     )
-    for (row in 0 until 6) {
-        for (col in 0 until 7) {
-            drawCircle(
-                Color(0xFF8A5A38).copy(alpha = 0.5f),
-                2.5f,
-                Offset(
-                    boardX + boardW * (0.08f + col * 0.14f),
-                    h * (0.18f + row * 0.065f)
-                )
+    val bookColors = listOf(
+        Color(0xFFE07840), Color(0xFF7FB069),
+        Color(0xFF6BA8C9), Color(0xFFE58BB1),
+        Color(0xFFF2C14E), Color(0xFF9B7EBD)
+    )
+    for (row in 0 until 3) {
+        val shelfY = h * (0.20f + row * 0.20f)
+        for (i in 0 until 6) {
+            val bw = shelfW * 0.085f
+            val bh = h * (0.11f + (i % 3) * 0.012f)
+            drawRoundRect(
+                color = bookColors[(i + row * 2) % 6],
+                topLeft = Offset(
+                    shelfX + shelfW * 0.06f + i * shelfW * 0.105f,
+                    shelfY + h * 0.13f - bh
+                ),
+                size = Size(bw, bh),
+                cornerRadius = androidx.compose.ui.geometry
+                    .CornerRadius(4f, 4f)
             )
         }
+        // Album-Karte am Regalbrett-Ende.
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset(
+                shelfX + shelfW * 0.74f, shelfY
+            ),
+            size = Size(shelfW * 0.20f, h * 0.13f),
+            cornerRadius = androidx.compose.ui.geometry
+                .CornerRadius(6f, 6f)
+        )
+        drawCircle(
+            color = Color(0xFFF2C14E),
+            radius = shelfW * 0.045f,
+            center = Offset(
+                shelfX + shelfW * 0.84f, shelfY + h * 0.05f
+            )
+        )
+        drawRect(
+            color = Color(0xFF8A5A38),
+            topLeft = Offset(shelfX, shelfY + h * 0.13f),
+            size = Size(shelfW, h * 0.018f)
+        )
     }
-    // Werkzeug-Silhouetten (abstrakt, freundlich).
-    drawRoundRect(
-        color = Color(0xFF5D8AA8),
-        topLeft = Offset(boardX + boardW * 0.14f, h * 0.20f),
-        size = Size(boardW * 0.07f, h * 0.20f),
-        cornerRadius = androidx.compose.ui.geometry
-            .CornerRadius(8f, 8f)
+    // Lese-Ecke links: Sitzkissen + Bilder + Lampe.
+    drawPicture(w * 0.07f, h * 0.15f, w * 0.20f, h * 0.15f,
+        Color(0xFFE8F7FF))
+    drawPicture(w * 0.30f, h * 0.20f, w * 0.14f, h * 0.11f,
+        Color(0xFFFFF3C4))
+    drawOval(
+        color = Color(0xFF6BA8C9).copy(alpha = 0.85f),
+        topLeft = Offset(w * 0.08f, h * 0.68f),
+        size = Size(w * 0.30f, h * 0.13f)
     )
+    drawOval(
+        color = Color.White.copy(alpha = 0.35f),
+        topLeft = Offset(w * 0.13f, h * 0.70f),
+        size = Size(w * 0.20f, h * 0.07f)
+    )
+    val glow = 0.18f + 0.04f * sin(timeSec * 2f)
     drawCircle(
-        Color(0xFF5D8AA8), minOf(w, h) * 0.028f,
-        Offset(boardX + boardW * 0.175f, h * 0.20f)
+        color = Color(0xFFFFE3B3).copy(alpha = glow),
+        radius = w * 0.13f,
+        center = Offset(w * 0.42f, h * 0.55f)
     )
+    drawRug(Color(0xFF6BA8C9))
+}
+
+/** Optionen: Schaltzentrale als Spielecke im selben Zimmer. */
+private fun DrawScope.drawPlayControlCorner(timeSec: Float) {
+    val w = size.width
+    val h = size.height
+    // Holz-Spielpult rechts: Hebel, Knöpfe, Lichter.
+    val deskX = w * 0.50f
+    val deskY = h * 0.42f
     drawRoundRect(
-        color = Color(0xFFE07A5F),
-        topLeft = Offset(boardX + boardW * 0.42f, h * 0.22f),
-        size = Size(boardW * 0.16f, h * 0.05f),
-        cornerRadius = androidx.compose.ui.geometry
-            .CornerRadius(8f, 8f)
-    )
-    drawRoundRect(
-        color = Color(0xFF8A5A38),
-        topLeft = Offset(boardX + boardW * 0.48f, h * 0.27f),
-        size = Size(boardW * 0.05f, h * 0.14f),
-        cornerRadius = androidx.compose.ui.geometry
-            .CornerRadius(8f, 8f)
-    )
-    // Zahnräder links (drehen sich langsam mit).
-    gear(Offset(w * 0.18f, h * 0.28f), minOf(w, h) * 0.09f,
-        timeSec * 0.25f, Color(0xFFB08968))
-    gear(Offset(w * 0.34f, h * 0.42f), minOf(w, h) * 0.065f,
-        -timeSec * 0.35f, Color(0xFF7FA8C9))
-    // Schaltpult mit bunten Knöpfen unten links.
-    drawRoundRect(
-        color = Color(0xFF7A5C48).copy(alpha = 0.92f),
-        topLeft = Offset(w * 0.06f, h * 0.62f),
-        size = Size(w * 0.38f, h * 0.16f),
+        color = Color(0xFFC99B6A),
+        topLeft = Offset(deskX, deskY),
+        size = Size(w * 0.44f, h * 0.38f),
         cornerRadius = androidx.compose.ui.geometry
             .CornerRadius(16f, 16f)
     )
-    val buttonColors = listOf(
-        Color(0xFFFF8FA3), Color(0xFFFFD93D),
-        Color(0xFF7FC98F), Color(0xFF8EC9E8)
-    )
-    buttonColors.forEachIndexed { i, color ->
-        val blink = 0.75f + 0.25f *
-            sin(timeSec * 2.4f + i * 1.6f)
-        drawCircle(
-            color.copy(alpha = blink),
-            minOf(w, h) * 0.022f + 2f,
-            Offset(w * (0.12f + i * 0.085f), h * 0.68f)
-        )
-    }
-    // Große Hebel mit roten Knäufen (Schaltzentrale).
-    for (i in 0..1) {
-        val baseX = w * (0.16f + i * 0.16f)
-        val tilt = sin(timeSec * 0.7f + i * 2.1f) * w * 0.02f
-        drawLine(
-            Color(0xFF5D5348),
-            Offset(baseX, h * 0.62f),
-            Offset(baseX + tilt, h * 0.50f),
-            strokeWidth = 7f
-        )
-        drawCircle(
-            Color(0xFFE4572E), minOf(w, h) * 0.028f + 3f,
-            Offset(baseX + tilt, h * 0.49f)
-        )
-    }
-    // Lichterreihe oben wie eine Anzeigetafel.
-    for (i in 0 until 7) {
-        val on = sin(timeSec * 3f + i * 1.3f) > 0f
-        drawCircle(
-            if (on) Color(0xFF7FC98F) else Color(0xFFFFD93D),
-            minOf(w, h) * 0.014f + 2f,
-            Offset(w * (0.10f + i * 0.13f), h * 0.08f)
-        )
-    }
-    // Rundinstrumente mit Zeigern.
-    for (i in 0..1) {
-        val center = Offset(w * (0.66f + i * 0.18f), h * 0.68f)
-        val radius = minOf(w, h) * 0.055f
-        drawCircle(Color(0xFFFFF6E8), radius, center)
-        drawCircle(
-            Color(0xFF5D5348), radius, center,
-            style = Stroke(width = 3f)
-        )
-        val angle = sin(timeSec * 0.9f + i * 1.7f) * 0.9f
-        drawLine(
-            Color(0xFFE4572E), center,
-            Offset(
-                center.x + sin(angle) * radius * 0.8f,
-                center.y - kotlin.math.cos(angle) *
-                    radius * 0.8f
-            ),
-            strokeWidth = 3.5f
-        )
-    }
     drawRoundRect(
-        color = Color(0xFFFFF6E8).copy(alpha = 0.9f),
-        topLeft = Offset(w * 0.10f, h * 0.72f),
-        size = Size(w * 0.30f, h * 0.035f),
+        color = Color(0xFF8FC1A9),
+        topLeft = Offset(deskX + w * 0.03f, deskY + h * 0.03f),
+        size = Size(w * 0.38f, h * 0.20f),
         cornerRadius = androidx.compose.ui.geometry
-            .CornerRadius(8f, 8f)
+            .CornerRadius(12f, 12f)
     )
-}
-
-/** Einfaches Zahnrad für die Werkstatt. */
-private fun DrawScope.gear(
-    center: Offset,
-    radius: Float,
-    angle: Float,
-    color: Color
-) {
-    for (i in 0 until 8) {
-        val a = angle + i * PI.toFloat() / 4f
+    val lights = listOf(
+        Color(0xFFE63946), Color(0xFFF2C14E),
+        Color(0xFF7FB069), Color(0xFF6BA8C9)
+    )
+    lights.forEachIndexed { i, color ->
+        val blink = 0.55f + 0.45f *
+            sin(timeSec * 3f + i * 1.6f)
         drawCircle(
-            color.copy(alpha = 0.85f),
-            radius * 0.28f,
-            center + Offset(
-                kotlin.math.cos(a) * radius,
-                sin(a) * radius
+            color = color.copy(alpha = blink),
+            radius = w * 0.022f,
+            center = Offset(
+                deskX + w * (0.09f + i * 0.085f),
+                deskY + h * 0.09f
             )
         )
     }
-    drawCircle(color.copy(alpha = 0.9f), radius, center)
-    drawCircle(
-        Color(0xFFF7E8CC), radius * 0.42f, center
+    // Zwei Hebel mit bunten Knäufen.
+    for (i in 0..1) {
+        val leverX = deskX + w * (0.13f + i * 0.20f)
+        val tilt = sin(timeSec * 1.8f + i * 2f) * w * 0.02f
+        drawLine(
+            color = Color(0xFF5D5348),
+            start = Offset(leverX, deskY + h * 0.20f),
+            end = Offset(leverX + tilt, deskY + h * 0.10f),
+            strokeWidth = 7f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawCircle(
+            color = if (i == 0) Color(0xFFE63946)
+            else Color(0xFF6BA8C9),
+            radius = w * 0.028f,
+            center = Offset(leverX + tilt, deskY + h * 0.095f)
+        )
+    }
+    // Zahnräder als Wand-Deko über dem Pult.
+    gear(Offset(w * 0.62f, h * 0.24f), w * 0.055f,
+        Color(0xFFF2C14E), timeSec * 0.6f)
+    gear(Offset(w * 0.76f, h * 0.20f), w * 0.04f,
+        Color(0xFFE07840), -timeSec * 0.8f)
+    gear(Offset(w * 0.87f, h * 0.27f), w * 0.048f,
+        Color(0xFF7FB069), timeSec * 0.5f)
+    // Spielecke links: Spielzeugkiste + Bilder.
+    drawPicture(w * 0.07f, h * 0.15f, w * 0.18f, h * 0.14f,
+        Color(0xFFE8F7FF))
+    drawRoundRect(
+        color = Color(0xFFE58BB1),
+        topLeft = Offset(w * 0.06f, h * 0.66f),
+        size = Size(w * 0.34f, h * 0.14f),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(12f, 12f)
     )
+    drawRect(
+        color = Color(0xFFC96F96),
+        topLeft = Offset(w * 0.06f, h * 0.66f),
+        size = Size(w * 0.34f, h * 0.03f)
+    )
+    drawCircle(
+        color = Color(0xFFF2C14E),
+        radius = w * 0.035f,
+        center = Offset(w * 0.16f, h * 0.645f)
+    )
+    drawCircle(
+        color = Color(0xFF6BA8C9),
+        radius = w * 0.028f,
+        center = Offset(w * 0.28f, h * 0.65f)
+    )
+    drawRug(Color(0xFFF2C14E))
 }
 
-/**
- * Türbogen an einer Raumgrenze des Haus-Panoramas
- * (v0.15.0): Holzrahmen mit Bogen, Bodenlinie läuft
- * darunter durch – Übergang statt harter Kante.
- */
-private fun DrawScope.drawDoorArch(centerX: Float) {
-    val w = size.width
-    val h = size.height
-    val doorW = w * 0.16f
-    val doorTop = h * 0.30f
-    val floorTop = h * 0.80f
-    // Öffnung (heller Durchgang).
-    drawRoundRect(
-        color = Color(0xFFFFF3D6).copy(alpha = 0.55f),
-        topLeft = Offset(centerX - doorW / 2f, doorTop),
-        size = Size(doorW, floorTop - doorTop),
-        cornerRadius = androidx.compose.ui.geometry
-            .CornerRadius(doorW / 2f, doorW / 2f)
-    )
-    // Rahmen.
-    drawRoundRect(
-        color = Color(0xFF8A5A38),
-        topLeft = Offset(centerX - doorW / 2f, doorTop),
-        size = Size(doorW, floorTop - doorTop),
-        cornerRadius = androidx.compose.ui.geometry
-            .CornerRadius(doorW / 2f, doorW / 2f),
-        style = Stroke(width = w * 0.012f + 3f)
-    )
-    // Kleine Lampe über der Tür.
+/** Zahnrad-Deko (Schaltzentrale als Spielecke). */
+private fun DrawScope.gear(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    rotation: Float
+) {
+    for (i in 0 until 8) {
+        val angle = rotation + i * PI.toFloat() / 4f
+        drawCircle(
+            color = color,
+            radius = radius * 0.28f,
+            center = Offset(
+                center.x + kotlin.math.cos(angle) * radius,
+                center.y + sin(angle) * radius
+            )
+        )
+    }
+    drawCircle(color = color, radius = radius, center = center)
     drawCircle(
-        Color(0xFFFFD93D).copy(alpha = 0.9f),
-        minOf(w, h) * 0.012f + 2f,
-        Offset(centerX, doorTop - h * 0.035f)
+        color = Color(0xFFFDF0DC),
+        radius = radius * 0.38f,
+        center = center
     )
 }

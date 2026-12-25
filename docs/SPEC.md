@@ -679,3 +679,14 @@ Modi bis zum Podium als Journey.
   kann in manchen Netzen/Gäste-WLANs mit Client-Isolation
   blockiert sein – dann bleibt die Bühne leer, Spielen
   per Raumcode/IP geht wie bisher.
+
+### Kinderzimmer-Hintergrund (v0.16.1, Simon 2026-12-25)
+
+Simon war mit dem Räume-Hintergrund total unzufrieden.
+Neu: EIN gemütliches Kinderzimmer statt getrennter
+Räume/Bühne. Gleiche Wandfarbe, Holzboden, Fensterlicht
+und Girlande durchgehend; Swipe wischt durch denselben
+Raum: Home = Kuschel-Ecke (Fenster, Bett/Kissen, Teppich,
+Lampe, Bilder, Spielsachen), Wusel = Ankleide-/Spiegel-
+Ecke, Album = Sammel-/Bücherregal-Ecke, Optionen =
+Schaltzentrale als Spielecke im selben Zimmer.
