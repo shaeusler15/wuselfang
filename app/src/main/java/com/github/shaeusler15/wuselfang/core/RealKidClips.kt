@@ -770,4 +770,6 @@ object RealKidClips {
             "dzoKnObXo9ezXRLAOx31BGC1uzW+Y41LsLzT/DooqAIA"
         )
     )
+
+    val NAMES: Set<String> = CLIPS.keys
 }
