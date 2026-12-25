@@ -643,12 +643,45 @@ fun JoinScreen(
         previousPhase = state.phase
     }
     when (state.phase) {
-        NetPhase.CONNECTING -> MessageScreen(
-            title = "Verbinde … 📡",
-            text = "Ich klopfe beim Host an.",
-            buttonLabel = "Abbrechen",
-            onButton = { resetToSearch() }
-        )
+        NetPhase.CONNECTING -> if (state.players.isEmpty()) {
+            MessageScreen(
+                title = "Verbinde … 📡",
+                text = "Ich klopfe beim Host an.",
+                buttonLabel = "Abbrechen",
+                onButton = { resetToSearch() }
+            )
+        } else {
+            // Schon in der Lobby (v0.15.0, Simon): kein
+            // Vollbild-Reconnect, Lobby bleibt stehen und
+            // nur ein dezenter Hinweis zeigt die kurze
+            // Wiederverbindung / Host-Änderung.
+            Box(modifier = Modifier.fillMaxSize()) {
+                ClientLobby(
+                    state = state,
+                    parentTimerText = parentTimerText,
+                    onLeave = { resetToSearch() }
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 64.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFFFFF3D6))
+                        .border(2.dp, Color(0xFFFFB84D),
+                            RoundedCornerShape(20.dp))
+                        .padding(
+                            horizontal = 16.dp, vertical = 8.dp
+                        )
+                ) {
+                    Text(
+                        "Host ändert Einstellungen … ⏳",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = INK
+                    )
+                }
+            }
+        }
 
         NetPhase.LOBBY -> ClientLobby(
             state = state,

@@ -118,6 +118,24 @@ class HostSession(
     private val identityById =
         mutableMapOf<Int, Protocol.NetPlayer>()
 
+    /**
+     * Sende-Thread für Broadcasts (v0.15.0, Simon): Lobby-
+     * Änderungen kommen aus der UI (Main-Thread) – direktes
+     * Socket-Schreiben dort wirft auf Android
+     * NetworkOnMainThreadException, die Verbindung wurde
+     * als tot geschlossen und Wartende sahen kurz den
+     * Reconnect-Screen. Darum alles über diesen Thread,
+     * Reihenfolge bleibt erhalten.
+     */
+    private val broadcastExecutor =
+        java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "wuselfang-host-broadcast").apply {
+                isDaemon = true
+            }
+        }
+    private val pendingBroadcasts =
+        java.util.concurrent.atomic.AtomicInteger(0)
+
     private val botController = BotController(skill = initialBotSkill)
     private val random = Random.Default
 
@@ -1051,21 +1069,42 @@ class HostSession(
         }
     }
 
-    /** Nur unter [lock] aufrufen. Tote Verbindungen fliegen raus. */
+    /**
+     * Broadcast einreihen (v0.15.0): Nie auf dem aufrufenden
+     * Thread senden – Lobby-Setter laufen auf dem UI-Thread,
+     * Socket-Schreiben dort ist auf Android verboten und
+     * kappte die Client-Verbindung (Reconnect-Screen bei
+     * Wartenden). Snapshots dürfen bei Rückstau ausfallen,
+     * Lobby-/Start-Nachrichten nie.
+     */
     private fun broadcastLocked(message: Protocol.Message) {
-        // Einmal kodieren statt pro Client (v0.12.3, Performance).
+        if (message is Protocol.Message.Snap &&
+            pendingBroadcasts.get() > 12
+        ) {
+            return
+        }
+        // Einmal kodieren statt pro Client (v0.12.3).
         val line = Protocol.encode(message)
-        val dead = mutableListOf<Int>()
-        clients.values.forEach { client ->
-            if (client.profile != null &&
-                !client.connection.sendEncoded(line)
-            ) {
-                dead += client.id
+        pendingBroadcasts.incrementAndGet()
+        broadcastExecutor.execute {
+            try {
+                val dead = synchronized(lock) {
+                    clients.values.filter { client ->
+                        client.profile != null &&
+                            !client.connection.sendEncoded(line)
+                    }.map { it.id }
+                }
+                // Aufräumen übernimmt der Client-Thread beim
+                // Lesen; hier nur schließen, damit er aufwacht.
+                synchronized(lock) {
+                    dead.forEach { id ->
+                        clients[id]?.connection?.close()
+                    }
+                }
+            } finally {
+                pendingBroadcasts.decrementAndGet()
             }
         }
-        // Aufräumen übernimmt der jeweilige Client-Thread beim Lesen;
-        // hier nur schließen, damit er aufwacht.
-        dead.forEach { id -> clients[id]?.connection?.close() }
     }
 
     private fun displayName(playerProfile: PlayerProfile): String =

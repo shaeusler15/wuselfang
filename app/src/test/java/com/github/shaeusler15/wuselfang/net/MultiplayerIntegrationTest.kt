@@ -198,6 +198,25 @@ class MultiplayerIntegrationTest {
             assertEquals(3, host.state.players.size)
         }
 
+        // Schnelle Änderungen hintereinander (Slider/Tippen,
+        // v0.15.0): Wartende bleiben ohne Reconnect-Status
+        // in der Lobby und sehen die neuen Werte. Ursache
+        // war Socket-Schreiben auf dem UI-Thread des Hosts.
+        repeat(20) { i ->
+            host.setRoundSeconds(60 + i)
+            host.setBotCount(i % 3)
+            assertEquals(NetPhase.LOBBY, anna.state.phase)
+            assertEquals(NetPhase.LOBBY, ben.state.phase)
+        }
+        host.setRoundSeconds(75)
+        host.setBotCount(2)
+        waitUntil("Clients sehen schnelle Änderungen") {
+            anna.state.roundSeconds == 75 &&
+                ben.state.botCount == 2 &&
+                anna.state.phase == NetPhase.LOBBY &&
+                ben.state.phase == NetPhase.LOBBY
+        }
+
         // Extras, Dauer und Bots ändern wirft niemanden raus.
         host.setMode(GameModeType.CROWN)
         host.setModifiers(ModifierSettings(snacks = true, obstacles = true))
