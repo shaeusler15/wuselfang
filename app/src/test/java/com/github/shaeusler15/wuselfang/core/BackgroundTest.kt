@@ -13,8 +13,8 @@ import org.junit.Test
 class BackgroundTest {
 
     @Test
-    fun `vier Themen mit Sonnenuntergang als Standard`() {
-        assertEquals(4, BackgroundTheme.entries.size)
+    fun `fuenf Themen mit Sonnenuntergang als Standard`() {
+        assertEquals(5, BackgroundTheme.entries.size)
         assertEquals(
             BackgroundTheme.SUNSET, BackgroundTheme.DEFAULT
         )
@@ -66,5 +66,56 @@ class BackgroundTest {
         assertTrue(
             BackgroundSettings.fromStored("MEADOW", true).animated
         )
+    }
+
+    @Test
+    fun `Raeume je Tab zugeordnet`() {
+        // v0.14.0: Durchschalten = Raum betreten.
+        assertEquals(
+            RoomKind.STAGE, RoomKind.forTab(MainTab.HOME)
+        )
+        assertEquals(
+            RoomKind.DRESSING, RoomKind.forTab(MainTab.FIGURE)
+        )
+        assertEquals(
+            RoomKind.COLLECTION, RoomKind.forTab(MainTab.ALBUM)
+        )
+        assertEquals(
+            RoomKind.WORKSHOP, RoomKind.forTab(MainTab.SETTINGS)
+        )
+        assertEquals(
+            BackgroundTheme.ROOMS,
+            BackgroundTheme.fromStored("ROOMS")
+        )
+    }
+
+    @Test
+    fun `transparente Karten bleiben lesbar`() {
+        // v0.14.0: Karte mit CARD_ALPHA über dem dunkelsten
+        // Raum-Ton – Tinte muss klar lesbar bleiben.
+        val cardOverRoom = WarmPalette.compositeOver(
+            WarmPalette.CARD,
+            WarmPalette.CARD_ALPHA.toDouble(),
+            WarmPalette.ROOM_DARKEST_WALL
+        )
+        assertTrue(
+            WarmPalette.contrastRatio(
+                WarmPalette.INK, cardOverRoom
+            ) >= 4.5
+        )
+        val tabOverRoom = WarmPalette.compositeOver(
+            WarmPalette.CARD,
+            WarmPalette.TAB_BAR_ALPHA.toDouble(),
+            WarmPalette.ROOM_DARKEST_WALL
+        )
+        assertTrue(
+            WarmPalette.contrastRatio(
+                WarmPalette.INK, tabOverRoom
+            ) >= 4.5
+        )
+        // Transparenz ist echt, aber dezent.
+        assertTrue(WarmPalette.CARD_ALPHA in 0.75f..0.92f)
+        assertTrue(WarmPalette.TAB_BAR_ALPHA in 0.75f..0.92f)
+        assertTrue(WarmPalette.BUTTON_ALPHA in 0.85f..0.98f)
     }
 }

@@ -132,7 +132,9 @@ fun ProfileScreen(
     showUpdateButton: Boolean = true,
     /** Sitzungs-Abschluss (v0.12.0), null = keine Karte. */
     sessionSummary: SessionSummary? = null,
-    onDismissSessionSummary: () -> Unit = {}
+    onDismissSessionSummary: () -> Unit = {},
+    /** Aktueller Tab (Räume-Hintergrund wechselt mit). */
+    onCurrentTab: (MainTab) -> Unit = {}
 ) {
     // Tab-Navigation wie Magic Sort (v0.10.0; Reihenfolge
     // v0.13.0): Home, Figur, Album, Optionen ganz rechts;
@@ -148,6 +150,20 @@ fun ProfileScreen(
         scope.launch {
             pagerState.animateScrollToPage(TabLogic.indexOf(tab))
         }
+    }
+    // Räume-Hintergrund (v0.14.0): Seite melden, damit
+    // der Raum beim Durchschalten mitwechselt. Spiel-
+    // Einstellungen zählen zur Werkstatt (Optionen).
+    androidx.compose.runtime.LaunchedEffect(
+        pagerState.currentPage, gameSettingsOpen
+    ) {
+        onCurrentTab(
+            if (gameSettingsOpen) {
+                MainTab.SETTINGS
+            } else {
+                TabLogic.tabAt(pagerState.currentPage)
+            }
+        )
     }
     BackHandler(enabled = gameSettingsOpen) {
         gameSettingsOpen = false
@@ -387,7 +403,7 @@ private fun ProfileHome(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(WarmPeachSoft.copy(alpha = 0.97f))
+                .background(WarmPeachSoft.copy(alpha = 0.88f))
                 .border(
                     1.5.dp, WarmBorder,
                     RoundedCornerShape(24.dp)
@@ -513,7 +529,7 @@ private fun ProfileHome(
                     .align(Alignment.TopStart)
                     .padding(10.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.94f))
+                    .background(Color.White.copy(alpha = 0.86f))
                     .border(
                         1.5.dp, Color(0xFFE8DFCF),
                         RoundedCornerShape(16.dp)
@@ -539,7 +555,7 @@ private fun ProfileHome(
                         .align(Alignment.BottomEnd)
                         .padding(10.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White.copy(alpha = 0.94f))
+                        .background(Color.White.copy(alpha = 0.86f))
                         .border(
                             1.5.dp, Color(0xFFE8DFCF),
                             RoundedCornerShape(16.dp)
@@ -673,7 +689,7 @@ private fun ProfileHome(
                 modifier = Modifier
                     .size(54.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(WarmCard)
+                    .background(WarmCard.copy(alpha = 0.84f))
                     .border(1.5.dp, WarmBorder, RoundedCornerShape(18.dp))
                     .clickable {
                         feedback?.play(SoundId.CLICK)
@@ -1554,7 +1570,7 @@ private fun SettingsScreen(
                     " · still"
                 }
         ) {
-            // Vier Themen mit Vorschau (v0.7.5), Auswahl
+            // Fünf Themen mit Vorschau (v0.7.5, Räume v0.14.0),
             // wirkt sofort auf der ganzen App.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BackgroundTheme.entries.forEach { theme ->

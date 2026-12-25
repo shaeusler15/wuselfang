@@ -38,7 +38,7 @@ fun UpdateCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(WarmMeadowSoft)
+            .background(WarmMeadowSoft.copy(alpha = 0.88f))
             .border(2.dp, WarmMeadow, RoundedCornerShape(24.dp))
             .clickable { onOpen() }
             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -72,7 +72,7 @@ fun SessionSummaryCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(WarmPeachSoft)
+            .background(WarmPeachSoft.copy(alpha = 0.88f))
             .border(2.dp, WarmHoney, RoundedCornerShape(24.dp))
             .pointerInput(summary) {
                 // Wegwischen schließt die Karte (✕ geht auch).

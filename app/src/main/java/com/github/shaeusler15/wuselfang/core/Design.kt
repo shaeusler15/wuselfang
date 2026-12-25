@@ -53,6 +53,35 @@ object WarmPalette {
     /** Himmel als ruhiger Gegenpol, nie kalt-grau. */
     const val SKY_SOFT: Long = 0xFFDFF2FB
 
+    /**
+     * Leicht transparente Menü-Flächen (v0.14.0, Simons
+     * Wunsch): Karten, Knöpfe und Tab-Leiste lassen den
+     * Hintergrund durchscheinen, bleiben aber hell genug
+     * für dunkle Tinte (Kontrast per Test, auch über dem
+     * dunkelsten Raum-Ton).
+     */
+    const val CARD_ALPHA = 0.84f
+    const val TAB_BAR_ALPHA = 0.82f
+    const val BUTTON_ALPHA = 0.94f
+
+    /** Dunkelster Raum-Wandton (Werkstatt) für Kontrast-Tests. */
+    const val ROOM_DARKEST_WALL: Long = 0xFF7A5C48
+
+    /** Farbe mit Alpha über einer Hintergrundfarbe mischen. */
+    fun compositeOver(
+        foregroundArgb: Long,
+        alpha: Double,
+        backgroundArgb: Long
+    ): Long {
+        fun channel(shift: Int): Long {
+            val fg = (foregroundArgb shr shift) and 0xFF
+            val bg = (backgroundArgb shr shift) and 0xFF
+            return Math.round(fg * alpha + bg * (1.0 - alpha))
+        }
+        return (0xFFL shl 24) or (channel(16) shl 16) or
+            (channel(8) shl 8) or channel(0)
+    }
+
     /** Mindest-Höhe für Kinder-Touch-Ziele in dp. */
     const val MIN_TOUCH_DP = 56
 

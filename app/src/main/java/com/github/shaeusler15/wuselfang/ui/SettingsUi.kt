@@ -69,7 +69,7 @@ fun SettingsGroup(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(WarmCard)
+            .background(WarmCard.copy(alpha = 0.84f))
             .border(1.5.dp, CARD_BORDER, RoundedCornerShape(28.dp))
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -113,7 +113,7 @@ fun SettingsNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(WarmCard)
+            .background(WarmCard.copy(alpha = 0.84f))
             .border(1.5.dp, CARD_BORDER, RoundedCornerShape(28.dp))
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -258,7 +258,7 @@ fun ThumbNavBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(WarmCard.copy(alpha = 0.96f))
+                    .background(WarmCard.copy(alpha = 0.86f))
                     .border(
                         1.5.dp, CARD_BORDER,
                         RoundedCornerShape(24.dp)

@@ -88,7 +88,11 @@ fun WarmButton(
                 .height(heightDp.dp)
                 .offset(y = edgeOffset)
                 .clip(RoundedCornerShape(32.dp))
-                .background(bottomColor)
+                .background(
+                    bottomColor.copy(
+                        alpha = WarmPalette.BUTTON_ALPHA
+                    )
+                )
         )
         Box(
             modifier = Modifier
@@ -98,7 +102,14 @@ fun WarmButton(
                 .clip(RoundedCornerShape(32.dp))
                 .background(
                     Brush.verticalGradient(
-                        listOf(topColor, bottomColor)
+                        listOf(
+                            topColor.copy(
+                                alpha = WarmPalette.BUTTON_ALPHA
+                            ),
+                            bottomColor.copy(
+                                alpha = WarmPalette.BUTTON_ALPHA
+                            )
+                        )
                     )
                 )
                 .clickable(
@@ -122,7 +133,8 @@ fun WarmButton(
     }
 }
 
-/** Warme Karte: Creme statt Weiß, runde Ecken, weiche Kante. */
+/** Warme Karte: Creme statt Weiß, runde Ecken, weiche Kante,
+ * leicht transparent, damit der Hintergrund durchkommt. */
 @Composable
 fun WarmCardBox(
     modifier: Modifier = Modifier,
@@ -131,8 +143,15 @@ fun WarmCardBox(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(28.dp))
-            .background(WarmCard)
-            .border(1.5.dp, WarmBorder, RoundedCornerShape(28.dp))
+            // Leicht transparent (v0.14.0): Hintergrund
+            // scheint durch, Text bleibt lesbar.
+            .background(
+                WarmCard.copy(alpha = WarmPalette.CARD_ALPHA)
+            )
+            .border(
+                1.5.dp, WarmBorder.copy(alpha = 0.85f),
+                RoundedCornerShape(28.dp)
+            )
             .padding(18.dp)
     ) {
         content()

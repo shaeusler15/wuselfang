@@ -56,6 +56,8 @@ import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.core.Sticker
 import com.github.shaeusler15.wuselfang.core.ParentModeLogic
 import com.github.shaeusler15.wuselfang.core.PartySession
+import com.github.shaeusler15.wuselfang.core.RoomKind
+import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.TimeCountMode
 import com.github.shaeusler15.wuselfang.core.TimerScreenKind
@@ -539,12 +541,26 @@ private fun WuselfangApp() {
             // ganze Fenster inkl. hinter den Systemleisten;
             // im Spiel/Lobby stark reduziert (still + heller
             // Schleier), damit die Arena Fokus bleibt.
+            // Räume (v0.14.0): Tab-Seiten sind eigene Räume,
+            // Eltern/Spiel-Einstellungen = Werkstatt,
+            // Lobby/Spiel ruhig auf der Bühne.
+            var currentTab by remember {
+                mutableStateOf(MainTab.HOME)
+            }
+            val room = when (screen) {
+                Screen.PROFILE -> RoomKind.forTab(currentTab)
+                Screen.PARENT_GATE, Screen.PARENT_AREA,
+                Screen.PARENT_PIN_CHANGE -> RoomKind.WORKSHOP
+                Screen.CHILD_TASKS -> RoomKind.COLLECTION
+                else -> RoomKind.STAGE
+            }
             AppBackground(
                 settings = stored.background,
                 reduced = screen == Screen.GAME ||
                     screen == Screen.HOST ||
                     screen == Screen.JOIN,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                room = room
             )
             // Safe Area für alle Seiten: nichts unter Status-
             // oder Navigationsleiste / Display-Ausschnitt.
@@ -734,7 +750,8 @@ private fun WuselfangApp() {
                             SessionLogic.dismissSummary(sessionState)
                         sessionStore.save(dismissed)
                         sessionState = dismissed
-                    }
+                    },
+                    onCurrentTab = { currentTab = it }
                 )
 
                 screen == Screen.HOST -> HostScreen(
@@ -955,7 +972,8 @@ private fun WuselfangApp() {
                         store.save(newStored)
                     },
                     onCreateGame = { screen = Screen.HOST },
-                    onJoinGame = { screen = Screen.JOIN }
+                    onJoinGame = { screen = Screen.JOIN },
+                    onCurrentTab = { currentTab = it }
                 )
             }
 

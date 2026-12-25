@@ -47,8 +47,13 @@ fun MainTabBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(WarmCard.copy(alpha = 0.97f))
-            .border(1.dp, WarmBorder)
+            .background(
+                WarmCard.copy(
+                    alpha = com.github.shaeusler15.wuselfang
+                        .core.WarmPalette.TAB_BAR_ALPHA
+                )
+            )
+            .border(1.dp, WarmBorder.copy(alpha = 0.8f))
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag("main_tab_bar"),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -62,7 +67,7 @@ fun MainTabBar(
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         if (isSelected) {
-                            WarmPeach
+                            WarmPeach.copy(alpha = 0.88f)
                         } else {
                             Color.Transparent
                         }

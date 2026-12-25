@@ -10,7 +10,16 @@ enum class BackgroundTheme(val emoji: String, val label: String) {
     SUNSET("🌅", "Sonnenuntergang"),
     MOUNTAINS("🏔️", "Berge"),
     DESERT("🏜️", "Wüste"),
-    MEADOW("🌿", "Wiese");
+    MEADOW("🌿", "Wiese"),
+
+    /**
+     * Räume (v0.14.0, Simons Wunsch nach den Magic-Sort-
+     * Screenshots): Jede Menüseite ist ein eigener Raum,
+     * beim Durchschalten der Tabs betritt man ihn und der
+     * Hintergrund wechselt sanft mit (siehe [RoomKind]).
+     * Eigene Canvas-Zeichnung, keine fremden Assets.
+     */
+    ROOMS("🏠", "Räume");
 
     companion object {
         /** Standard ist der Sonnenuntergang. */
@@ -39,5 +48,27 @@ data class BackgroundSettings(
             theme = BackgroundTheme.fromStored(themeName),
             animated = animated
         )
+    }
+}
+
+/**
+ * Die Räume des Räume-Hintergrunds (v0.14.0): Home ist
+ * die gemütliche Bühne für die Figur, Figur die Ankleide
+ * mit Spiegel, Album das Sammelzimmer mit Regal und
+ * Albumtisch, Optionen die Werkstatt/Schaltzentrale.
+ * Spiel-Einstellungen und Elternbereich gehören zur
+ * Werkstatt, Lobby/Spiel bleiben ruhig auf der Bühne.
+ */
+enum class RoomKind {
+    STAGE, DRESSING, COLLECTION, WORKSHOP;
+
+    companion object {
+        /** Raum zu einem Tab (Durchschalten = Raum betreten). */
+        fun forTab(tab: MainTab): RoomKind = when (tab) {
+            MainTab.HOME -> STAGE
+            MainTab.FIGURE -> DRESSING
+            MainTab.ALBUM -> COLLECTION
+            MainTab.SETTINGS -> WORKSHOP
+        }
     }
 }
