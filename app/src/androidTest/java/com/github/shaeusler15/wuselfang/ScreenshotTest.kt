@@ -437,5 +437,25 @@ class ScreenshotTest {
         composeRule.runOnIdle { roomPos = 2.5f }
         composeRule.mainClock.advanceTimeBy(300)
         save("haus-panorama-sammel-schaltzentrale")
+        // Lobby-Extras togglen: Layout darf nicht springen.
+        var extras by mutableStateOf(ModifierSettings.NONE)
+        composeRule.setContent {
+            Box(Modifier.size(400.dp, 700.dp)) {
+                com.github.shaeusler15.wuselfang.ui
+                    .ModifierPicker(
+                        modifiers = extras,
+                        onChange = { extras = it }
+                    )
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(300)
+        save("lobby-extras-aus")
+        composeRule.runOnIdle {
+            extras = ModifierSettings(
+                snacks = true, obstacles = true
+            )
+        }
+        composeRule.mainClock.advanceTimeBy(300)
+        save("lobby-extras-an")
     }
 }

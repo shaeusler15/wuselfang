@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -293,6 +294,9 @@ private fun HostLobby(
     // Einstellungen kompakt in einer aufklappbaren Karte (v0.5.0):
     // Zusammenfassung immer sichtbar, Details einen Tipp entfernt.
     var settingsOpen by remember { mutableStateOf(false) }
+    // Scrollposition bleibt bei Lobby-Änderungen stehen
+    // (v0.15.0, Simon: kein Hin-und-her-Springen).
+    val lobbyScrollState = rememberScrollState()
     AdaptiveContent(
         bottomBar = {
             // Start unten rechts, Verlassen unten links
@@ -320,7 +324,7 @@ private fun HostLobby(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(lobbyScrollState)
                 .padding(
                     horizontal = LocalContentSidePadding.current,
                     vertical = 16.dp
@@ -378,8 +382,25 @@ private fun HostLobby(
             }
         }
 
-        if (state.message != null) {
-            Text(state.message, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE63946))
+        // Feste Höhe für die Statusmeldung (Platzhalter),
+        // damit Erscheinen/Verschwinden nichts verschiebt.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 24.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (state.message != null) {
+                Text(
+                    state.message,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFE63946),
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text
+                        .style.TextOverflow.Ellipsis
+                )
+            }
         }
 
         Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
@@ -495,7 +516,10 @@ private fun HostLobby(
                                 ""
                             },
                         fontSize = 14.sp,
-                        color = Color(0xFF5D5348)
+                        color = Color(0xFF5D5348),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text
+                            .style.TextOverflow.Ellipsis
                     )
                 }
                 Text(
