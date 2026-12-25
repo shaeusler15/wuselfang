@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +41,6 @@ import com.github.shaeusler15.wuselfang.core.NpcState
 import com.github.shaeusler15.wuselfang.core.OnlineWuselLogic
 import com.github.shaeusler15.wuselfang.core.PresencePeer
 import com.github.shaeusler15.wuselfang.core.PresenceProtocol
-import com.github.shaeusler15.wuselfang.core.PresenceStatus
 import com.github.shaeusler15.wuselfang.core.SoundId
 
 /**
@@ -54,16 +51,15 @@ import com.github.shaeusler15.wuselfang.core.SoundId
  * core/OnlineWusel.kt. Der eigene Wusel bleibt groß in der
  * Mitte, Knöpfe und Texte werden nicht verdeckt. Mehr als
  * die Bühne verträgt, wird als „+n“ zusammengefasst.
- * Antippen: Der Wusel winkt, Name/Status stehen in einer
- * Karte mit den Wegen zu „Spiel erstellen/beitreten“.
+ * Antippen (v0.16.1): lustige Geste je Persönlichkeit
+ * (Lieblingstrick) + kurze Sprechblase mit Name/Spruch –
+ * keine Karte, keine Buttons.
  */
 @Composable
 fun OnlineWuselLayer(
     peers: List<PresencePeer>,
     compact: Boolean,
     feedback: FeedbackPlayer? = null,
-    onCreateGame: () -> Unit = {},
-    onJoinGame: () -> Unit = {},
     /** false = Home-Tab gerade nicht sichtbar (Akku). */
     animate: Boolean = true,
     modifier: Modifier = Modifier
@@ -106,16 +102,15 @@ fun OnlineWuselLayer(
             }
         }
 
-        var selected by remember {
-            mutableStateOf<PresencePeer?>(null)
+        // Sprechblase nach Antippen (Name + Trick-Spruch),
+        // verschwindet von selbst, keine Buttons.
+        var tapBubble by remember {
+            mutableStateOf<Pair<String, String>?>(null)
         }
-        // Ist der angetippte Wusel weg, schließt die Karte.
-        LaunchedEffect(peers) {
-            val current = selected
-            if (current != null &&
-                peers.none { it.sessionId == current.sessionId }
-            ) {
-                selected = null
+        LaunchedEffect(tapBubble) {
+            if (tapBubble != null) {
+                kotlinx.coroutines.delay(2400)
+                tapBubble = null
             }
         }
 
@@ -140,11 +135,13 @@ fun OnlineWuselLayer(
                     .widthIn(min = figureSize + 16.dp)
                     .alpha(alpha)
                     .clickable {
-                        npcs = OnlineWuselLogic.wave(
+                        npcs = OnlineWuselLogic.tapGesture(
                             npcs, npc.sessionId
                         )
                         feedback?.play(SoundId.GIGGLE, 0.7)
-                        selected = peer
+                        tapBubble = npc.sessionId to
+                            "${npc.name}: " +
+                            npc.personality.trickSaying
                     }
                     .testTag("online_wusel_${npc.sessionId}")
                     .semantics {
@@ -163,6 +160,35 @@ fun OnlineWuselLayer(
                         Text(bubble, fontSize = 13.sp)
                     }
                 }
+                val spoken = tapBubble
+                if (spoken != null &&
+                    spoken.first == npc.sessionId
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Color.White.copy(alpha = 0.94f)
+                            )
+                            .border(
+                                1.dp, Color(0xFFE8DFCF),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .padding(
+                                horizontal = 8.dp, vertical = 3.dp
+                            )
+                            .testTag("online_wusel_bubble")
+                    ) {
+                        Text(
+                            text = spoken.second,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF3B2F2F),
+                            maxLines = 2,
+                            modifier = Modifier.widthIn(max = 150.dp)
+                        )
+                    }
+                }
                 Box(contentAlignment = Alignment.BottomCenter) {
                     FigurePreview(
                         figure = npc.figure,
@@ -170,6 +196,31 @@ fun OnlineWuselLayer(
                             .size(figureSize)
                             .graphicsLayer {
                                 scaleX = npc.facing.toFloat()
+                                rotationZ = if (
+                                    npc.action ==
+                                    com.github.shaeusler15.wuselfang
+                                        .core.NpcAction.TRICK
+                                ) {
+                                    when (npc.personality.trickStyle) {
+                                        com.github.shaeusler15
+                                            .wuselfang.core
+                                            .TrickStyle.SPIN ->
+                                            (npc.phase * 360.0)
+                                                .toFloat()
+                                        com.github.shaeusler15
+                                            .wuselfang.core
+                                            .TrickStyle.SWAY ->
+                                            (kotlin.math.sin(
+                                                npc.phase *
+                                                    2.0 * Math.PI
+                                            ) * 18.0).toFloat()
+                                        com.github.shaeusler15
+                                            .wuselfang.core
+                                            .TrickStyle.BOUNCE -> 0f
+                                    }
+                                } else {
+                                    0f
+                                }
                             }
                     )
                     // Name klein an den Füßen, einzeilig.
@@ -221,21 +272,6 @@ fun OnlineWuselLayer(
             }
         }
 
-        val chosen = selected
-        if (chosen != null) {
-            OnlineWuselDialog(
-                peer = chosen,
-                onCreateGame = {
-                    selected = null
-                    onCreateGame()
-                },
-                onJoinGame = {
-                    selected = null
-                    onJoinGame()
-                },
-                onDismiss = { selected = null }
-            )
-        }
     }
 }
 
@@ -272,137 +308,4 @@ fun OnlineWuselStatusPill(
             overflow = TextOverflow.Ellipsis
         )
     }
-}
-
-/**
- * Karte zum angetippten Wusel: Wer er ist, wo er gerade
- * ist – und direkt die beiden Wege ins gemeinsame Spiel.
- * In einer Lobby wartet er schon: Beitreten ist dann der
- * naheliegende Knopf (steht oben).
- */
-@Composable
-private fun OnlineWuselDialog(
-    peer: PresencePeer,
-    onCreateGame: () -> Unit,
-    onJoinGame: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                FigurePreview(
-                    figure = peer.figure,
-                    modifier = Modifier.size(56.dp)
-                )
-                Column {
-                    Text(
-                        text = peer.name,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = peer.status.label,
-                        fontSize = 14.sp,
-                        color = Color(0xFF5D5348)
-                    )
-                    // Persönlichkeit nur als Text/Verhalten;
-                    // das Bild ist die konfigurierte Gestalt.
-                    Text(
-                        text = "${peer.personality.emoji} " +
-                            peer.personality.label,
-                        fontSize = 14.sp,
-                        color = Color(0xFF5D5348)
-                    )
-                }
-            }
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = when (peer.status) {
-                        PresenceStatus.LOBBY ->
-                            "${peer.name} wartet schon – tritt " +
-                                "einfach bei, das Spiel steht " +
-                                "in der Liste. Oder erstelle " +
-                                "selbst eins!"
-                        PresenceStatus.PLAYING ->
-                            "${peer.name} ist mitten in einer " +
-                                "Runde – du kannst als " +
-                                "Späteinsteiger dazukommen oder " +
-                                "ein eigenes Spiel erstellen."
-                        PresenceStatus.HOME ->
-                            "Ihr seid im gleichen WLAN! " +
-                                "Erstelle ein Spiel oder tritt " +
-                                "einem offenen bei – ${peer.name} " +
-                                "sieht dich dann auch. 🐾"
-                    },
-                    fontSize = 15.sp,
-                    color = Color(0xFF3B2F2F)
-                )
-                if (peer.status == PresenceStatus.LOBBY ||
-                    peer.status == PresenceStatus.PLAYING
-                ) {
-                    WarmButton(
-                        text = "Spiel beitreten 🐾",
-                        heightDp = 52,
-                        onClick = onJoinGame,
-                        modifier = Modifier.testTag(
-                            "online_wusel_join"
-                        )
-                    )
-                    WarmButton(
-                        text = "Spiel erstellen 🎉",
-                        heightDp = 52,
-                        topColor = Color(0xFFFFC46B),
-                        bottomColor = Color(0xFFE08A2E),
-                        contentColor = WarmInk,
-                        onClick = onCreateGame,
-                        modifier = Modifier.testTag(
-                            "online_wusel_create"
-                        )
-                    )
-                } else {
-                    WarmButton(
-                        text = "Spiel erstellen 🎉",
-                        heightDp = 52,
-                        onClick = onCreateGame,
-                        modifier = Modifier.testTag(
-                            "online_wusel_create"
-                        )
-                    )
-                    WarmButton(
-                        text = "Spiel beitreten 🐾",
-                        heightDp = 52,
-                        topColor = Color(0xFFFFC46B),
-                        bottomColor = Color(0xFFE08A2E),
-                        contentColor = WarmInk,
-                        onClick = onJoinGame,
-                        modifier = Modifier.testTag(
-                            "online_wusel_join"
-                        )
-                    )
-                }
-                if (peer.version.isNotBlank()) {
-                    Text(
-                        text = "Wuselfang v${peer.version} · " +
-                            "nur euer WLAN, keine Daten nach außen",
-                        fontSize = 12.sp,
-                        color = Color(0xFF5D5348)
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Schließen", fontWeight = FontWeight.Bold)
-            }
-        }
-    )
 }

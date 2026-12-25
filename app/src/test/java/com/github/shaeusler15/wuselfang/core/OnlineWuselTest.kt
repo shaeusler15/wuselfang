@@ -307,4 +307,24 @@ class OnlineWuselTest {
             abs(after.single().x - states.single().x) < 0.05
         )
     }
+    @Test
+    fun `Antippen macht Trick je Persoenlichkeit v0161`() {
+        val states = OnlineWuselLogic.reconcile(
+            emptyList(), listOf(peer("anna-id-1111", "Anna"))
+        )
+        val tapped = OnlineWuselLogic.tapGesture(
+            states, "anna-id-1111"
+        )
+        assertEquals(NpcAction.TRICK, tapped[0].action)
+        assertEquals(
+            tapped[0].personality.emoji, tapped[0].bubble
+        )
+        // Trick endet von selbst, Wusel lebt weiter.
+        var current = tapped
+        repeat(80) {
+            current = OnlineWuselLogic.step(current, 0.05)
+        }
+        assertTrue(current[0].action != NpcAction.TRICK)
+    }
+
 }

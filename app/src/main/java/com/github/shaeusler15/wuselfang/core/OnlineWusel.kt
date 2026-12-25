@@ -37,7 +37,10 @@ enum class NpcAction {
     WAVE,
 
     /** Zu einem Partner laufen und mit ihm spielen. */
-    PAIR
+    PAIR,
+
+    /** Lieblingstrick der Persönlichkeit (Antippen, v0.16.1). */
+    TRICK
 }
 
 /** Zustand eines Online-Wusels auf der Bühne. */
@@ -71,6 +74,13 @@ data class NpcState(
     val hopHeight: Double
         get() = when (action) {
             NpcAction.HOP -> abs(kotlin.math.sin(phase * Math.PI))
+            NpcAction.TRICK -> if (
+                personality.trickStyle == TrickStyle.BOUNCE
+            ) {
+                abs(kotlin.math.sin(phase * Math.PI))
+            } else {
+                0.25 * abs(kotlin.math.sin(phase * Math.PI))
+            }
             NpcAction.LAUGH -> 0.35 *
                 abs(kotlin.math.sin(phase * Math.PI))
             else -> 0.0
@@ -85,6 +95,7 @@ data class NpcState(
             NpcAction.LAUGH -> personality.emoji
             NpcAction.CHASE -> "💨"
             NpcAction.PAIR -> "💖"
+            NpcAction.TRICK -> personality.emoji
             else -> null
         }
 
@@ -205,6 +216,27 @@ object OnlineWuselLogic {
         }
 
     /**
+     * Antippen (v0.16.1, Simon): lustige Geste je
+     * Persönlichkeit – ihr Lieblingstrick (Drehen/Wiegen/
+     * Hüpfen), keine Karte, keine Buttons.
+     */
+    fun tapGesture(
+        states: List<NpcState>,
+        sessionId: String
+    ): List<NpcState> = states.map { state ->
+        if (state.sessionId == sessionId) {
+            state.copy(
+                action = NpcAction.TRICK,
+                actionLeftSec = 1.8,
+                partnerId = null,
+                phase = 0.0
+            )
+        } else {
+            state
+        }
+    }
+
+    /**
      * Einen Simulations-Schritt weiter (dt in Sekunden,
      * wird gedeckelt, damit ein Frame-Ruckler niemanden
      * teleportiert). Deterministisch: nur Seed + Eingaben.
@@ -250,6 +282,7 @@ object OnlineWuselLogic {
             NpcAction.HOP -> 2.4
             NpcAction.LAUGH -> 3.0
             NpcAction.WAVE -> 2.0
+            NpcAction.TRICK -> 1.4
             else -> 1.6
         }
         var phase = (state.phase + dt * phaseSpeed) % 1.0
@@ -320,7 +353,8 @@ object OnlineWuselLogic {
                 }
             }
 
-            NpcAction.HOP, NpcAction.LAUGH, NpcAction.WAVE -> Unit
+            NpcAction.HOP, NpcAction.LAUGH, NpcAction.WAVE,
+                NpcAction.TRICK -> Unit
         }
 
         var next = state.copy(

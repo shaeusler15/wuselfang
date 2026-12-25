@@ -559,8 +559,6 @@ private fun ProfileHome(
                     peers = onlinePeers,
                     compact = compactHome,
                     feedback = feedback,
-                    onCreateGame = onCreateGame,
-                    onJoinGame = onJoinGame,
                     animate = homeVisible,
                     modifier = Modifier.fillMaxSize()
                 )
