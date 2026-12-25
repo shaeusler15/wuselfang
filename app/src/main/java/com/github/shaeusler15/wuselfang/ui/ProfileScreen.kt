@@ -730,7 +730,9 @@ private fun SectionHeader(title: String) {
 }
 
 /** Figur-Editor als eigener Bereich (Vorschau bleibt sichtbar). */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class
+)
 @Composable
 private fun FigureEditorScreen(
     stored: StoredProfile,
