@@ -146,6 +146,10 @@ class SoundTest {
 
     @Test
     fun `Countdown Anzeige und Schritte`() {
+        assertEquals(
+            "Bereit machen …",
+            RoundCountdown.label(RoundCountdown.TOTAL_SECONDS)
+        )
         assertEquals("3", RoundCountdown.label(3.0))
         assertEquals("3", RoundCountdown.label(2.01))
         assertEquals("2", RoundCountdown.label(2.0))

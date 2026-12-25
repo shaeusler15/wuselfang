@@ -295,7 +295,7 @@ fun GameScreen(
     var tick by remember { mutableIntStateOf(0) }
     // Start-Countdown „3…2…1…Los!“: Simulation startet erst bei 0.
     var countdownRemaining by remember {
-        mutableStateOf(RoundCountdown.DURATION_SECONDS)
+        mutableStateOf(RoundCountdown.TOTAL_SECONDS)
     }
     var lastTimeTickSecond by remember { mutableIntStateOf(-1) }
     var lastBombTickAt by remember { mutableStateOf(0.0) }

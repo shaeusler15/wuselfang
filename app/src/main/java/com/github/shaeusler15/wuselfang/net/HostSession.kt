@@ -302,7 +302,15 @@ class HostSession(
                 random, modifiers = state.modifiers
             )
             game = newGame
-            countdownRemaining = countdownSeconds.coerceAtLeast(0.0)
+            // Bereit-Phase + Countdown als eine Restzeit:
+            // Startzeitpunkt liegt für alle gleich weit in
+            // der Zukunft, kein Ready-Ack nötig (v0.15.0).
+            countdownRemaining = if (countdownSeconds > 0.0) {
+                RoundCountdown.READY_SECONDS +
+                    countdownSeconds
+            } else {
+                0.0
+            }
             state = state.copy(
                 phase = NetPhase.RUNNING,
                 players = all.map { it.toNetPlayer() },

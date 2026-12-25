@@ -780,7 +780,9 @@ class MultiplayerIntegrationTest {
 
     @Test
     fun `Start Countdown verzoegert Simulation und erreicht Client`() {
-        val (host, port) = startHost(countdownSeconds = 1.2)
+        // Bereit-Phase + voller Countdown (v0.15.0, Simon):
+        // kein Ready-Ack, gemeinsamer Startzeitpunkt.
+        val (host, port) = startHost(countdownSeconds = 3.0)
         val client = connectClient(port, "Gast")
         host.setBotCount(2)
         host.startRound()
@@ -790,12 +792,22 @@ class MultiplayerIntegrationTest {
             client.state.phase == NetPhase.RUNNING &&
                 client.state.countdownSeconds > 0.5
         }
-        assertTrue(host.state.countdownSeconds > 0.0)
+        // Client sieht Bereit-Phase + kompletten Countdown
+        // (Restzeit > 3 s), Host und Client synchron.
+        assertTrue(
+            "Client-Countdown ${client.state.countdownSeconds}",
+            client.state.countdownSeconds > 3.0
+        )
+        assertTrue(host.state.countdownSeconds > 3.0)
+        assertEquals(
+            host.state.countdownSeconds,
+            client.state.countdownSeconds, 0.6
+        )
         val timeDuringCountdown = host.state.snapshot?.time ?: -1.0
         assertEquals(0.0, timeDuringCountdown, 0.001)
 
         // Nach dem Countdown läuft die Simulation.
-        waitUntil("Simulation laeuft nach Countdown", timeoutMs = 5_000) {
+        waitUntil("Simulation laeuft nach Countdown", timeoutMs = 9_000) {
             host.state.countdownSeconds <= 0.0 &&
                 (host.state.snapshot?.time ?: 0.0) > 0.1
         }

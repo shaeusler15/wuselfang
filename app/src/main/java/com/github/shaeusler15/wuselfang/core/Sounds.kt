@@ -659,8 +659,22 @@ data class FeedbackSettings(
 object RoundCountdown {
     const val DURATION_SECONDS = 3.0
 
-    /** Anzeige für eine Restzeit: 3/2/1, bei <= 0 „Los!“. */
+    /**
+     * Bereit-Phase vor dem Countdown (v0.15.0, Simon):
+     * Alle bekommen „Bereit machen …“, müssen aber nichts
+     * zurückmelden (kein Ready-Ack). Der Host setzt den
+     * gemeinsamen Startzeitpunkt erst danach, alle erleben
+     * den kompletten 3-2-1-Los-Countdown synchron und die
+     * Runde startet gleichzeitig. Wer nicht antwortet,
+     * blockiert nicht (Späteinsteiger/Reconnect wie bisher).
+     */
+    const val READY_SECONDS = 1.2
+    const val TOTAL_SECONDS = READY_SECONDS + DURATION_SECONDS
+
+    /** Anzeige: Bereit-Phase, dann 3/2/1, bei <= 0 „Los!“. */
     fun label(remainingSeconds: Double): String = when {
+        remainingSeconds > DURATION_SECONDS ->
+            "Bereit machen …"
         remainingSeconds > 2.0 -> "3"
         remainingSeconds > 1.0 -> "2"
         remainingSeconds > 0.0 -> "1"
@@ -669,6 +683,8 @@ object RoundCountdown {
 
     /** Zahl, die gerade angezeigt wird (3/2/1), 0 = Los/fertig. */
     fun step(remainingSeconds: Double): Int = when {
+        // 4 = Bereit-Phase (kein Tick, Tick kommt bei 3).
+        remainingSeconds > DURATION_SECONDS -> 4
         remainingSeconds > 2.0 -> 3
         remainingSeconds > 1.0 -> 2
         remainingSeconds > 0.0 -> 1
