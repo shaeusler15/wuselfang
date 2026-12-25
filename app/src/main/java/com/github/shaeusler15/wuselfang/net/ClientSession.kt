@@ -86,7 +86,11 @@ class ClientSession(private val profile: PlayerProfile) {
     @Volatile
     private var lastHostPort: Int = Protocol.PORT
 
+    /** Nur eine Verbindungs-Schleife gleichzeitig. */
+    private val connectActive = AtomicBoolean(false)
+
     fun connect(hostIp: String, port: Int = Protocol.PORT) {
+        if (!connectActive.compareAndSet(false, true)) return
         lastHostIp = hostIp
         lastHostPort = port
         leavingVoluntarily = false
@@ -119,6 +123,7 @@ class ClientSession(private val profile: PlayerProfile) {
                 }
                 return
             }
+            connectActive.set(false)
             state = state.copy(
                 phase = NetPhase.ERROR,
                 message = "Keine Verbindung zu $hostIp. Gleiches WLAN? " +
@@ -135,11 +140,16 @@ class ClientSession(private val profile: PlayerProfile) {
                 catchEffect = profile.catchEffect
             )
         )
-        val hostEnded = readLoop(conn)
+        val (hostEnded, welcomed) = readLoop(conn)
+        // Audit v0.14.0: Nach erfolgreicher Verbindung
+        // zählt der Reconnect-Zähler neu – sonst waren
+        // nach 8 Abbrüchen über die ganze Session (je
+        // erfolgreich geheilt) keine Versuche mehr übrig.
+        val effectiveAttempt = if (welcomed) 0 else attempt
         if (!leavingVoluntarily && !hostEnded &&
             state.phase != NetPhase.ERROR &&
             state.phase != NetPhase.CLOSED &&
-            attempt < MAX_RECONNECTS
+            effectiveAttempt < MAX_RECONNECTS
         ) {
             // Verbindung abgebrochen, Host hat nicht beendet:
             // kurz warten und von selbst wieder beitreten.
@@ -147,12 +157,15 @@ class ClientSession(private val profile: PlayerProfile) {
                 phase = NetPhase.CONNECTING,
                 message = "Verbindung wackelt – ich komme zurück … 📡"
             )
-            Thread.sleep(reconnectDelayMs(attempt + 1))
+            Thread.sleep(reconnectDelayMs(effectiveAttempt + 1))
             if (!leavingVoluntarily) {
-                connectOnce(hostIp, port, attempt + 1)
+                connectOnce(hostIp, port, effectiveAttempt + 1)
+            } else {
+                connectActive.set(false)
             }
             return
         }
+        connectActive.set(false)
         if (!leavingVoluntarily && !hostEnded &&
             state.phase != NetPhase.ERROR
         ) {
@@ -181,9 +194,29 @@ class ClientSession(private val profile: PlayerProfile) {
             Thread(r, "wuselfang-client-send").apply { isDaemon = true }
         }
 
+    /** Wartende Sende-Aufträge (begrenzt, Audit v0.14.0). */
+    private val pendingSends =
+        java.util.concurrent.atomic.AtomicInteger(0)
+
     private fun sendAsync(message: Protocol.Message) {
         val conn = connection ?: return
-        sendExecutor.execute { conn.send(message) }
+        // Bei stockendem Netz keine unbegrenzte Warteschlange
+        // veralteter Eingaben aufbauen: Eingaben kommen
+        // ~30x/s, die nächste ersetzt die verworfene.
+        if (pendingSends.incrementAndGet() > MAX_PENDING_SENDS) {
+            pendingSends.decrementAndGet()
+            if (message is Protocol.Message.Input && message.dash) {
+                dashPending.set(true)
+            }
+            return
+        }
+        sendExecutor.execute {
+            try {
+                conn.send(message)
+            } finally {
+                pendingSends.decrementAndGet()
+            }
+        }
     }
 
     /** Eingabe an den Host (wird von der UI ~20×/s aufgerufen). */
@@ -203,6 +236,7 @@ class ClientSession(private val profile: PlayerProfile) {
 
     fun leave() {
         leavingVoluntarily = true
+        connectActive.set(false)
         val conn = connection
         if (conn != null) {
             sendExecutor.execute {
@@ -213,14 +247,19 @@ class ClientSession(private val profile: PlayerProfile) {
         state = state.copy(phase = NetPhase.CLOSED)
     }
 
-    /** Rückgabe true = Host hat beendet/Fehler, kein Reconnect. */
-    private fun readLoop(conn: LineConnection): Boolean {
+    /**
+     * Rückgabe: (Host beendet/Fehler, Welcome erhalten).
+     * Welcome setzt den Reconnect-Zähler zurück.
+     */
+    private fun readLoop(conn: LineConnection): Pair<Boolean, Boolean> {
         var hostEnded = false
+        var welcomed = false
         while (true) {
             val line = conn.readLine() ?: break
             val message = Protocol.decode(line) ?: continue
             when (message) {
                 is Protocol.Message.Welcome -> {
+                    welcomed = true
                     state = state.copy(
                         phase = NetPhase.LOBBY,
                         ownId = message.playerId,
@@ -512,11 +551,13 @@ class ClientSession(private val profile: PlayerProfile) {
             if (hostEnded) break
         }
         conn.close()
-        return hostEnded
+        return hostEnded to welcomed
     }
 
     companion object {
         /** Wiederverbinden-Versuche nach Verbindungsabbruch. */
         const val MAX_RECONNECTS = 8
+        /** Max. wartende Sende-Aufträge (Audit v0.14.0). */
+        const val MAX_PENDING_SENDS = 6
     }
 }

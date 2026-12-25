@@ -247,13 +247,38 @@ class Game(
                     if (!promoteRunnerTo(Role.CATCHER)) break
                     catchers++
                 }
+                // Audit v0.14.0: Gehen Läufer, blieben sonst
+                // zu viele Fänger übrig (7 Spieler/2 Fänger,
+                // Läufer gehen -> 2 Fänger jagen 1 Läufer).
+                // Überzählige werden Läufer mit kurzer
+                // Immunität, damit es fair bleibt.
+                if (catchers > wanted) {
+                    mutablePlayers
+                        .filter { it.role == Role.CATCHER }
+                        .drop(wanted)
+                        .forEach {
+                            it.role = Role.RUNNER
+                            it.immuneUntil =
+                                time + Balance.IMMUNE_SECONDS
+                        }
+                }
             }
 
             GameModeType.INFECTION, GameModeType.FREEZE -> {
-                if (mutablePlayers.none { it.role == Role.CATCHER } &&
-                    mutablePlayers.any { it.role == Role.RUNNER }
-                ) {
-                    promoteRunnerTo(Role.CATCHER)
+                if (mutablePlayers.none { it.role == Role.CATCHER }) {
+                    if (!promoteRunnerTo(Role.CATCHER)) {
+                        // Versteinern-Audit v0.14.0: Fänger geht,
+                        // alle anderen versteinert – ein
+                        // Versteinerter taut als neuer Fänger
+                        // auf, statt Rundenende ohne Fänger.
+                        mutablePlayers.firstOrNull {
+                            it.role == Role.FROZEN
+                        }?.let {
+                            it.role = Role.CATCHER
+                            it.slowUntil =
+                                time + Balance.SLOW_SECONDS
+                        }
+                    }
                 }
             }
 

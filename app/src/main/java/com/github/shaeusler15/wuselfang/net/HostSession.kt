@@ -114,6 +114,10 @@ class HostSession(
     @Volatile
     private var game: Game? = null
 
+    /** Identität je Spieler-ID für Party-Gesamtliste. */
+    private val identityById =
+        mutableMapOf<Int, Protocol.NetPlayer>()
+
     private val botController = BotController(skill = initialBotSkill)
     private val random = Random.Default
 
@@ -133,6 +137,9 @@ class HostSession(
         val connection: LineConnection,
         @Volatile var profile: PlayerProfile? = null,
         @Volatile var input: PlayerInput = PlayerInput(),
+        /** Letzte Eingabe (Audit: veraltete Eingabe verfällt). */
+        @Volatile var lastInputAtNanos: Long =
+            System.nanoTime(),
         val dashPending: AtomicBoolean = AtomicBoolean(false)
     )
 
@@ -248,6 +255,9 @@ class HostSession(
                     )
                 }
             val all = humans + bots
+            all.forEach {
+                identityById[it.id] = it.toNetPlayer()
+            }
             if (all.size < 2) {
                 state = state.copy(
                     message = "Mindestens 2 Teilnehmer nötig – lade jemanden ein oder stelle Bots dazu."
@@ -371,6 +381,17 @@ class HostSession(
                 break
             }
             socket.tcpNoDelay = true
+            // Audit v0.14.0: Verbindungen ohne Hello dürfen
+            // nicht unbegrenzt Threads/Speicher belegen.
+            val tooMany = synchronized(lock) {
+                clients.size >= MAX_CONNECTIONS
+            }
+            if (tooMany) {
+                try { socket.close() } catch (e: Exception) {
+                    // egal
+                }
+                continue
+            }
             val connection = LineConnection(socket)
             val id = synchronized(lock) { nextClientId++ }
             val client = ClientConn(id, connection)
@@ -399,6 +420,7 @@ class HostSession(
                         move = Vec2(safeX, safeY).clamped(1.0),
                         dash = false
                     )
+                    client.lastInputAtNanos = System.nanoTime()
                     if (message.dash) client.dashPending.set(true)
                 }
 
@@ -413,7 +435,15 @@ class HostSession(
     private fun onClientHello(client: ClientConn, hello: Protocol.Message.Hello): Boolean {
         synchronized(lock) {
             val humans = 1 + clients.values.count { it.profile != null }
-            if (humans >= MAX_PLAYERS) {
+            // Audit v0.14.0: Auch Bots zählen zum Limit –
+            // Späteinsteiger durften die Runde sonst über
+            // 12 Teilnehmer aufblähen (2 Menschen + 8 Bots
+            // + weitere Menschen).
+            val totalInRound = game?.players?.size ?: 0
+            if (humans >= MAX_PLAYERS ||
+                (state.phase == NetPhase.RUNNING &&
+                    totalInRound >= MAX_PLAYERS)
+            ) {
                 client.connection.send(
                     Protocol.Message.Error("Das Spiel ist schon voll (12 Spieler).")
                 )
@@ -422,6 +452,14 @@ class HostSession(
             client.profile = PlayerProfile(
                 name = hello.name.ifBlank { "Wusel" }.take(16),
                 figure = hello.figure,
+                catchEffect = hello.catchEffect
+            )
+            identityById[client.id] = Protocol.NetPlayer(
+                id = client.id,
+                name = displayName(client.profile!!),
+                figure = hello.figure,
+                isBot = false,
+                isHost = false,
                 catchEffect = hello.catchEffect
             )
             client.connection.send(
@@ -595,10 +633,21 @@ class HostSession(
         )
         clients.values.forEach { client ->
             if (client.profile != null) {
+                // Audit v0.14.0: Eingabe verfällt nach 1,5 s
+                // ohne neue Nachricht – sonst läuft die
+                // Figur bei eingefrorenem Client ewig weiter.
+                val fresh = System.nanoTime() -
+                    client.lastInputAtNanos < INPUT_EXPIRY_NANOS
                 inputs[client.id] = PlayerInput(
-                    move = client.input.move,
-                    dash = client.dashPending.getAndSet(false)
+                    move = if (fresh) {
+                        client.input.move
+                    } else {
+                        Vec2.ZERO
+                    },
+                    dash = fresh &&
+                        client.dashPending.getAndSet(false)
                 )
+                if (!fresh) client.dashPending.set(false)
             }
         }
         currentGame.step(dt, inputs)
@@ -858,11 +907,15 @@ class HostSession(
             val byId = currentGame.players.associateBy { it.id }
             totalRanking = session.totalRanking().map { (id, total) ->
                 val player = byId[id]
+                // Identität auch für Spieler, die in der
+                // Runde gegangen sind (Audit v0.14.0).
+                val identity = identityById[id]
                 Protocol.RankEntry(
                     id, total,
-                    name = player?.name,
-                    figure = player?.figure,
-                    isBot = player?.isBot ?: false
+                    name = player?.name ?: identity?.name,
+                    figure = player?.figure ?: identity?.figure,
+                    isBot = player?.isBot
+                        ?: identity?.isBot ?: false
                 )
             }
         }
@@ -1026,5 +1079,9 @@ class HostSession(
         const val HOST_ID = 0
         const val BOT_ID_BASE = 1000
         const val MAX_PLAYERS = 12
+        /** Verbindungen inkl. noch ohne Hello. */
+        const val MAX_CONNECTIONS = 24
+        /** Eingabe-Verfall ohne neue Nachricht: 1,5 s. */
+        const val INPUT_EXPIRY_NANOS = 1_500_000_000L
     }
 }

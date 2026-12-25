@@ -68,6 +68,11 @@ data class NetEffectEvent(
  * Senden ist thread-sicher; Lesen macht der jeweilige Besitzer-Thread.
  */
 class LineConnection(private val socket: Socket) {
+
+    companion object {
+        /** Maximale Zeilenlänge im Protokoll (Zeichen). */
+        const val MAX_LINE_CHARS = 65_536
+    }
     private val reader = BufferedReader(
         InputStreamReader(socket.getInputStream(), Charsets.UTF_8)
     )
@@ -80,9 +85,35 @@ class LineConnection(private val socket: Socket) {
     var open: Boolean = true
         private set
 
-    /** Nächste Zeile oder null, wenn die Verbindung zu ist. Blockiert. */
+    /**
+     * Nächste Zeile oder null, wenn die Verbindung zu ist.
+     * Blockiert. Audit v0.14.0: Zeilenlänge begrenzt –
+     * ein kaputter/fremder LAN-Teilnehmer konnte sonst mit
+     * einer endlosen Zeile den Speicher füllen. Echte
+     * Nachrichten (Snapshot/Rangliste) sind wenige KB.
+     */
     fun readLine(): String? = try {
-        reader.readLine()
+        val builder = StringBuilder()
+        while (true) {
+            val ch = reader.read()
+            if (ch < 0) {
+                return if (builder.isEmpty()) {
+                    null
+                } else {
+                    builder.toString()
+                }
+            }
+            if (ch == '\n'.code) {
+                return builder.toString().trimEnd('\r')
+            }
+            builder.append(ch.toChar())
+            if (builder.length > MAX_LINE_CHARS) {
+                close()
+                return null
+            }
+        }
+        @Suppress("UNREACHABLE_CODE")
+        null
     } catch (e: Exception) {
         null
     }

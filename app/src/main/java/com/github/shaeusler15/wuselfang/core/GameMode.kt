@@ -269,13 +269,16 @@ class InfectionMode : GameMode {
             if (next != null) {
                 next.role = Role.CATCHER
                 next.slowUntil = game.time + Balance.SLOW_SECONDS
-                infections++
+                // Audit v0.14.0: Ernennung nach Abgang ist
+                // keine Infektion – sonst endete die Runde
+                // sofort mit Bonus, obwohl noch niemand
+                // gefangen wurde (3 Spieler, Fänger geht).
             }
         }
-        // Nur noch ein Läufer (oder gar keiner) übrig: Runde endet,
-        // der letzte Läufer bekommt seinen Bonus.
+        // Runde endet erst, wenn wirklich infiziert wurde
+        // und nur noch ein Läufer übrig ist (oder keiner).
         val runners = game.players.count { it.role == Role.RUNNER }
-        if (runners <= 1) {
+        if (runners == 0 || (infections > 0 && runners <= 1)) {
             game.finishNow(EndReason.ALL_INFECTED)
         }
     }
