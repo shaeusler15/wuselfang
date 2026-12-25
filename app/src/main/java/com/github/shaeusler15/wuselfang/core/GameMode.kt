@@ -125,9 +125,16 @@ interface GameMode {
         if (leaving.role == Role.CATCHER &&
             game.players.none { it.role == Role.CATCHER }
         ) {
+            // Kein freier Läufer (Versteinern, alle
+            // versteinert): ein Versteinerter taut als
+            // neuer Fänger auf, statt die Runde ohne
+            // Fänger zu beenden (Audit v0.14.0).
             val next = game.players
                 .filter { it.role == Role.RUNNER }
                 .randomOrNull(random)
+                ?: game.players.firstOrNull {
+                    it.role == Role.FROZEN
+                }
             if (next == null) {
                 game.finishNow(EndReason.ALL_FROZEN)
             } else {

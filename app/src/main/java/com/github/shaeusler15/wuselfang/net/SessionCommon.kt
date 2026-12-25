@@ -92,30 +92,32 @@ class LineConnection(private val socket: Socket) {
      * einer endlosen Zeile den Speicher füllen. Echte
      * Nachrichten (Snapshot/Rangliste) sind wenige KB.
      */
-    fun readLine(): String? = try {
-        val builder = StringBuilder()
-        while (true) {
-            val ch = reader.read()
-            if (ch < 0) {
-                return if (builder.isEmpty()) {
-                    null
-                } else {
-                    builder.toString()
+    fun readLine(): String? {
+        return try {
+            val builder = StringBuilder()
+            while (true) {
+                val ch = reader.read()
+                if (ch < 0) {
+                    return if (builder.isEmpty()) {
+                        null
+                    } else {
+                        builder.toString()
+                    }
+                }
+                if (ch == '\n'.code) {
+                    return builder.toString().trimEnd('\r')
+                }
+                builder.append(ch.toChar())
+                if (builder.length > MAX_LINE_CHARS) {
+                    close()
+                    return null
                 }
             }
-            if (ch == '\n'.code) {
-                return builder.toString().trimEnd('\r')
-            }
-            builder.append(ch.toChar())
-            if (builder.length > MAX_LINE_CHARS) {
-                close()
-                return null
-            }
+            @Suppress("UNREACHABLE_CODE")
+            null
+        } catch (e: Exception) {
+            null
         }
-        @Suppress("UNREACHABLE_CODE")
-        null
-    } catch (e: Exception) {
-        null
     }
 
     fun send(message: Protocol.Message): Boolean =
