@@ -45,7 +45,7 @@ enum class Sticker(
     LIFETIME_1000("💎", "1.000 Punkte gesammelt", "Sammle insgesamt 1.000 Lifetime-Punkte."),
     LIFETIME_10000("👑", "10.000 Punkte gesammelt", "Sammle insgesamt 10.000 Lifetime-Punkte."),
     // Easter Eggs (v0.11.1): Hinweise bewusst vage.
-    EGG_SOMERSAULT("🤸", "Purzelbaum", "Finde ein Geheimnis bei deiner Figur."),
+    EGG_SOMERSAULT("🤸", "Purzelbaum", "Finde ein Geheimnis bei deinem Wusel."),
     EGG_CONFETTI("🎊", "Konfetti-Regen", "Finde ein Geheimnis auf der Startseite."),
     EGG_MINI_WUSEL("🐭", "Mini-Wusel gefunden", "Irgendwo huscht etwas Kleines …")
 }

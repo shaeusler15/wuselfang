@@ -7,14 +7,14 @@ package com.github.shaeusler15.wuselfang.core
  * mit „Rückgängig“ die alte Figur zurückholen.
  */
 object RandomGuard {
-    const val TITLE = "Figur wirklich zufällig ändern? 🎲"
+    const val TITLE = "Wusel wirklich zufällig ändern? 🎲"
     const val MESSAGE =
-        "Deine gestaltete Figur geht dann verloren. " +
+        Dein gestalteter Wusel geht dann verloren. " +
             "Keine Sorge: Danach kannst du sie mit " +
             "„Rückgängig“ wieder zurückholen. 💖"
     const val CONFIRM = "Ändern 🎲"
     const val CANCEL = "Abbrechen"
-    const val UNDO = "↩️ Rückgängig – alte Figur zurück"
+    const val UNDO = "↩️ Rückgängig – alter Wusel zurück"
 }
 
 /** Merkt das Profil vor dem Würfeln für Undo. */

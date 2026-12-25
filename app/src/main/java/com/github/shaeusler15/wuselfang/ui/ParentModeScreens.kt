@@ -930,7 +930,7 @@ fun ParentAreaScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
-            Text("Figur-Farbe", fontSize = 15.sp, color = MUTED)
+            Text("Wusel-Farbe", fontSize = 15.sp, color = MUTED)
             ColorPicker(child.figure.bodyColorArgb) { argb ->
                 onStateChange(
                     ParentModeLogic.updateChild(state, child.id) {

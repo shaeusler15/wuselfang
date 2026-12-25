@@ -70,6 +70,8 @@ import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.DailyGiftResult
 import com.github.shaeusler15.wuselfang.core.KidProgress
+import com.github.shaeusler15.wuselfang.core.CharacterKind
+import com.github.shaeusler15.wuselfang.core.CharacterLogic
 import com.github.shaeusler15.wuselfang.core.KidSayings
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.TabLogic
@@ -301,26 +303,6 @@ private fun ProfileHome(
     onDismissSessionSummary: () -> Unit = {}
 ) {
     val profile = stored.profile
-    // Zufall-Schutz (v0.12.2): erst fragen, danach Undo.
-    var showRandomConfirm by remember { mutableStateOf(false) }
-    var randomUndo by remember {
-        mutableStateOf<com.github.shaeusler15.wuselfang.core.RandomUndo?>(null)
-    }
-    if (showRandomConfirm) {
-        RandomConfirmDialog(
-            onCancel = { showRandomConfirm = false },
-            onConfirm = {
-                showRandomConfirm = false
-                randomUndo =
-                    com.github.shaeusler15.wuselfang.core.RandomUndo(profile)
-                onChange(
-                    stored.copy(
-                        profile = com.github.shaeusler15.wuselfang.core.RandomCharacter.create()
-                    )
-                )
-            }
-        )
-    }
 
     // Einheitliche Kopfzeile (v0.7.4): Titel + Version rechts.
     val header: @Composable () -> Unit = {
@@ -367,14 +349,34 @@ private fun ProfileHome(
                 miniHearts = false
             }
         }
-        var saying by remember(profile.name, todayEpochDay) {
+        val context = androidx.compose.ui.platform
+            .LocalContext.current
+        var saying by remember(
+            profile.name, profile.figure.character, todayEpochDay
+        ) {
+            // Er merkt sich dich (v0.15.0): letzter Besuch
+            // entscheidet über die Rückkehr-Freude.
+            val prefs = context.getSharedPreferences(
+                "wusel_memory", android.content.Context.MODE_PRIVATE
+            )
+            val lastSeen = prefs.getLong("last_seen_ms", 0L)
+            val now = System.currentTimeMillis()
+            prefs.edit().putLong("last_seen_ms", now).apply()
             mutableStateOf(
-                KidSayings.greeting(
+                CharacterLogic.greeting(
+                    profile.figure.character,
                     profile.name,
-                    todayEpochDay + profile.name.hashCode()
+                    java.util.Calendar.getInstance()
+                        .get(java.util.Calendar.HOUR_OF_DAY),
+                    returning = lastSeen > 0L &&
+                        now - lastSeen > 3_600_000L
                 )
             )
         }
+        var trickTrigger by remember {
+            androidx.compose.runtime.mutableIntStateOf(0)
+        }
+        val tapTimes = remember { mutableListOf<Long>() }
         androidx.compose.runtime.LaunchedEffect(tapCount) {
             if (tapCount == 0) {
                 // Ruhig wechselnde Sprüche, nicht nervig.
@@ -382,7 +384,8 @@ private fun ProfileHome(
                 while (true) {
                     kotlinx.coroutines.delay(14000)
                     idleIndex++
-                    saying = KidSayings.idleSaying(
+                    saying = CharacterLogic.idleSaying(
+                        profile.figure.character,
                         todayEpochDay + idleIndex
                     )
                 }
@@ -423,63 +426,59 @@ private fun ProfileHome(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (compactHome) 150.dp else 208.dp)
-                .clip(RoundedCornerShape(32.dp))
-                .background(
-                    androidx.compose.ui.graphics.Brush
-                        .verticalGradient(
-                            listOf(
-                                Color(0xFFFFE3C2),
-                                Color(0xFFE3F4DC)
-                            )
-                        )
-                )
-                .border(2.dp, WarmBorder, RoundedCornerShape(32.dp))
-                .combinedClickable(
-                    onClick = {
-                        tapCount++
-                        feedback?.play(SoundId.GIGGLE)
-                        if (tapCount % 5 == 0) {
-                            // Purzelbaum + Sternchen!
-                            saying = "Wheee, Purzelbaum! 🤸✨"
-                            onEasterEgg(Sticker.EGG_SOMERSAULT)
-                            scope.launch {
-                                somersault.snapTo(0f)
-                                somersault.animateTo(
-                                    360f,
-                                    androidx.compose.animation.core
-                                        .tween(700)
-                                )
-                                somersault.snapTo(0f)
-                            }
-                        } else {
-                            saying = KidSayings.tapSaying(
-                                tapCount.toLong()
-                            )
-                        }
-                    },
-                    onLongClick = {
-                        // Konfetti-Regen!
-                        confetti = true
-                        saying = "Konfettiii! 🎊"
-                        feedback?.play(SoundId.CHEER)
-                        onEasterEgg(Sticker.EGG_CONFETTI)
-                        scope.launch {
-                            kotlinx.coroutines.delay(2_600)
-                            confetti = false
-                        }
-                    }
-                ),
+                .height(if (compactHome) 170.dp else 228.dp),
             contentAlignment = Alignment.Center
         ) {
-            FigurePreview(
+            // Wusel direkt im Raum (v0.15.0, Simon): keine
+            // eigene Bühnen-Karte, Bodenschatten verankert.
+            CharacterStage(
                 figure = profile.figure,
+                trickTrigger = trickTrigger,
+                onTap = {
+                    tapCount++
+                    val nowMs = System.currentTimeMillis()
+                    tapTimes += nowMs
+                    feedback?.play(SoundId.GIGGLE)
+                    when {
+                        CharacterLogic.isTripleTap(tapTimes) -> {
+                            // Versteckte Reaktion + Konfetti.
+                            tapTimes.clear()
+                            saying = profile.figure.character
+                                .hiddenSaying
+                            confetti = true
+                            feedback?.play(SoundId.CHEER)
+                            onEasterEgg(Sticker.EGG_CONFETTI)
+                            scope.launch {
+                                kotlinx.coroutines.delay(2_600)
+                                confetti = false
+                            }
+                        }
+                        tapCount % 5 == 0 -> {
+                            saying = profile.figure.character
+                                .trickSaying
+                            trickTrigger++
+                            onEasterEgg(Sticker.EGG_SOMERSAULT)
+                        }
+                        else -> saying = CharacterLogic
+                            .tapSaying(
+                                profile.figure.character,
+                                tapCount.toLong()
+                            )
+                    }
+                },
+                onPetHappy = {
+                    saying = profile.figure.character.petSaying
+                    feedback?.play(SoundId.GIGGLE, 0.7)
+                },
+                onTrick = {
+                    saying = profile.figure.character
+                        .trickSaying
+                    feedback?.play(SoundId.CHEER)
+                },
                 modifier = Modifier
-                    .size(if (compactHome) 118.dp else 172.dp)
-                    .offset(y = (-7 * hop).dp)
-                    .rotate(
-                        somersault.value
-                    )
+                    .size(if (compactHome) 150.dp else 205.dp)
+                    .offset(y = (-4 * hop).dp)
+                    .rotate(somersault.value)
             )
             if (tapCount > 0) {
                 Text(
@@ -548,36 +547,6 @@ private fun ProfileHome(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (child == null) {
-                // Zufall bleibt als kleine Pille auf der Bühne
-                // (mit Bestätigung + Rückgängig, v0.12.2).
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(10.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White.copy(alpha = 0.86f))
-                        .border(
-                            1.5.dp, Color(0xFFE8DFCF),
-                            RoundedCornerShape(16.dp)
-                        )
-                        .clickable {
-                            feedback?.play(SoundId.CLICK)
-                            showRandomConfirm = true
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                        .testTag("home_random_button")
-                ) {
-                    Text(
-                        "🎲 Zufall",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2E7D4F),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
         }
         if (child != null) {
             BalanceBanner(child)
@@ -605,24 +574,6 @@ private fun ProfileHome(
                     modifier = Modifier.height(52.dp),
                     shape = RoundedCornerShape(26.dp)
                 ) { Text("🔐") }
-            }
-        }
-    }
-    val undoRow: @Composable () -> Unit = {
-        randomUndo?.let { undo ->
-            OutlinedButton(
-                onClick = {
-                    onChange(stored.copy(profile = undo.undo()))
-                    randomUndo = null
-                },
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-                    .testTag("random_undo_button"),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Text(
-                    com.github.shaeusler15.wuselfang.core.RandomGuard.UNDO,
-                    fontWeight = FontWeight.Bold
-                )
             }
         }
     }
@@ -732,7 +683,6 @@ private fun ProfileHome(
                         header()
                         Spacer(modifier = Modifier.weight(1f))
                         figureAndName()
-                        undoRow()
                         Spacer(modifier = Modifier.weight(1.4f))
                     }
                     Column(
@@ -771,7 +721,6 @@ private fun ProfileHome(
                 ) {
                     header()
                     figureAndName()
-                    undoRow()
                     entries()
                 }
             }
@@ -849,7 +798,7 @@ private fun FigureEditorScreen(
                 if (child != null) {
                     "🎲 Zufallsfigur"
                 } else {
-                    "🎲 Zufall – neuer Name & neue Figur"
+                    "🎲 Zufall – neuer Name & neuer Wusel"
                 },
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
@@ -883,8 +832,18 @@ private fun FigureEditorScreen(
                 .border(2.dp, Color(0xFFB8E4C0), RoundedCornerShape(28.dp)),
             contentAlignment = Alignment.Center
         ) {
-            FigurePreview(
-                figure = figure, modifier = Modifier.size(previewDp.dp)
+            var editorTrick by remember {
+                androidx.compose.runtime.mutableIntStateOf(0)
+            }
+            CharacterStage(
+                figure = figure,
+                trickTrigger = editorTrick,
+                onTap = { feedback?.play(SoundId.GIGGLE) },
+                onPetHappy = {
+                    feedback?.play(SoundId.GIGGLE, 0.7)
+                },
+                onTrick = { feedback?.play(SoundId.CHEER) },
+                modifier = Modifier.size(previewDp.dp)
             )
             CatchEffectPreview(
                 effect = stored.catchEffect,
@@ -922,6 +881,41 @@ private fun FigureEditorScreen(
                 )
             }
         }
+SettingsGroup(
+    icon = figure.character.emoji,
+    title = "Charakter",
+    subtitle = figure.character.displayName + " – " +
+        figure.character.personality
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        CharacterKind.entries.forEach { character ->
+            FilterChip(
+                selected = figure.character == character,
+                onClick = {
+                    // Bewusste Auswahl, kein Zufall: kein
+                    // Bestätigungsdialog nötig (v0.15.0).
+                    updateFigure(
+                        figure.copy(character = character)
+                    )
+                    feedback?.play(SoundId.GIGGLE)
+                },
+                label = {
+                    Text("${character.emoji} ${character.label}")
+                }
+            )
+        }
+    }
+    Text(
+        "Lieblingstrick: ${figure.character.trickName} – " +
+            "lange streicheln oder hier antippen. " +
+            "Drehen geht mit dem Finger auf der Vorschau.",
+        fontSize = 14.sp,
+        color = Color(0xFF5D5348)
+    )
+}
 SettingsGroup(icon = "🎨", title = "Aussehen") {
 SectionLabel("Körperfarbe")
 BODY_COLORS.chunked(5).forEach { rowColors ->
@@ -1046,7 +1040,7 @@ Spacer(modifier = Modifier.height(4.dp))
                         modifier = Modifier.padding(
                             end = LocalContentSidePadding.current
                         )
-                    ) { SectionHeader("Figur gestalten 🎨") }
+                    ) { SectionHeader("Dein Wusel 🎨") }
                     Row(
                         modifier = Modifier
                             .weight(1f)
@@ -1104,7 +1098,7 @@ Spacer(modifier = Modifier.height(4.dp))
                         verticalArrangement =
                             Arrangement.spacedBy(12.dp)
                     ) {
-                        SectionHeader("Figur gestalten 🎨")
+                        SectionHeader("Dein Wusel 🎨")
                         // Handy quer: kleinere Vorschau, mehr
                         // Platz für die Optionen darunter.
                         preview(if (heightDp < 500) 96 else 132)
@@ -1387,11 +1381,11 @@ private fun SettingsScreen(
             icon = "📷", title = "Kamera",
             subtitle = when (stored.cameraMode) {
                 CameraMode.CLOSE ->
-                    "Nah dran 🔍 – Kamera fährt mit deiner Figur mit"
+                    "Nah dran 🔍 – Kamera fährt mit deinem Wusel mit"
                 CameraMode.TILT ->
                     "Schräg 📐 – Arena gekippt wie eine Wiese"
                 CameraMode.THREE_D ->
-                    "3D 🧊 – Kamera hinter deiner Figur"
+                    "3D 🧊 – Kamera hinter deinem Wusel"
                 CameraMode.TOTAL ->
                     "Totale 🗺️ – ganze Arena sichtbar"
             }
@@ -1468,7 +1462,7 @@ private fun SettingsScreen(
                 color = Color(0xFF5D5348)
             )
             Text(
-                "Nah dran zoomt auf deine Figur wie bei " +
+                Nah dran zoomt auf deinen Wusel wie bei " +
                     "slither.io – mit Minimap und Rand-Pfeilen. " +
                     "Schräg kippt die Arena wie eine Wiese: " +
                     "hinten kleiner, vorne größer. " +

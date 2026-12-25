@@ -10,7 +10,7 @@ package com.github.shaeusler15.wuselfang.core
  */
 enum class MainTab(val label: String, val emoji: String) {
     HOME("Home", "🏠"),
-    FIGURE("Figur", "🎨"),
+    FIGURE("Wusel", "🎨"),
     ALBUM("Album", "🏆"),
     SETTINGS("Einstellungen", "⚙️");
 
