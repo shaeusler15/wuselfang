@@ -426,7 +426,7 @@ val EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
         "Naschen",
         listOf(
             note(392.0, 0.00, 0.20, 0.34, endFreq = 587.33),
-            note(783.99, 0.09, 0.20, 0.20)
+            note(659.25, 0.09, 0.20, 0.18)
         ),
         minIntervalSeconds = 0.18
     ),
