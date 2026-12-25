@@ -9,7 +9,7 @@ package com.github.shaeusler15.wuselfang.core
 object RandomGuard {
     const val TITLE = "Wusel wirklich zufällig ändern? 🎲"
     const val MESSAGE =
-        Dein gestalteter Wusel geht dann verloren. " +
+        "Dein gestalteter Wusel geht dann verloren. " +
             "Keine Sorge: Danach kannst du sie mit " +
             "„Rückgängig“ wieder zurückholen. 💖"
     const val CONFIRM = "Ändern 🎲"

@@ -1455,7 +1455,7 @@ private fun SettingsScreen(
                 color = Color(0xFF5D5348)
             )
             Text(
-                Nah dran zoomt auf deinen Wusel wie bei " +
+                "Nah dran zoomt auf deinen Wusel wie bei " +
                     "slither.io – mit Minimap und Rand-Pfeilen. " +
                     "Schräg kippt die Arena wie eine Wiese: " +
                     "hinten kleiner, vorne größer. " +
