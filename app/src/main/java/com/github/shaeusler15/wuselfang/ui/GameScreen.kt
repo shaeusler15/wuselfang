@@ -2845,7 +2845,14 @@ fun ResultScreen(
                     null
                 },
                 onPrimary = onAgain,
-                primaryEnabled = againEnabled
+                primaryEnabled = againEnabled,
+                // Alle drei Aktionen ohne Scrollen in der
+                // Daumenzone (v0.15.0, Simon): Lobby verlassen
+                // als schlankes Icon, Zur Lobby daneben.
+                secondaryLabel = secondaryLabel
+                    .takeIf { onSecondary != null },
+                onSecondary = onSecondary,
+                backIconOnly = onSecondary != null
             )
         }
     ) {
@@ -2981,17 +2988,6 @@ fun ResultScreen(
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF5D5348)
             )
-        }
-        if (onSecondary != null) {
-            OutlinedButton(
-                onClick = onSecondary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(27.dp)
-            ) {
-                Text(secondaryLabel, fontSize = 17.sp)
-            }
         }
     }
     }

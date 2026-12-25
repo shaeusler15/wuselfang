@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -206,7 +207,12 @@ fun ThumbNavBar(
     backLabel: String = "‹ Zurück",
     primaryLabel: String? = null,
     onPrimary: (() -> Unit)? = null,
-    primaryEnabled: Boolean = true
+    primaryEnabled: Boolean = true,
+    /** Dritte Aktion in derselben Leiste (Podium: Zur Lobby). */
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
+    /** Zurück nur als schlankes Icon (Platz für drei Aktionen). */
+    backIconOnly: Boolean = false
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         // Die Leiste spannt die volle Fensterbreite: ab
@@ -223,15 +229,36 @@ fun ThumbNavBar(
                 if (onBack != null) {
                     OutlinedButton(
                         onClick = onBack,
+                        modifier = if (backIconOnly) {
+                            Modifier.width(64.dp).height(60.dp)
+                        } else {
+                            Modifier
+                                .widthIn(min = 180.dp, max = 300.dp)
+                                .height(60.dp)
+                        },
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(
+                            if (backIconOnly) "🚪" else backLabel,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                    }
+                }
+                if (secondaryLabel != null && onSecondary != null) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    OutlinedButton(
+                        onClick = onSecondary,
                         modifier = Modifier
-                            .widthIn(min = 180.dp, max = 300.dp)
+                            .widthIn(min = 160.dp, max = 260.dp)
                             .height(60.dp),
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
-                            backLabel, fontSize = 18.sp,
+                            secondaryLabel, fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2
+                            maxLines = 1
                         )
                     }
                 }
@@ -270,15 +297,33 @@ fun ThumbNavBar(
                 if (onBack != null) {
                     OutlinedButton(
                         onClick = onBack,
+                        modifier = if (backIconOnly) {
+                            Modifier.width(56.dp).height(56.dp)
+                        } else {
+                            Modifier.weight(1f).height(56.dp)
+                        },
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(
+                            if (backIconOnly) "🚪" else backLabel,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                    }
+                }
+                if (secondaryLabel != null && onSecondary != null) {
+                    OutlinedButton(
+                        onClick = onSecondary,
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp),
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
-                            backLabel, fontSize = 17.sp,
+                            secondaryLabel, fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2
+                            maxLines = 1
                         )
                     }
                 }
@@ -287,7 +332,7 @@ fun ThumbNavBar(
                         onClick = onPrimary,
                         enabled = primaryEnabled,
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(1.2f)
                             .height(56.dp),
                         shape = RoundedCornerShape(20.dp)
                     ) {

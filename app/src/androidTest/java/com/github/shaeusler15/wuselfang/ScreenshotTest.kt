@@ -457,5 +457,29 @@ class ScreenshotTest {
         }
         composeRule.mainClock.advanceTimeBy(300)
         save("lobby-extras-an")
+        // Podium Host: drei Aktionen ohne Scrollen.
+        composeRule.setContent {
+            Box(Modifier.size(360.dp, 640.dp)) {
+                com.github.shaeusler15.wuselfang.ui.ResultScreen(
+                    entries = listOf(
+                        com.github.shaeusler15.wuselfang.ui
+                            .ResultEntry(
+                                "Simon", FigureConfig(), 120.0, true
+                            ),
+                        com.github.shaeusler15.wuselfang.ui
+                            .ResultEntry(
+                                "Anna", FigureConfig(), 90.0, false
+                            )
+                    ),
+                    onAgain = {},
+                    onHome = {},
+                    homeLabel = "Lobby verlassen",
+                    onSecondary = {},
+                    secondaryLabel = "Zur Lobby"
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(600)
+        save("podium-host-drei-aktionen")
     }
 }
