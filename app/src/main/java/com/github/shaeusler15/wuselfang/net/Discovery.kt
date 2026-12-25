@@ -25,7 +25,7 @@ data class FoundGame(
     val modifiers: ModifierSettings = ModifierSettings.NONE
 )
 
-private fun acquireMulticastLock(context: Context): WifiManager.MulticastLock? {
+internal fun acquireMulticastLock(context: Context): WifiManager.MulticastLock? {
     return try {
         val wifi = context.applicationContext
             .getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -38,7 +38,7 @@ private fun acquireMulticastLock(context: Context): WifiManager.MulticastLock? {
     }
 }
 
-private fun releaseMulticastLock(lock: WifiManager.MulticastLock?) {
+internal fun releaseMulticastLock(lock: WifiManager.MulticastLock?) {
     try {
         if (lock?.isHeld == true) lock.release()
     } catch (e: Exception) {
