@@ -59,6 +59,8 @@ import com.github.shaeusler15.wuselfang.core.PartySession
 import com.github.shaeusler15.wuselfang.core.RoomKind
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
+import com.github.shaeusler15.wuselfang.core.PresenceSelf
+import com.github.shaeusler15.wuselfang.core.PresenceStatus
 import com.github.shaeusler15.wuselfang.core.TimeCountMode
 import com.github.shaeusler15.wuselfang.core.TimerScreenKind
 import com.github.shaeusler15.wuselfang.core.TimeWarning
@@ -68,6 +70,7 @@ import com.github.shaeusler15.wuselfang.data.UpdateStore
 import com.github.shaeusler15.wuselfang.data.SessionStore
 import com.github.shaeusler15.wuselfang.data.ParentModeStore
 import com.github.shaeusler15.wuselfang.data.ProfileStore
+import com.github.shaeusler15.wuselfang.net.PresenceService
 import com.github.shaeusler15.wuselfang.ui.AppBackground
 import com.github.shaeusler15.wuselfang.ui.ChangeParentPinScreen
 import com.github.shaeusler15.wuselfang.ui.ChildPickerScreen
@@ -348,6 +351,49 @@ private fun WuselfangApp() {
         mutableStateOf<List<Pair<Int, Double>>>(emptyList())
     }
     var partyNextMode by remember { mutableStateOf<GameModeType?>(null) }
+
+    // Online-Wusel (v0.16.0): andere Wusel im gleichen WLAN
+    // auf Home sehen und selbst sichtbar sein. Nur im
+    // Vordergrund und nur wenn eingeschaltet (Standard an);
+    // kein Server/Konto, UDP-Broadcast nur im lokalen Netz.
+    // In der Kinder-Auswahl (Eltern-Modus, noch kein Kind)
+    // bleibt die Bühne leer statt ein falsches Profil zu zeigen.
+    val presenceService = remember {
+        PresenceService(context.applicationContext)
+    }
+    var netPresenceStatus by remember {
+        mutableStateOf<PresenceStatus?>(null)
+    }
+    LaunchedEffect(screen) {
+        if (screen != Screen.HOST && screen != Screen.JOIN) {
+            netPresenceStatus = null
+        }
+    }
+    val presenceStatus = when (screen) {
+        Screen.HOST, Screen.JOIN ->
+            netPresenceStatus ?: PresenceStatus.LOBBY
+        Screen.GAME, Screen.RESULT -> PresenceStatus.PLAYING
+        else -> PresenceStatus.HOME
+    }
+    val presenceSelf = PresenceSelf(
+        name = stored.profile.name,
+        figure = stored.profile.figure,
+        version = AppVersion.NAME,
+        status = presenceStatus
+    )
+    val presenceActive = stored.onlineWuselEnabled &&
+        appForeground &&
+        !(parentActive && selectedChild == null)
+    LaunchedEffect(presenceActive, presenceSelf) {
+        if (presenceActive) {
+            presenceService.start(presenceSelf)
+        } else {
+            presenceService.stop()
+        }
+    }
+    DisposableEffect(presenceService) {
+        onDispose { presenceService.stop() }
+    }
 
     fun today(): Long = LocalDate.now().toEpochDay()
 
@@ -760,7 +806,8 @@ private fun WuselfangApp() {
                         sessionState = dismissed
                     },
                     onCurrentTab = { currentTab = it },
-                    onRoomPosition = { roomPosition = it }
+                    onRoomPosition = { roomPosition = it },
+                    onlinePeers = presenceService.peers
                 )
 
                 screen == Screen.HOST -> HostScreen(
@@ -799,6 +846,7 @@ private fun WuselfangApp() {
                     lifetimeBefore = kidProgress.lifetimePoints,
                     onSessionRound = { recordSessionRound(it) },
                     onFriendJoined = { awardFriendJoined() },
+                    onPresenceStatus = { netPresenceStatus = it },
                     cameraMode = stored.cameraMode,
                     threeDControlMode = stored.threeDControlMode,
                     onCycleThreeDControl = {
@@ -831,6 +879,7 @@ private fun WuselfangApp() {
                     lifetimeBefore = kidProgress.lifetimePoints,
                     onSessionRound = { recordSessionRound(it) },
                     onFriendJoined = { awardFriendJoined() },
+                    onPresenceStatus = { netPresenceStatus = it },
                     cameraMode = stored.cameraMode,
                     threeDControlMode = stored.threeDControlMode,
                     onCycleThreeDControl = {
@@ -1010,7 +1059,8 @@ private fun WuselfangApp() {
                     onCreateGame = { screen = Screen.HOST },
                     onJoinGame = { screen = Screen.JOIN },
                     onCurrentTab = { currentTab = it },
-                    onRoomPosition = { roomPosition = it }
+                    onRoomPosition = { roomPosition = it },
+                    onlinePeers = presenceService.peers
                 )
             }
 

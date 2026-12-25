@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +93,7 @@ import com.github.shaeusler15.wuselfang.core.RandomCharacter
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.core.SoundPack
+import com.github.shaeusler15.wuselfang.core.PresencePeer
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import com.github.shaeusler15.wuselfang.data.StoredProfile
 
@@ -139,7 +141,9 @@ fun ProfileScreen(
     /** Aktueller Tab (Räume-Hintergrund wechselt mit). */
     onCurrentTab: (MainTab) -> Unit = {},
     /** Kontinuierliche Raum-Position 0..3 (Panorama). */
-    onRoomPosition: (Float) -> Unit = {}
+    onRoomPosition: (Float) -> Unit = {},
+    /** Andere Wusel im gleichen WLAN (v0.16.0, Home-Bühne). */
+    onlinePeers: List<PresencePeer> = emptyList()
 ) {
     // Tab-Navigation wie Magic Sort (v0.10.0; Reihenfolge
     // v0.13.0): Home, Figur, Album, Optionen ganz rechts;
@@ -245,7 +249,9 @@ fun ProfileScreen(
                     onDismissUpdate = onDismissUpdate,
                     sessionSummary = sessionSummary,
                     onDismissSessionSummary =
-                        onDismissSessionSummary
+                        onDismissSessionSummary,
+                    onlinePeers = onlinePeers,
+                    homeVisible = pagerState.currentPage == 0
                 )
 
                 MainTab.ALBUM -> StickerAlbumScreen(
@@ -320,7 +326,10 @@ private fun ProfileHome(
     onOpenUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
     sessionSummary: SessionSummary? = null,
-    onDismissSessionSummary: () -> Unit = {}
+    onDismissSessionSummary: () -> Unit = {},
+    onlinePeers: List<PresencePeer> = emptyList(),
+    /** Home-Tab sichtbar? Sonst NPC-Animation pausieren. */
+    homeVisible: Boolean = true
 ) {
     val profile = stored.profile
 
@@ -540,6 +549,28 @@ private fun ProfileHome(
                         .padding(8.dp)
                 )
             }
+            // Online-Wusel (v0.16.0): andere Wusel aus dem
+            // gleichen WLAN als kleine NPCs unten auf dem
+            // Bühnenboden; eigener Wusel bleibt Hauptfigur.
+            if (stored.onlineWuselEnabled) {
+                OnlineWuselLayer(
+                    peers = onlinePeers,
+                    compact = compactHome,
+                    feedback = feedback,
+                    onCreateGame = onCreateGame,
+                    onJoinGame = onJoinGame,
+                    animate = homeVisible,
+                    modifier = Modifier.fillMaxSize()
+                )
+                OnlineWuselStatusPill(
+                    peerCount = onlinePeers.size,
+                    compact = compactHome,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .widthIn(max = if (compactHome) 185.dp else 220.dp)
+                )
+            }
             // Name links oben auf der Bühne (v0.13.0, Simon):
             // nur Anzeige, ändern geht im Figur-Bereich.
             // Einzeilig + Ellipsis, damit große Schrift
@@ -548,6 +579,7 @@ private fun ProfileHome(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
+                    .widthIn(max = if (compactHome) 110.dp else 150.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.White.copy(alpha = 0.86f))
                     .border(
@@ -1662,6 +1694,48 @@ private fun SettingsScreen(
                         )
                     )
                 }
+            )
+        }
+
+        SettingsGroup(
+            icon = "🐾", title = "Online-Wusel",
+            subtitle = if (stored.onlineWuselEnabled) {
+                "Andere Wusel im WLAN auf Home sehen"
+            } else {
+                "Aus – niemand sieht deinen Wusel"
+            }
+        ) {
+            SettingsToggleRow(
+                title = "Wusel im WLAN zeigen",
+                subtitle = if (stored.onlineWuselEnabled) {
+                    "An"
+                } else {
+                    "Aus"
+                },
+                checked = stored.onlineWuselEnabled,
+                onCheckedChange = { enabled ->
+                    onChange(
+                        stored.copy(
+                            onlineWuselEnabled = enabled
+                        )
+                    )
+                    if (enabled) feedback?.play(SoundId.CLICK)
+                },
+                switchTag = "online_wusel_switch"
+            )
+            Text(
+                "„Online“ heißt hier nur: App geöffnet im " +
+                    "gleichen WLAN. Andere Wusel laufen dann " +
+                    "klein auf deiner Home-Bühne herum – und " +
+                    "deiner bei ihnen. Gesendet werden nur " +
+                    "Name, Aussehen und ob du gerade in einer " +
+                    "Lobby wartest oder spielst, und nur " +
+                    "solange die App offen ist. Kein Server, " +
+                    "kein Konto, keine Daten nach außen – " +
+                    "nur dein WLAN. In Gäste-WLANs kann das " +
+                    "blockiert sein, dann bleibt die Bühne leer.",
+                fontSize = 14.sp,
+                color = Color(0xFF5D5348)
             )
         }
 

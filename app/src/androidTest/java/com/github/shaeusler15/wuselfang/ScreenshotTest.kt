@@ -30,6 +30,8 @@ import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.RoomKind
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
+import com.github.shaeusler15.wuselfang.core.PresencePeer
+import com.github.shaeusler15.wuselfang.core.PresenceStatus
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.SessionSummary
 import com.github.shaeusler15.wuselfang.core.SnackKind
@@ -164,6 +166,100 @@ class ScreenshotTest {
         }
         composeRule.mainClock.advanceTimeBy(600)
         save("home-opa-grosse-schrift")
+    }
+
+    @Test
+    fun homeMitOnlineWuseln() {
+        // Online-Wusel (v0.16.0): Fake-Wusel aus dem WLAN
+        // als kleine NPCs auf der Bühne, eigener Wusel bleibt
+        // Hauptfigur, Rest als „+n“. Vier Größen + OPA.
+        composeRule.mainClock.autoAdvance = false
+        val now = System.currentTimeMillis()
+        fun fakePeer(
+            id: String,
+            name: String,
+            color: Long,
+            character: CharacterKind,
+            status: PresenceStatus
+        ) = PresencePeer(
+            sessionId = id,
+            name = name,
+            figure = FigureConfig(
+                bodyColorArgb = color, character = character
+            ),
+            version = "0.16.0",
+            status = status,
+            address = "192.168.1.42",
+            // Schon eingeblendet, noch lange nicht Timeout.
+            firstSeenMs = now - 5_000,
+            lastSeenMs = now
+        )
+        val peers = listOf(
+            fakePeer(
+                "anna-id-1111", "Anna", 0xFFFF8FA3,
+                CharacterKind.HASE, PresenceStatus.HOME
+            ),
+            fakePeer(
+                "bert-id-2222", "Bert", 0xFF6EC6E8,
+                CharacterKind.FUCHS, PresenceStatus.LOBBY
+            ),
+            fakePeer(
+                "clara-id-333", "Clara", 0xFF7ED6A5,
+                CharacterKind.KATZE, PresenceStatus.PLAYING
+            ),
+            fakePeer(
+                "dora-id-4444", "Dora", 0xFFFFF176,
+                CharacterKind.EULE, PresenceStatus.HOME
+            ),
+            fakePeer(
+                "emil-id-5555", "Emil", 0xFFB39DDB,
+                CharacterKind.PANDA, PresenceStatus.HOME
+            ),
+            fakePeer(
+                "fritz-id-666", "Fritz", 0xFFFF7043,
+                CharacterKind.DINO, PresenceStatus.LOBBY
+            ),
+            fakePeer(
+                "greta-id-777", "Greta", 0xFF4DB6AC,
+                CharacterKind.FROSCH, PresenceStatus.HOME
+            )
+        )
+        var current by mutableStateOf(
+            Triple("handy", 400 to 800, 1.0f)
+        )
+        composeRule.setContent {
+            val (_, size, fontScale) = current
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = density.density,
+                    fontScale = fontScale
+                )
+            ) {
+                Box(Modifier.size(size.first.dp, size.second.dp)) {
+                    ProfileScreen(
+                        stored = StoredProfile(),
+                        onChange = {},
+                        onCreateGame = {},
+                        onJoinGame = {},
+                        onlinePeers = peers
+                    )
+                }
+            }
+        }
+        for (entry in sizes) {
+            composeRule.runOnIdle {
+                current = Triple(entry.first, entry.second, 1.0f)
+            }
+            // NPCs ein paar Schritte laufen lassen.
+            composeRule.mainClock.advanceTimeBy(1_500)
+            save("home-online-wusel-${entry.first}")
+        }
+        composeRule.runOnIdle {
+            current = Triple("opa", 320 to 560, 1.35f)
+        }
+        composeRule.mainClock.advanceTimeBy(1_500)
+        save("home-online-wusel-opa")
     }
 
     @Test

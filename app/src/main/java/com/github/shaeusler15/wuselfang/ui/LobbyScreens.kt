@@ -58,6 +58,7 @@ import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.liveRank
 import com.github.shaeusler15.wuselfang.core.partyLiveRank
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
+import com.github.shaeusler15.wuselfang.core.PresenceStatus
 import com.github.shaeusler15.wuselfang.core.RoundCountdown
 import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.core.CameraMode
@@ -109,6 +110,8 @@ fun HostScreen(
     onSessionRound: (List<ResultEntry>) -> SessionState? =
         { null },
     onFriendJoined: () -> Unit = {},
+    /** Online-Wusel-Status (v0.16.0): Lobby oder spielt. */
+    onPresenceStatus: (PresenceStatus) -> Unit = {},
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
     onToggleCamera: (() -> Unit)? = null,
@@ -138,6 +141,17 @@ fun HostScreen(
     }
 
     val state = session.state
+    // Online-Wusel (v0.16.0): Status für die Home-Bühne
+    // der anderen im WLAN melden.
+    LaunchedEffect(state.phase) {
+        onPresenceStatus(
+            if (state.phase == NetPhase.RUNNING) {
+                PresenceStatus.PLAYING
+            } else {
+                PresenceStatus.LOBBY
+            }
+        )
+    }
     // Feier-Moment (v0.8.0): echter Mitspieler tritt bei.
     var celebration by remember { mutableStateOf<String?>(null) }
     var knownPlayerIds by remember {
@@ -578,6 +592,8 @@ fun JoinScreen(
     onSessionRound: (List<ResultEntry>) -> SessionState? =
         { null },
     onFriendJoined: () -> Unit = {},
+    /** Online-Wusel-Status (v0.16.0): Lobby oder spielt. */
+    onPresenceStatus: (PresenceStatus) -> Unit = {},
     /** Kamera pro Spieler (v0.9.0), nur lokale Ansicht. */
     cameraMode: CameraMode = CameraMode.DEFAULT,
     onToggleCamera: (() -> Unit)? = null,
@@ -613,6 +629,13 @@ fun JoinScreen(
     }
 
     val currentSession = session
+    // Online-Wusel (v0.16.0): Suchen zählt noch als Home,
+    // erst Lobby/Runde melden ihren Status.
+    LaunchedEffect(currentSession) {
+        if (currentSession == null) {
+            onPresenceStatus(PresenceStatus.HOME)
+        }
+    }
     if (currentSession == null) {
         JoinSearch(
             browser = browser,
@@ -624,6 +647,15 @@ fun JoinScreen(
     }
 
     val state = currentSession.state
+    LaunchedEffect(state.phase) {
+        onPresenceStatus(
+            if (state.phase == NetPhase.RUNNING) {
+                PresenceStatus.PLAYING
+            } else {
+                PresenceStatus.LOBBY
+            }
+        )
+    }
     // Feier-Moment (v0.8.0): weiterer Mitspieler tritt bei.
     var celebration by remember { mutableStateOf<String?>(null) }
     var knownPlayerIds by remember {

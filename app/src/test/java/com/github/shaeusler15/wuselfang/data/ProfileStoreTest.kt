@@ -46,6 +46,17 @@ class ProfileStoreTest {
     }
 
     @Test
+    fun `Online-Wusel Standard an und abschaltbar`() {
+        // v0.16.0: Standard an, eigene Auswahl wird über
+        // online_wusel_enabled persistiert (ProfileStore).
+        assertTrue(StoredProfile().onlineWuselEnabled)
+        assertFalse(
+            StoredProfile(onlineWuselEnabled = false)
+                .onlineWuselEnabled
+        )
+    }
+
+    @Test
     fun `Nach Migration gilt eigene Auswahl`() {
         assertEquals(JoystickSide.LEFT, resolveJoystickSide("LEFT", true))
         assertEquals(JoystickSide.RIGHT, resolveJoystickSide("RIGHT", true))

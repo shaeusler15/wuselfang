@@ -78,7 +78,14 @@ data class StoredProfile(
     val cameraMode: CameraMode = CameraMode.DEFAULT,
     /** 3D-Steuerung (v0.15.0): Ruhig Standard. */
     val threeDControlMode: ThreeDControlMode =
-        ThreeDControlMode.DEFAULT
+        ThreeDControlMode.DEFAULT,
+    /**
+     * Online-Wusel auf Home (v0.16.0): Andere Wusel im
+     * gleichen WLAN sehen und selbst sichtbar sein.
+     * Standard an, abschaltbar in den Einstellungen;
+     * nur lokales WLAN, keine Daten nach außen.
+     */
+    val onlineWuselEnabled: Boolean = true
 ) {
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
     val effectiveProfile: PlayerProfile
@@ -165,6 +172,9 @@ class ProfileStore(context: Context) {
         ),
         threeDControlMode = ThreeDControlMode.fromStored(
             prefs.getString(KEY_3D_CONTROL_MODE, null)
+        ),
+        onlineWuselEnabled = prefs.getBoolean(
+            KEY_ONLINE_WUSEL_ENABLED, true
         )
         )
     }
@@ -211,6 +221,10 @@ class ProfileStore(context: Context) {
             .putString(
                 KEY_3D_CONTROL_MODE,
                 stored.threeDControlMode.name
+            )
+            .putBoolean(
+                KEY_ONLINE_WUSEL_ENABLED,
+                stored.onlineWuselEnabled
             )
             .apply()
     }
@@ -300,5 +314,6 @@ class ProfileStore(context: Context) {
         const val KEY_BACKGROUND_ANIMATED = "background_animated"
         const val KEY_CAMERA_MODE = "camera_mode"
         const val KEY_3D_CONTROL_MODE = "three_d_control_mode"
+        const val KEY_ONLINE_WUSEL_ENABLED = "online_wusel_enabled"
     }
 }
