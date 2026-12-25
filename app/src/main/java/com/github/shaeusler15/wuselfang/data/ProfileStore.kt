@@ -3,6 +3,7 @@ package com.github.shaeusler15.wuselfang.data
 import android.content.Context
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.CharacterKind
 import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
@@ -182,6 +183,10 @@ class ProfileStore(context: Context) {
                 stored.profile.figure.accessories
                     .joinToString(",") { it.name }
             )
+            .putString(
+                KEY_CHARACTER,
+                stored.profile.figure.character.name
+            )
             .putString(KEY_JOYSTICK_SIDE, stored.joystickSide.name)
             .putInt(KEY_ROUND_SECONDS, stored.roundSeconds)
             .putString(KEY_BOT_SKILL, stored.botSkill.name)
@@ -231,6 +236,9 @@ class ProfileStore(context: Context) {
                     random.figure.accessories
                         .joinToString(",") { it.name }
                 )
+                .putString(
+                    KEY_CHARACTER, random.figure.character.name
+                )
                 .apply()
             return random
         }
@@ -251,7 +259,10 @@ class ProfileStore(context: Context) {
                 ears = enumValue(KEY_EARS, Ears.POINTY),
                 eyes = enumValue(KEY_EYES, Eyes.DOTS),
                 mouth = enumValue(KEY_MOUTH, Mouth.SMILE),
-                accessories = accessories
+                accessories = accessories,
+                character = enumValue(
+                    KEY_CHARACTER, CharacterKind.DEFAULT
+                )
             )
         )
     }
@@ -269,6 +280,7 @@ class ProfileStore(context: Context) {
         const val KEY_EYES = "eyes"
         const val KEY_MOUTH = "mouth"
         const val KEY_ACCESSORY = "accessory"
+        const val KEY_CHARACTER = "character"
         const val KEY_JOYSTICK_SIDE = "joystick_side"
         const val KEY_JOYSTICK_RIGHT_MIGRATION = "joystick_right_default_v1"
         const val KEY_ROUND_SECONDS = "round_seconds"

@@ -4,6 +4,7 @@ import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.CharacterKind
 import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Ears
@@ -876,13 +877,18 @@ object Protocol {
             .filter { it != Accessory.NONE }
             .sortedBy { it.ordinal }
             .ifEmpty { listOf(Accessory.NONE) }
+        // Charakter (v0.15.0) als "c<ordinal>" hinten dran:
+        // Alte Clients ignorieren das Nicht-Zahl-Feld bei den
+        // Accessoires und zeigen den Standard-Wusel.
         return (listOf(
             figure.bodyColorArgb.toString(),
             figure.bodyShape.ordinal.toString(),
             figure.ears.ordinal.toString(),
             figure.eyes.ordinal.toString(),
             figure.mouth.ordinal.toString()
-        ) + accessories.map { it.ordinal.toString() }).joinToString(".")
+        ) + accessories.map { it.ordinal.toString() } +
+            listOf("c" + figure.character.ordinal))
+            .joinToString(".")
     }
 
     fun decodeFigure(text: String): FigureConfig? {
@@ -900,13 +906,21 @@ object Protocol {
             .mapNotNull { Accessory.entries.getOrNull(it) }
             .filter { it != Accessory.NONE }
             .toSet()
+        // Charakter-Feld "c<ordinal>" (v0.15.0); fehlt es
+        // (alter Client) oder ist es kaputt: Standard-Wusel.
+        val character = f.drop(5)
+            .firstOrNull { it.startsWith("c") }
+            ?.drop(1)?.toIntOrNull()
+            ?.let { CharacterKind.entries.getOrNull(it) }
+            ?: CharacterKind.DEFAULT
         return FigureConfig(
             bodyColorArgb = color,
             bodyShape = pick(BodyShape.entries, 1, BodyShape.ROUND),
             ears = pick(Ears.entries, 2, Ears.POINTY),
             eyes = pick(Eyes.entries, 3, Eyes.DOTS),
             mouth = pick(Mouth.entries, 4, Mouth.SMILE),
-            accessories = accessories
+            accessories = accessories,
+            character = character
         )
     }
 

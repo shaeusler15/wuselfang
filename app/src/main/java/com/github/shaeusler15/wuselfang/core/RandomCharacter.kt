@@ -30,7 +30,10 @@ object RandomCharacter {
             ears = Ears.entries[random.nextInt(Ears.entries.size)],
             eyes = Eyes.entries[random.nextInt(Eyes.entries.size)],
             mouth = Mouth.entries[random.nextInt(Mouth.entries.size)],
-            accessories = randomAccessories(random)
+            accessories = randomAccessories(random),
+            character = CharacterKind.entries[
+                random.nextInt(CharacterKind.entries.size)
+            ]
         )
     )
 

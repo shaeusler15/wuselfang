@@ -80,7 +80,9 @@ data class FigureConfig(
     val ears: Ears = Ears.POINTY,
     val eyes: Eyes = Eyes.DOTS,
     val mouth: Mouth = Mouth.SMILE,
-    val accessories: Set<Accessory> = emptySet()
+    val accessories: Set<Accessory> = emptySet(),
+    /** Charakter mit Persönlichkeit (v0.15.0). */
+    val character: CharacterKind = CharacterKind.DEFAULT
 )
 
 /** Körperfarben für den Figur-Editor und den Zufalls-Charakter (ARGB). */
