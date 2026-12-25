@@ -114,4 +114,22 @@ class SoundPackTest {
         assertEquals("kid_hihihi", realKidClipFor(SoundId.GIGGLE))
         assertEquals("kid_hui", realKidClipFor(SoundId.DASH))
     }
+    @Test
+    fun `Naschen ist in allen Paketen weich und selten v0161`() {
+        // Simon: Futter sammeln klang aggressiv. Naschen darf
+        // in keinem Paket laut/hoch/haeufig sein (Raum!).
+        SoundPack.entries.forEach { pack ->
+            val def = eventSound(SoundId.SNACK, pack)
+            assertTrue("$pack Intervall", def.minIntervalSeconds >= 0.18)
+            assertTrue(
+                "$pack Lautstaerke",
+                def.notes.all { it.volume <= 0.45 }
+            )
+            assertTrue(
+                "$pack Hoehe",
+                def.notes.all { it.freqHz <= 650.0 }
+            )
+        }
+    }
+
 }

@@ -143,7 +143,7 @@ class FeedbackPlayer(private val context: Context) {
         if (volumeScale <= 0.01) return true
         val nowMs = System.currentTimeMillis()
         synchronized(lock) {
-            if (!rateLimiter.tryAcquire("clip:$name", 0.35, nowMs)) {
+            if (!rateLimiter.tryAcquire("clip:$name", 0.45, nowMs)) {
                 return true
             }
         }
@@ -168,7 +168,7 @@ class FeedbackPlayer(private val context: Context) {
     private fun ensureSoundPool(): SoundPool {
         soundPool?.let { return it }
         val pool = SoundPool.Builder()
-            .setMaxStreams(6)
+            .setMaxStreams(4)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
@@ -430,8 +430,8 @@ class FeedbackPlayer(private val context: Context) {
         private const val SAMPLE_RATE = 44100
 
         /** Moderate Gesamtlautstärke, nie schrill/laut. */
-        private const val MASTER_VOLUME = 0.55
-        private const val MAX_CONCURRENT = 6
+        private const val MASTER_VOLUME = 0.46
+        private const val MAX_CONCURRENT = 4
     }
 }
 
@@ -485,10 +485,10 @@ internal fun renderPcm(def: SoundDef, sampleRate: Int = 44100): ShortArray {
                     val vowel = note.vowel ?: Vowel.A
                     var sum = 0.0
                     var norm = 0.0
-                    for (harmonic in 1..14) {
+                    for (harmonic in 1..10) {
                         val harmonicFreq = freq * harmonic
-                        if (harmonicFreq > 6000.0) break
-                        val rolloff = 1.0 / harmonic
+                        if (harmonicFreq > 4200.0) break
+                        val rolloff = 1.0 / (harmonic * harmonic.toDouble().let { kotlin.math.sqrt(it) })
                         val formantGain =
                             formantWeight(harmonicFreq, vowel.formant1) +
                                 0.7 * formantWeight(
@@ -496,34 +496,51 @@ internal fun renderPcm(def: SoundDef, sampleRate: Int = 44100): ShortArray {
                                 ) + 0.08
                         val weight = rolloff * formantGain
                         // Leichtes Vibrato macht es lebendig.
-                        val vibrato = 1.0 + 0.012 * sin(
+                        val vibrato = 1.0 + 0.008 * sin(
                             2.0 * PI * 5.5 * i / sampleRate
                         )
                         sum += weight * sin(phase * harmonic * vibrato)
                         norm += weight
                     }
-                    if (norm > 0.0) sum / norm * 1.9 else 0.0
+                    if (norm > 0.0) sum / norm * 1.45 else 0.0
                 }
 
                 Waveform.NOISE -> {
                     // Glättung: tiefe Frequenz = dunkles Grollen,
                     // hohe = helles Zischen.
-                    val alpha = (freq / (freq + 900.0)).coerceIn(0.02, 0.95)
+                    val alpha = (freq / (freq + 1800.0)).coerceIn(0.015, 0.65)
                     smoothedNoise += alpha * (nextNoise() - smoothedNoise)
-                    smoothedNoise * 1.8
+                    smoothedNoise * 1.15
                 }
             }
-            // Hüllkurve: 8 ms Attack, danach weiches Ausklingen.
-            val attack = (i / (0.008 * sampleRate)).coerceAtMost(1.0)
-            val decay = exp(-3.2 * t)
-            mix[index] += raw * note.volume * attack * decay
+            // Hüllkurve (v0.16.1, Simon: weniger aggressiv):
+            // 30 ms Raised-Cosine-Attack statt hartem Einsatz,
+            // sanfteres Ausklingen + Release-Fade am Notenende,
+            // damit nichts knallt oder scharf abreißt.
+            val attackT = (i / (0.030 * sampleRate)).coerceAtMost(1.0)
+            val attack = 0.5 - 0.5 * kotlin.math.cos(PI * attackT)
+            val decay = exp(-2.1 * t)
+            val release = if (t > 0.75) {
+                val rt = (t - 0.75) / 0.25
+                0.5 + 0.5 * kotlin.math.cos(PI * rt)
+            } else {
+                1.0
+            }
+            mix[index] += raw * note.volume * attack * decay * release
         }
     }
 
+    // Warmer Tiefpass (v0.16.1): nimmt scharfe Höhen und
+    // Transienten raus, alle Pakete klingen runder im Raum.
+    var warm = 0.0
+    for (i in mix.indices) {
+        warm += 0.42 * (mix[i] - warm)
+        mix[i] = warm
+    }
     // Sanft begrenzen statt hart zu clippen.
     return ShortArray(totalSamples) { i ->
         val soft = mix[i] / (1.0 + abs(mix[i]))
-        (soft * 0.92 * Short.MAX_VALUE).toInt()
+        (soft * 0.82 * Short.MAX_VALUE).toInt()
             .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             .toShort()
     }

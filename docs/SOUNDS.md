@@ -41,3 +41,25 @@ Menü-Musik) sind im Code synthetisiert
 (`core/Sounds.kt`, `core/SoundPacks.kt`,
 Formant-Renderer in `ui/FeedbackPlayer.kt`) – keine
 Audio-Dateien, keine fremden Rechte.
+
+## Weicher + enthusiastischer (v0.16.1)
+
+Simons Feedback: Alle Töne hatten etwas Aggressives
+(z. B. Futter sammeln), Kinderstimmen sollten
+enthusiastischer sein. Überarbeitet, ohne neue Clips
+(gleiche CC0-Quellen wie oben):
+
+- Synthese: 30-ms-Raised-Cosine-Attack, sanfteres
+  Ausklingen + Release-Fade, warmer Tiefpass, weniger
+  Obertöne bei Stimmen, weicheres Rauschen, Master
+  leiser, max. 4 Sounds gleichzeitig, längere
+  Rate-Limits. Naschen in allen Paketen tiefer,
+  leiser, länger und seltener.
+- Synthetisierte Kinderstimmen: größere
+  Tonhöhen-Bögen (Hui/Wow/Juhu steigen weiter) =
+  mehr Begeisterung, durch die weiche Hüllkurve
+  trotzdem nicht schrill.
+- Echte Clips neu bearbeitet: enger geschnitten,
+  warm gefiltert (Höhen sanft abgesenkt), leicht
+  komprimiert, lauter normalisiert (RMS ca. 5 dB
+  höher, Peaks limitiert), weiche Fades.

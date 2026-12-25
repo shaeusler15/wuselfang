@@ -420,14 +420,15 @@ val EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
         ),
         minIntervalSeconds = 0.35
     ),
-    // Naschen: weiches Plopp, kurz und niedlich.
+    // Naschen (v0.16.1): besonders weich-freudig statt
+    // knallig – tiefer, leiser, länger, seltener (Raum!).
     SoundId.SNACK to SoundDef(
         "Naschen",
         listOf(
-            note(520.0, 0.00, 0.12, 0.42, endFreq = 880.0),
-            note(1046.5, 0.05, 0.12, 0.30)
+            note(392.0, 0.00, 0.20, 0.34, endFreq = 587.33),
+            note(783.99, 0.09, 0.20, 0.20)
         ),
-        minIntervalSeconds = 0.09
+        minIntervalSeconds = 0.18
     ),
     // Besonderes Item: goldene Mini-Fanfare.
     SoundId.TREAT to SoundDef(

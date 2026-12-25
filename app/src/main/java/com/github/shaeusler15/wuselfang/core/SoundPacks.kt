@@ -72,13 +72,13 @@ private fun noise(
 
 /** „Hui!“ – Stimme gleitet fröhlich nach oben. */
 private fun hui(base: Double = 420.0, volume: Double = 0.62) =
-    listOf(voice(base, 0.0, 0.34, Vowel.U, volume, base * 1.9))
+    listOf(voice(base, 0.0, 0.38, Vowel.U, volume, base * 2.15))
 
 /** „Wow!“ – erst hoch staunen, dann runter. */
 private fun wow(base: Double = 520.0, volume: Double = 0.62) =
     listOf(
         voice(base * 1.25, 0.0, 0.16, Vowel.O, volume, base * 1.45),
-        voice(base * 1.45, 0.15, 0.30, Vowel.O, volume, base * 0.95)
+        voice(base * 1.55, 0.15, 0.34, Vowel.O, volume, base * 1.0)
     )
 
 /** „Hihihi!“ – drei kurze Kicher-Silben. */
@@ -93,7 +93,7 @@ private fun hihihi(base: Double = 640.0, volume: Double = 0.58) =
 private fun juhu(base: Double = 460.0, volume: Double = 0.62) =
     listOf(
         voice(base, 0.0, 0.16, Vowel.U, volume, base * 1.15),
-        voice(base * 1.35, 0.17, 0.38, Vowel.U, volume, base * 1.55)
+        voice(base * 1.4, 0.17, 0.42, Vowel.U, volume, base * 1.75)
     )
 
 /** „Hab dich!“-Gefühl: kurze Silbe + triumphierendes Hui. */
@@ -214,10 +214,10 @@ val KIDS_VOICE_EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
     SoundId.SNACK to SoundDef(
         "Mjam! (Stimme)",
         listOf(
-            voice(500.0, 0.0, 0.12, Vowel.A, 0.52, 640.0),
-            voice(640.0, 0.13, 0.16, Vowel.A, 0.50, 560.0)
+            voice(440.0, 0.0, 0.18, Vowel.A, 0.42, 560.0),
+            voice(560.0, 0.17, 0.22, Vowel.A, 0.40, 500.0)
         ),
-        minIntervalSeconds = 0.15
+        minIntervalSeconds = 0.18
     ),
     SoundId.TREAT to SoundDef("Wow! (Goldbeere)", wow(580.0)),
     SoundId.TREAT_DROP to SoundDef(
@@ -276,9 +276,9 @@ private fun wuff(base: Double = 300.0) = listOf(
 )
 
 private fun zwitscher(base: Double = 1800.0) = listOf(
-    SoundNote(base, 0.00, 0.09, 0.40, Waveform.SINE, base * 1.4),
-    SoundNote(base * 1.2, 0.11, 0.09, 0.40, Waveform.SINE, base * 0.9),
-    SoundNote(base, 0.22, 0.14, 0.42, Waveform.SINE, base * 1.5)
+    SoundNote(base, 0.00, 0.11, 0.32, Waveform.SINE, base * 1.3),
+    SoundNote(base * 1.15, 0.12, 0.11, 0.32, Waveform.SINE, base * 0.92),
+    SoundNote(base, 0.24, 0.16, 0.34, Waveform.SINE, base * 1.35)
 )
 
 private fun quak(base: Double = 220.0) = listOf(
@@ -364,7 +364,7 @@ val ANIMAL_EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
         minIntervalSeconds = 0.35
     ),
     SoundId.SNACK to SoundDef(
-        "Mjam-Quak", quak(280.0), minIntervalSeconds = 0.15
+        "Mjam-Quak", quak(240.0), minIntervalSeconds = 0.18
     ),
     SoundId.TREAT to SoundDef("Miau-Gold", miau(660.0)),
     SoundId.TREAT_DROP to SoundDef(
