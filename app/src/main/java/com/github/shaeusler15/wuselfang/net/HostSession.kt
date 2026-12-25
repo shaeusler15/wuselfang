@@ -372,11 +372,27 @@ class HostSession(
     fun close() {
         if (!running) return
         running = false
-        synchronized(lock) {
-            broadcastLocked(Protocol.Message.HostBye)
-            clients.values.forEach { it.connection.close() }
+        // HostBye + Schließen als eine Aufgabe auf dem
+        // Sende-Thread (v0.15.0): Erst muss die Nachricht
+        // raus, dann dürfen die Sockets zu – sonst erfährt
+        // der Client nie vom Host-Ende. Nicht auf dem
+        // UI-Thread senden (Android-Verbot).
+        val toClose = synchronized(lock) {
+            val snapshot = clients.values.toList()
             clients.clear()
             state = state.copy(phase = NetPhase.CLOSED)
+            snapshot
+        }
+        broadcastExecutor.execute {
+            val byeLine = Protocol.encode(
+                Protocol.Message.HostBye
+            )
+            toClose.forEach { client ->
+                if (client.profile != null) {
+                    client.connection.sendEncoded(byeLine)
+                }
+            }
+            toClose.forEach { it.connection.close() }
         }
         try {
             serverSocket?.close()
