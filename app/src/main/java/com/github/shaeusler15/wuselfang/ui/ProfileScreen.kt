@@ -287,6 +287,7 @@ fun ProfileScreen(
             }
         }
         MainTabBar(
+            ownFigure = stored.profile.figure,
             selected = TabLogic.tabAt(pagerState.currentPage),
             onSelect = { tab ->
                 feedback?.play(SoundId.CLICK)

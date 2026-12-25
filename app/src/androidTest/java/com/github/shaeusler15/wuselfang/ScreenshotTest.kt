@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -583,5 +584,31 @@ class ScreenshotTest {
         }
         composeRule.mainClock.advanceTimeBy(600)
         save("podium-host-drei-aktionen")
+        // Tab-Leiste: eigener Wusel als Icon (v0.16.1),
+        // normal + OPA schmal.
+        composeRule.setContent {
+            Column {
+                com.github.shaeusler15.wuselfang.ui.MainTabBar(
+                    selected = com.github.shaeusler15.wuselfang
+                        .core.MainTab.FIGURE,
+                    onSelect = {},
+                    ownFigure = FigureConfig(
+                        bodyColorArgb = 0xFF7FB069
+                    )
+                )
+                Box(Modifier.size(320.dp, 80.dp)) {
+                    com.github.shaeusler15.wuselfang.ui.MainTabBar(
+                        selected = com.github.shaeusler15.wuselfang
+                            .core.MainTab.HOME,
+                        onSelect = {},
+                        ownFigure = FigureConfig(
+                            bodyColorArgb = 0xFFE07840
+                        )
+                    )
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(400)
+        save("tab-leiste-wusel-icon")
     }
 }

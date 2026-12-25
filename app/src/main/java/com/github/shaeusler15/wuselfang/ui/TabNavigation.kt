@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -28,13 +31,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.TabLogic
 
 /**
  * Tab-Leiste unten wie Magic Sort (v0.10.0; Reihenfolge
- * v0.13.0): 🏠 Home, 🎨 Figur, 🏆 Album, ⚙️ Optionen
- * ganz rechts.
+ * v0.13.0): Home, Wusel, Album, Optionen ganz rechts.
+ * Wusel-Tab (v0.16.1, Simons Wahl): Icon ist der eigene
+ * konfigurierte Wusel, live aus Farbe/Form/Accessoires.
  * Volle Fensterbreite (Foldable: Home links, Einstellungen
  * rechts bei den Daumen), Wischen wechselt den Tab.
  */
@@ -42,7 +47,8 @@ import com.github.shaeusler15.wuselfang.core.TabLogic
 fun MainTabBar(
     selected: MainTab,
     onSelect: (MainTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ownFigure: FigureConfig = FigureConfig()
 ) {
     Row(
         modifier = modifier
@@ -92,11 +98,35 @@ fun MainTabBar(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        tab.emoji, fontSize = 21.sp,
-                        modifier = Modifier
-                            .scale(emojiScale)
-                    )
+                    if (tab == MainTab.FIGURE) {
+                        // Eigener Wusel als Icon: ausgewählt
+                        // groß/farbig, sonst gedämpft, aber
+                        // immer als eigener Wusel erkennbar.
+                        FigurePreview(
+                            figure = ownFigure,
+                            modifier = Modifier
+                                .size(30.dp)
+                                .scale(emojiScale)
+                                .graphicsLayer {
+                                    alpha = if (isSelected) {
+                                        1f
+                                    } else {
+                                        0.55f
+                                    }
+                                }
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier.height(30.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                tab.emoji, fontSize = 21.sp,
+                                modifier = Modifier
+                                    .scale(emojiScale)
+                            )
+                        }
+                    }
                     Text(
                         // Kurzform + einzeilig: „Einstellungen“ brach
                         // bei großer System-Schrift hässlich um
