@@ -103,6 +103,20 @@ rechts, Finger aufs Feld geht dann auch), stellt das unter
 Einstellungen → Steuerung um; dort gibt es auch die Empfindlichkeit.
 Oben im Spiel siehst du immer Restzeit und deinen aktuellen Platz.
 
+## 🐾 Online-Wusel auf dem Startbildschirm
+
+„Online“ heißt hier nur: **App geöffnet im gleichen WLAN** – kein
+Server, kein Konto, nichts geht ins Internet. Wer Wuselfang im selben
+WLAN offen hat, dessen Wusel läuft klein auf deiner Home-Bühne herum
+(laufen, hüpfen, sich jagen, winken) – und deiner bei den anderen.
+Antippen zeigt, wer es ist und ob er gerade in einer Lobby wartet oder
+spielt, mit Knöpfen zu „Spiel erstellen“ und „Spiel beitreten“.
+
+Gesendet werden nur Name, Aussehen und Status, und nur solange die App
+offen ist. Abschaltbar unter **Einstellungen → Online-Wusel** (dann
+siehst du niemanden und niemand sieht dich). In Gäste-WLANs, die Geräte
+voneinander trennen, bleibt die Bühne leer – Hotspot hilft.
+
 ## ✨ Die Spielmodi
 
 - **Klassisch 🏃** – Einer ist Fänger, wer gefangen wird, wird selbst

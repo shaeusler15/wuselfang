@@ -634,3 +634,37 @@ Modi bis zum Podium als Journey.
   direkt im Raum (Bodenschatten), Name links oben.
 - Agenda: Multi-Language inkl. Bayerisch als späteres
   Paket in `docs/AGENDA.md` (jetzt nur Agenda).
+
+### Online-Wusel auf Home (v0.16.0)
+
+- „Online“ = App geöffnet im gleichen WLAN, kein Server/
+  Konto/Internet. Presence per UDP-Broadcast im LAN
+  (Port 47822, eigenes Protokoll rein in `core/Presence.kt`,
+  Android-Teil `net/PresenceService.kt` auf eigenem Thread,
+  nie Main-Thread, MulticastLock wie Discovery): Name,
+  Wusel-Aussehen/Charakter (`Protocol.encodeFigure`),
+  Version, zufällige Session-ID pro App-Start (eigenes
+  Gerät filtern), Status home/lobby/spielt. Nur im
+  Vordergrund (Lifecycle), Ruf alle ~4 s mit Jitter,
+  Timeout ~12 s mit sanftem Ausblenden, BYE beim
+  Hintergrund/Ausschalten. Fremde/kaputte Pakete und
+  Fake-Flut werden verworfen/gedeckelt.
+- Abschaltbar in Einstellungen → Online-Wusel (Standard
+  an, persistiert in ProfileStore, Datenschutz-Hinweis
+  „nur dein WLAN, keine Daten nach außen“). Aus = weder
+  senden noch sehen. In der Kinder-Auswahl des Eltern-
+  Modus wird nichts angekündigt.
+- Home: Andere Wusel klein/dezent als NPCs unten auf dem
+  Bühnenboden (`core/OnlineWusel.kt`, deterministisch
+  testbar: laufen, hüpfen, sich jagen, lachen/winken,
+  Paare interagieren), eigener Wusel bleibt Hauptfigur,
+  Buttons/Lesbarkeit frei, OPA/klein weniger (max. 4/6/8
+  je Breite, Rest als „+n“). Antippen: winkt zurück,
+  Karte mit Name/Status + „Spiel erstellen/beitreten“
+  (in Lobby/Runde steht Beitreten oben). Leerer Zustand
+  dezent als Pille oben rechts („Noch niemand sonst im
+  WLAN“), nur wenn eingeschaltet.
+- Ehrliche Grenze: nur gleiches WLAN/Hotspot; Broadcast
+  kann in manchen Netzen/Gäste-WLANs mit Client-Isolation
+  blockiert sein – dann bleibt die Bühne leer, Spielen
+  per Raumcode/IP geht wie bisher.

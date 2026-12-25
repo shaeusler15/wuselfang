@@ -116,3 +116,10 @@ Mehr wird erst mal nicht optimiert.
   Eltern = Werkstatt; Tab-Wechsel blendet den Raum
   sanft über. Lobby/Spiel bleiben ruhig (Bühne,
   aufgehellt), Arena bleibt Fokus.
+
+- **Online-Wusel** (v0.16.0): andere Wusel aus dem WLAN
+  klein (40/48 dp) als NPCs nur im Bodenband unten auf
+  der Home-Bühne, eigener Wusel bleibt Hauptfigur,
+  Sprechblase/Name/Knöpfe frei. Max. 4 (OPA/klein) /
+  6 (Handy) / 8 (groß), Rest als „+n“-Pille unten rechts;
+  Status-Pille oben rechts, Name oben links gedeckelt.

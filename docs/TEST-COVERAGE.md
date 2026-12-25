@@ -27,6 +27,7 @@ Nutzer-Reisen durch die echte App.
 | Multiplayer-Audit v0.14.0 (alle Modi, Abgang/Reconnect, Caps, Zeilenlimit) | ✅ AuditV014Test + RoleInvariantTest + MultiplayerIntegrationTest | – | Echtes WLAN manuell |
 | Live-Rang, Rundendauer | ✅ LiveRankTest, RoundTimeTest | – | – |
 | Update-Hinweis (GitHub-Check, Drosselung, Eltern-Gate) | ✅ UpdateCheckTest (Vergleich/Parsing/1×Tag/Gate) | ✅ Home-Karten-Screenshots 4 Größen | – (Netz im Emulator nicht ehrlich prüfbar) |
+| Online-Wusel Presence + NPCs (v0.16) | ✅ PresenceTest (Protokoll fremd/kaputt/eigene ID/Timeout/BYE/Deckel), OnlineWuselTest (deterministisch Seed, alle Aktionen, Bodenband, Jagen/Paar), PresenceIntegrationTest (2 Instanzen echtes UDP Loopback) | ✅ Home mit Fake-Online-Wuseln 4 Größen + OPA inkl. „+n“ | Lücke: Broadcast im echten WLAN mit 2 Geräten (manuell) |
 | Sitzungs-Abschluss-Karte Home | ✅ SessionSummaryTest (nur nach Pause, einmalig, Persistenz) | ✅ Home-Karten-Screenshots 4 Größen | – |
 
 ## Wo läuft was?
@@ -47,6 +48,9 @@ Nutzer-Reisen durch die echte App.
   Modi bis Podium sind jetzt Emulator-Journeys.)
 - Echtes WLAN-Multiplayer mit zwei Geräten (NSD-Discovery)
   bleibt manueller Test – kein Emulator kann das ehrlich
-  abbilden.
+  abbilden. Gleiches gilt für den Presence-Broadcast der
+  Online-Wusel (v0.16.0): UDP-Loopback beweist Format und
+  Buchführung, aber nicht, ob ein Router/Gäste-WLAN den
+  Broadcast durchlässt.
 - Screenshots sind Anschauungs-Artefakte, kein Pixel-
   Vergleich (Golden Files wären fragil bei Emoji-Fonts).
