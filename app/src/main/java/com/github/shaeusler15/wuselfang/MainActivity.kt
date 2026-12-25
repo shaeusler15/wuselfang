@@ -379,7 +379,8 @@ private fun WuselfangApp() {
         name = stored.profile.name,
         figure = stored.profile.figure,
         version = AppVersion.NAME,
-        status = presenceStatus
+        status = presenceStatus,
+        personality = stored.profile.personality
     )
     val presenceActive = stored.onlineWuselEnabled &&
         appForeground &&
@@ -406,7 +407,8 @@ private fun WuselfangApp() {
             profile = PlayerProfile(
                 name = child.name.ifEmpty { "Wusel" },
                 figure = child.figure,
-                catchEffect = stored.catchEffect
+                catchEffect = stored.catchEffect,
+                personality = child.personality
             )
         )
         screen = Screen.PROFILE
@@ -703,17 +705,25 @@ private fun WuselfangApp() {
                     onChange = { newStored ->
                         stored = newStored
                         store.save(newStored)
-                        // Figur-Änderungen ins Kinderprofil übernehmen.
+                        // Gestalt + Persönlichkeit ins
+                        // Kinderprofil übernehmen.
                         val child = selectedChild
                         if (child != null &&
-                            newStored.profile.figure != child.figure
+                            (newStored.profile.figure !=
+                                child.figure ||
+                                newStored.profile.personality !=
+                                child.personality)
                         ) {
                             saveParent(
                                 ParentModeLogic.updateChild(
                                     parentState, child.id
                                 ) {
                                     it.copy(
-                                        figure = newStored.profile.figure
+                                        figure =
+                                            newStored.profile.figure,
+                                        personality =
+                                            newStored.profile
+                                                .personality
                                     )
                                 }
                             )

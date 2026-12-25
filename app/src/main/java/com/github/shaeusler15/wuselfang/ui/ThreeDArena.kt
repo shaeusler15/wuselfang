@@ -32,7 +32,6 @@ import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.CameraLogic
 import com.github.shaeusler15.wuselfang.core.CameraMode
-import com.github.shaeusler15.wuselfang.core.CharacterKind
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Obstacle
 import com.github.shaeusler15.wuselfang.core.ObstacleKind
@@ -582,64 +581,10 @@ private fun DrawScope.drawPlayer3D(
             size = Size(r * 0.60f, r * 0.30f)
         )
     }
-    // Charakter-Ohren (v0.15.0) vor den freien Ohren.
-    when (player.figure.character) {
-        CharacterKind.HASE -> for (side in listOf(-1f, 1f)) {
-            drawOval(
-                color = bodyColor,
-                topLeft = Offset(
-                    center.x + side * r * 0.42f - r * 0.20f,
-                    center.y - r * 1.95f
-                ),
-                size = Size(r * 0.40f, r * 1.25f)
-            )
-            drawOval(
-                color = Color(0xFFFFAFCC),
-                topLeft = Offset(
-                    center.x + side * r * 0.42f - r * 0.10f,
-                    center.y - r * 1.78f
-                ),
-                size = Size(r * 0.20f, r * 0.92f)
-            )
-        }
-        CharacterKind.PANDA -> for (side in listOf(-1f, 1f)) {
-            drawCircle(
-                Color(0xFF3B2F2F), r * 0.36f,
-                Offset(center.x + side * r * 0.74f, center.y - r * 0.84f)
-            )
-        }
-        CharacterKind.FROSCH -> for (side in listOf(-1f, 1f)) {
-            drawCircle(
-                bodyColor, r * 0.30f,
-                Offset(center.x + side * r * 0.44f, center.y - r * 0.98f)
-            )
-        }
-        CharacterKind.DINO -> for (i in -1..1) {
-            val spike = Path().apply {
-                moveTo(center.x + i * r * 0.42f - r * 0.18f, center.y - r * 0.92f)
-                lineTo(center.x + i * r * 0.42f, center.y - r * 1.38f)
-                lineTo(center.x + i * r * 0.42f + r * 0.18f, center.y - r * 0.92f)
-                close()
-            }
-            drawPath(spike, Color(0xFFFFE3B3))
-        }
-        else -> Unit
-    }
-    // Ohren/Hörner/Fühler hinter dem Körper (nur Wusel
-    // nutzt die freie Auswahl, sonst Charakter-Ohren).
-    when (if (player.figure.character ==
-        CharacterKind.WUSEL
-    ) {
-        player.figure.ears
-    } else if (player.figure.character ==
-        CharacterKind.KATZE ||
-        player.figure.character == CharacterKind.FUCHS ||
-        player.figure.character == CharacterKind.EULE
-    ) {
-        Ears.POINTY
-    } else {
-        Ears.NONE
-    }) {
+    // Ohren/Hörner/Fühler hinter dem Körper: allein die
+    // nutzerkonfigurierte Auswahl. Die Persönlichkeit
+    // ändert auch in 3D kein Aussehen (Korrektur 2026-12-25).
+    when (player.figure.ears) {
         Ears.POINTY, Ears.HORNS -> {
             for (side in listOf(-1f, 1f)) {
                 val ear = Path().apply {
@@ -695,34 +640,6 @@ private fun DrawScope.drawPlayer3D(
             Color(0xFFFF9E9E).copy(alpha = 0.75f), r * 0.16f,
             Offset(center.x + side * r * 0.58f, center.y + r * 0.08f)
         )
-    }
-    // Schnauze Fuchs/Dino, Patches Panda, Schnabel Eule.
-    when (player.figure.character) {
-        CharacterKind.FUCHS, CharacterKind.DINO -> drawOval(
-            color = Color.White.copy(alpha = 0.9f),
-            topLeft = Offset(center.x - r * 0.42f, center.y - r * 0.02f),
-            size = Size(r * 0.84f, r * 0.62f)
-        )
-        CharacterKind.PANDA -> for (side in listOf(-1f, 1f)) {
-            drawOval(
-                color = Color(0xFF3B2F2F).copy(alpha = 0.85f),
-                topLeft = Offset(
-                    center.x + side * r * 0.36f - r * 0.24f,
-                    center.y - r * 0.46f
-                ),
-                size = Size(r * 0.48f, r * 0.58f)
-            )
-        }
-        CharacterKind.EULE -> {
-            val beak = Path().apply {
-                moveTo(center.x - r * 0.14f, center.y + r * 0.02f)
-                lineTo(center.x + r * 0.14f, center.y + r * 0.02f)
-                lineTo(center.x, center.y + r * 0.26f)
-                close()
-            }
-            drawPath(beak, Color(0xFFFFB703))
-        }
-        else -> Unit
     }
     // Fänger-Schal.
     if (player.role == Role.CATCHER) {

@@ -14,13 +14,15 @@ class OnlineWuselTest {
     private fun peer(
         id: String,
         name: String = id,
-        status: PresenceStatus = PresenceStatus.HOME
+        status: PresenceStatus = PresenceStatus.HOME,
+        personality: Personality = Personality.DEFAULT
     ) = PresencePeer(
         sessionId = id,
         name = name,
-        figure = FigureConfig(),
+        figure = FigureConfig(ears = Ears.HORNS),
         version = "0.16.0",
         status = status,
+        personality = personality,
         firstSeenMs = 0L,
         lastSeenMs = 0L
     )
@@ -235,6 +237,54 @@ class OnlineWuselTest {
         )
         assertEquals(listOf("bert-id-2222"),
             afterLeave.map { it.sessionId })
+    }
+
+    @Test
+    fun `Persoenlichkeit steuert Verhalten nicht Aussehen`() {
+        // Gleiche Geräte/Seeds, nur Persönlichkeit anders:
+        // Mutige jagen viel öfter als Schüchterne, die
+        // Gestalt (Hörnchen) bleibt bei allen gleich.
+        fun chaseFrames(personality: Personality): Int {
+            var states = OnlineWuselLogic.reconcile(
+                emptyList(),
+                listOf(
+                    peer("anna-id-1111", "Anna", personality = personality),
+                    peer("bert-id-2222", "Bert", personality = personality),
+                    peer("clara-id-333", "Clara", personality = personality),
+                    peer("dora-id-4444", "Dora", personality = personality)
+                )
+            )
+            assertTrue(
+                states.all {
+                    it.figure == FigureConfig(ears = Ears.HORNS) &&
+                        it.personality == personality
+                }
+            )
+            var chase = 0
+            repeat(30 * 180) {
+                states = OnlineWuselLogic.step(states, 1.0 / 30.0)
+                chase += states.count {
+                    it.action == NpcAction.CHASE
+                }
+            }
+            return chase
+        }
+        val mutig = chaseFrames(Personality.MUTIG)
+        val schuechtern = chaseFrames(Personality.SCHUECHTERN)
+        assertTrue(
+            "Mutig ($mutig) muss öfter jagen als " +
+                "schüchtern ($schuechtern)",
+            mutig > schuechtern * 2
+        )
+        // Lachen zeigt die Persönlichkeit als Blase.
+        val laughing = OnlineWuselLogic.spawn(
+            peer(
+                "anna-id-1111", "Anna",
+                personality = Personality.ALBERN
+            ), 0
+        ).copy(action = NpcAction.LAUGH)
+        assertEquals(Personality.ALBERN.emoji, laughing.bubble)
+        assertEquals(Ears.HORNS, laughing.figure.ears)
     }
 
     @Test

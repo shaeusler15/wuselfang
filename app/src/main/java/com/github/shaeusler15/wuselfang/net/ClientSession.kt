@@ -137,7 +137,8 @@ class ClientSession(private val profile: PlayerProfile) {
             Protocol.Message.Hello(
                 name = profile.name.ifBlank { "Wusel" },
                 figure = profile.figure,
-                catchEffect = profile.catchEffect
+                catchEffect = profile.catchEffect,
+                personality = profile.personality
             )
         )
         val (hostEnded, welcomed) = readLoop(conn)

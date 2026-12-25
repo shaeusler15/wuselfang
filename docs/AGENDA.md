@@ -14,7 +14,7 @@ Agenda, nicht bauen:
   Wusel, Sprüche mit Augenzwinkern statt Dialekt-Klischee
   auf Kosten der Lesbarkeit für Kinder.
 - Wusel-Sprüche je Sprache: Begrüßungen, Idle-, Tipp-,
-  Streichel- und Trick-Sprüche je Charakter übersetzen/
+  Streichel- und Trick-Sprüche je Persönlichkeit übersetzen/
   neu schreiben, nicht nur Wort für Wort.
 - Sprachauswahl in den Optionen, Standard = System-
   sprache mit Deutsch-Fallback; Tests für fehlende
@@ -24,5 +24,5 @@ Agenda, nicht bauen:
 
 - Online-Wusel auf Home (nur gleiches WLAN) ist als
   v0.16.0 geplant, nicht Teil dieser Agenda.
-- Charakter-Ausbau (Kleidung, Zimmer, Bindung):
-  siehe `docs/CHARAKTERE.md`.
+- Persönlichkeiten-Ausbau (Kleidung als Gestalt, Zimmer,
+  Bindung): siehe `docs/PERSOENLICHKEITEN.md`.

@@ -49,27 +49,9 @@ fun figureBounds(figure: FigureConfig, role: Role = Role.RUNNER): FigureBounds {
     // Füßchen (v0.15.0) reichen unten bis 1,12.
     result = result.union(bounds(-0.82f, 0f, 0.82f, 1.12f))
 
-    // Charakter-Ohren (v0.15.0) ersetzen die Ohren-Auswahl.
-    if (figure.character != CharacterKind.WUSEL) {
-        result = result.union(
-            when (figure.character) {
-                CharacterKind.HASE ->
-                    bounds(-0.62f, -1.95f, 0.62f, 0f)
-                CharacterKind.KATZE, CharacterKind.FUCHS ->
-                    bounds(-0.98f, -1.25f, 0.98f, 0f)
-                CharacterKind.PANDA ->
-                    bounds(-1.10f, -1.20f, 1.10f, 0f)
-                CharacterKind.FROSCH ->
-                    bounds(-0.74f, -1.28f, 0.74f, 0f)
-                CharacterKind.EULE ->
-                    bounds(-0.98f, -1.18f, 0.98f, 0f)
-                CharacterKind.DINO ->
-                    bounds(-0.60f, -1.38f, 0.60f, 0f)
-                CharacterKind.WUSEL -> result
-            }
-        )
-    }
-
+    // Nur die nutzerkonfigurierte Gestalt zählt: Die
+    // Persönlichkeit ändert keine Bounds (keine Ohren/
+    // Schnauze/Patches mehr durch sie, Korrektur 2026-12-25).
     result = result.union(
         when (figure.ears) {
             Ears.NONE -> result

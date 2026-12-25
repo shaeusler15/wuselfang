@@ -254,14 +254,16 @@ class HostSession(
             val humans = mutableListOf(
                 PlayerState(
                     HOST_ID, displayName(profile), profile.figure,
-                    isBot = false, catchEffect = profile.catchEffect
+                    isBot = false, catchEffect = profile.catchEffect,
+                    personality = profile.personality
                 )
             )
             clients.values.forEach { client ->
                 val clientProfile = client.profile ?: return@forEach
                 humans += PlayerState(
                     client.id, displayName(clientProfile), clientProfile.figure,
-                    isBot = false, catchEffect = clientProfile.catchEffect
+                    isBot = false, catchEffect = clientProfile.catchEffect,
+                    personality = clientProfile.personality
                 )
             }
             val maxBots = (MAX_PLAYERS - humans.size).coerceAtLeast(0)
@@ -269,7 +271,8 @@ class HostSession(
                 .mapIndexed { index, botProfile ->
                     PlayerState(
                         BOT_ID_BASE + index, botProfile.name, botProfile.figure,
-                        isBot = true, catchEffect = botProfile.catchEffect
+                        isBot = true, catchEffect = botProfile.catchEffect,
+                        personality = botProfile.personality
                     )
                 }
             val all = humans + bots
@@ -494,7 +497,8 @@ class HostSession(
             client.profile = PlayerProfile(
                 name = hello.name.ifBlank { "Wusel" }.take(16),
                 figure = hello.figure,
-                catchEffect = hello.catchEffect
+                catchEffect = hello.catchEffect,
+                personality = hello.personality
             )
             identityById[client.id] = Protocol.NetPlayer(
                 id = client.id,
@@ -502,7 +506,8 @@ class HostSession(
                 figure = hello.figure,
                 isBot = false,
                 isHost = false,
-                catchEffect = hello.catchEffect
+                catchEffect = hello.catchEffect,
+                personality = hello.personality
             )
             client.connection.send(
                 Protocol.Message.Welcome(client.id, state.roomCode)
@@ -513,7 +518,8 @@ class HostSession(
                 // Späteinsteiger: Spawn am Rand, Immunität, Median-Punkte.
                 val player = PlayerState(
                     client.id, displayName(client.profile!!), hello.figure,
-                    isBot = false, catchEffect = hello.catchEffect
+                    isBot = false, catchEffect = hello.catchEffect,
+                    personality = hello.personality
                 )
                 currentGame.addPlayerLate(player, random)
                 // Party-Späteeinsteiger: Median-Gesamtpunkte.
@@ -549,7 +555,8 @@ class HostSession(
                         figure = hello.figure,
                         isBot = false,
                         isHost = false,
-                        catchEffect = hello.catchEffect
+                        catchEffect = hello.catchEffect,
+                        personality = hello.personality
                     ),
                     message = "${displayName(client.profile!!)} ist dazugekommen! 👋"
                 )
@@ -987,7 +994,8 @@ class HostSession(
         figure = profile.figure,
         isBot = false,
         isHost = true,
-        catchEffect = profile.catchEffect
+        catchEffect = profile.catchEffect,
+        personality = profile.personality
     )
 
     private fun lobbyPlayersLocked(): List<Protocol.NetPlayer> {
@@ -1000,7 +1008,8 @@ class HostSession(
                 figure = clientProfile.figure,
                 isBot = false,
                 isHost = false,
-                catchEffect = clientProfile.catchEffect
+                catchEffect = clientProfile.catchEffect,
+                personality = clientProfile.personality
             )
         }
         return result
@@ -1012,7 +1021,8 @@ class HostSession(
         figure = figure,
         isBot = isBot,
         isHost = id == HOST_ID,
-        catchEffect = catchEffect
+        catchEffect = catchEffect,
+        personality = personality
     )
 
     private fun snapshotOf(currentGame: Game): Protocol.Snapshot = Protocol.Snapshot(

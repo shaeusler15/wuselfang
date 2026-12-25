@@ -24,7 +24,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.CameraMode
-import com.github.shaeusler15.wuselfang.core.CharacterKind
+import com.github.shaeusler15.wuselfang.core.Ears
+import com.github.shaeusler15.wuselfang.core.Personality
 import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.RoomKind
@@ -38,7 +39,7 @@ import com.github.shaeusler15.wuselfang.core.SnackKind
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.StoredProfile
 import com.github.shaeusler15.wuselfang.ui.ArenaCanvas
-import com.github.shaeusler15.wuselfang.ui.CharacterStage
+import com.github.shaeusler15.wuselfang.ui.WuselStage
 import com.github.shaeusler15.wuselfang.ui.GameLayout
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import androidx.compose.material3.Text
@@ -179,16 +180,20 @@ class ScreenshotTest {
             id: String,
             name: String,
             color: Long,
-            character: CharacterKind,
-            status: PresenceStatus
+            personality: Personality,
+            status: PresenceStatus,
+            ears: Ears = Ears.POINTY
         ) = PresencePeer(
             sessionId = id,
             name = name,
+            // Aussehen aus der Gestalt (Ohren je Wusel
+            // konfiguriert), Persönlichkeit nur Verhalten.
             figure = FigureConfig(
-                bodyColorArgb = color, character = character
+                bodyColorArgb = color, ears = ears
             ),
             version = "0.16.0",
             status = status,
+            personality = personality,
             address = "192.168.1.42",
             // Schon eingeblendet, noch lange nicht Timeout.
             firstSeenMs = now - 5_000,
@@ -197,31 +202,31 @@ class ScreenshotTest {
         val peers = listOf(
             fakePeer(
                 "anna-id-1111", "Anna", 0xFFFF8FA3,
-                CharacterKind.HASE, PresenceStatus.HOME
+                Personality.SCHUECHTERN, PresenceStatus.HOME, Ears.ROUND
             ),
             fakePeer(
                 "bert-id-2222", "Bert", 0xFF6EC6E8,
-                CharacterKind.FUCHS, PresenceStatus.LOBBY
+                Personality.FRECH, PresenceStatus.LOBBY, Ears.POINTY
             ),
             fakePeer(
                 "clara-id-333", "Clara", 0xFF7ED6A5,
-                CharacterKind.KATZE, PresenceStatus.PLAYING
+                Personality.NEUGIERIG, PresenceStatus.PLAYING, Ears.ANTENNA
             ),
             fakePeer(
                 "dora-id-4444", "Dora", 0xFFFFF176,
-                CharacterKind.EULE, PresenceStatus.HOME
+                Personality.VERTRAEUMT, PresenceStatus.HOME, Ears.NONE
             ),
             fakePeer(
                 "emil-id-5555", "Emil", 0xFFB39DDB,
-                CharacterKind.PANDA, PresenceStatus.HOME
+                Personality.RUHIG, PresenceStatus.HOME, Ears.ROUND
             ),
             fakePeer(
                 "fritz-id-666", "Fritz", 0xFFFF7043,
-                CharacterKind.DINO, PresenceStatus.LOBBY
+                Personality.MUTIG, PresenceStatus.LOBBY, Ears.HORNS
             ),
             fakePeer(
                 "greta-id-777", "Greta", 0xFF4DB6AC,
-                CharacterKind.FROSCH, PresenceStatus.HOME
+                Personality.ALBERN, PresenceStatus.HOME, Ears.ANTENNA
             )
         )
         var current by mutableStateOf(
@@ -461,19 +466,22 @@ class ScreenshotTest {
     }
 
     @Test
-    fun charaktereUnd3dSteuerung() {
+    fun persoenlichkeitenUnd3dSteuerung() {
         composeRule.mainClock.autoAdvance = false
-        var current by mutableStateOf<CharacterKind?>(
-            CharacterKind.WUSEL
+        var current by mutableStateOf<Personality?>(
+            Personality.FROEHLICH
         )
         composeRule.setContent {
             Box(Modifier.size(400.dp, 500.dp)) {
-                val character = current
-                if (character != null) {
-                    CharacterStage(
-                        figure = FigureConfig(
-                            character = character
-                        ),
+                val personality = current
+                if (personality != null) {
+                    // Gleiche Gestalt für alle: Die
+                    // Persönlichkeit darf das Aussehen
+                    // nicht ändern (Screenshots müssen
+                    // dieselbe Wusel zeigen).
+                    WuselStage(
+                        figure = FigureConfig(ears = Ears.ROUND),
+                        personality = personality,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -481,10 +489,7 @@ class ScreenshotTest {
                         players = listOf(
                             RenderPlayer(
                                 0, "Simon",
-                                FigureConfig(
-                                    character =
-                                        CharacterKind.FROSCH
-                                ),
+                                FigureConfig(ears = Ears.HORNS),
                                 Vec2(0.0, 10.0), Vec2.ZERO,
                                 Role.RUNNER, immune = false
                             )
@@ -503,11 +508,12 @@ class ScreenshotTest {
                 }
             }
         }
-        for (character in CharacterKind.entries) {
-            composeRule.runOnIdle { current = character }
+        for (personality in Personality.entries) {
+            composeRule.runOnIdle { current = personality }
             composeRule.mainClock.advanceTimeBy(600)
             save(
-                "charakter-" + character.name.lowercase()
+                "persoenlichkeit-" +
+                    personality.name.lowercase()
             )
         }
         composeRule.runOnIdle { current = null }

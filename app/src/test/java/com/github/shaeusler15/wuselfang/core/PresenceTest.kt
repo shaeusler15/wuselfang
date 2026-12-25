@@ -19,14 +19,16 @@ class PresenceTest {
         ears = Ears.HORNS,
         eyes = Eyes.STARS,
         mouth = Mouth.GRIN,
-        accessories = setOf(Accessory.PARTY_HAT, Accessory.GLASSES),
-        character = CharacterKind.FUCHS
+        accessories = setOf(Accessory.PARTY_HAT, Accessory.GLASSES)
     )
 
     private fun self(
         name: String = "Mia",
         status: PresenceStatus = PresenceStatus.HOME
-    ) = PresenceSelf(name, figure, "0.16.0", status)
+    ) = PresenceSelf(
+        name, figure, "0.16.0", status,
+        personality = Personality.FRECH
+    )
 
     private fun decode(
         bytes: ByteArray,
@@ -49,7 +51,9 @@ class PresenceTest {
         assertEquals("fremde-id-5678", packet.peer.sessionId)
         // Steuerzeichen raus, Rest bleibt.
         assertEquals("M|ia; 🐾", packet.peer.name)
+        // Aussehen wie konfiguriert, Persönlichkeit getrennt.
         assertEquals(figure, packet.peer.figure)
+        assertEquals(Personality.FRECH, packet.peer.personality)
         assertEquals("0.16.0", packet.peer.version)
         assertEquals(PresenceStatus.LOBBY, packet.peer.status)
         assertEquals("192.168.1.42", packet.peer.address)
@@ -288,6 +292,30 @@ class PresenceTest {
             0f,
             PresenceProtocol.freshnessAlpha(late, 13_000L),
             0.01f
+        )
+    }
+
+    @Test
+    fun `Altes Paket mit Tier-Charakter mappt auf Persoenlichkeit`() {
+        // v0.15.0-Paket: Figur-Feld endet auf ".c3" (Fuchs).
+        // Heute: Persönlichkeit Frech, Aussehen unverändert
+        // die konfigurierte Gestalt (Hörnchen bleiben).
+        val current = String(
+            PresenceProtocol.encodeHello("fremde-id-5678", self()),
+            Charsets.UTF_8
+        )
+        assertTrue(current.contains(".p3|"))
+        val legacy = current.replace(".p3|", ".c3|")
+        val packet = decode(legacy.toByteArray(Charsets.UTF_8))!!
+        assertEquals(figure, packet.peer.figure)
+        assertEquals(Ears.HORNS, packet.peer.figure.ears)
+        assertEquals(Personality.FRECH, packet.peer.personality)
+        // Ganz altes Paket ohne Feld: Standard-Persönlichkeit.
+        val ancient = current.replace(".p3|", "|")
+        val oldPacket = decode(ancient.toByteArray(Charsets.UTF_8))!!
+        assertEquals(figure, oldPacket.peer.figure)
+        assertEquals(
+            Personality.DEFAULT, oldPacket.peer.personality
         )
     }
 

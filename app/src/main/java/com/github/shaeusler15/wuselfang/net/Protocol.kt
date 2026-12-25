@@ -4,7 +4,7 @@ import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.CatchEffect
-import com.github.shaeusler15.wuselfang.core.CharacterKind
+import com.github.shaeusler15.wuselfang.core.Personality
 import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.Ears
@@ -54,11 +54,14 @@ object Protocol {
     data class NetPlayer(
         val id: Int,
         val name: String,
+        /** Aussehen, wie vom Spieler konfiguriert. */
         val figure: FigureConfig,
         val isBot: Boolean,
         val isHost: Boolean,
         /** Persönlicher Fang-Effekt (für die Emoji-Animation). */
-        val catchEffect: CatchEffect = CatchEffect()
+        val catchEffect: CatchEffect = CatchEffect(),
+        /** Persönlichkeit: nur Verhalten/Anzeige, kein Aussehen. */
+        val personality: Personality = Personality.DEFAULT
     )
 
     data class SnapPlayer(
@@ -163,7 +166,8 @@ object Protocol {
         data class Hello(
             val name: String,
             val figure: FigureConfig,
-            val catchEffect: CatchEffect = CatchEffect()
+            val catchEffect: CatchEffect = CatchEffect(),
+            val personality: Personality = Personality.DEFAULT
         ) : Message
         data class Input(val x: Double, val y: Double, val dash: Boolean) : Message
         data object Bye : Message
@@ -280,7 +284,8 @@ object Protocol {
 
     fun encode(message: Message): String = when (message) {
         is Message.Hello ->
-            "HELLO|$VERSION|${b64(message.name)}|${encodeFigure(message.figure)}" +
+            "HELLO|$VERSION|${b64(message.name)}|" +
+                "${encodeFigure(message.figure, message.personality)}" +
                 "|${encodeEffect(message.catchEffect)}"
 
         is Message.Input ->
@@ -407,7 +412,8 @@ object Protocol {
                     Message.Hello(
                         unb64(parts[2]),
                         decodeFigure(parts[3]) ?: return null,
-                        decodeEffect(parts.getOrNull(4))
+                        decodeEffect(parts.getOrNull(4)),
+                        decodePersonality(parts[3])
                     )
                 }
 
@@ -843,7 +849,7 @@ object Protocol {
     private fun encodeNetPlayer(p: NetPlayer): String = listOf(
         p.id.toString(),
         b64(p.name),
-        encodeFigure(p.figure),
+        encodeFigure(p.figure, p.personality),
         if (p.isBot) "1" else "0",
         if (p.isHost) "1" else "0",
         // Fang-Effekt hinten dran: alter Client ignoriert ihn.
@@ -862,35 +868,52 @@ object Protocol {
             figure = figure,
             isBot = f[3] == "1",
             isHost = f[4] == "1",
-            catchEffect = decodeEffect(f.getOrNull(5))
+            catchEffect = decodeEffect(f.getOrNull(5)),
+            personality = decodePersonality(f[2])
         )
     }
 
     /**
-     * Figur als "farbe.shape.ears.eyes.mouth.acc1.acc2…" (Ordinals).
-     * Mehrere Accessoires stehen als weitere Felder hinten dran
-     * (leer = ein NONE-Feld). Alte Clients lesen nur das erste
-     * Accessoire und ignorieren den Rest – kein Crash, nur weniger Deko.
+     * Figur als "farbe.shape.ears.eyes.mouth.acc1.acc2…"
+     * (Ordinals) – das ist allein das Aussehen, wie vom
+     * Spieler konfiguriert. Mehrere Accessoires stehen als
+     * weitere Felder hinten dran (leer = ein NONE-Feld).
+     * Alte Clients lesen nur das erste Accessoire und
+     * ignorieren den Rest – kein Crash, nur weniger Deko.
+     *
+     * Die Persönlichkeit (nur Verhalten, nie Aussehen)
+     * hängt als "p<ordinal>" hinten dran, wenn angegeben.
+     * Alte Clients ignorieren das Nicht-Zahl-Feld bei den
+     * Accessoires und zeigen die konfigurierte Gestalt –
+     * sie erfinden keine Tier-Optik dazu. Umgekehrt lesen
+     * wir das alte Charakter-Feld "c<ordinal>" (v0.15.0,
+     * Tier-Charakter) und mappen es auf die Persönlichkeit
+     * mit gleichem Ordinal; das Aussehen kommt auch dann
+     * nur aus den Gestalt-Feldern.
      */
-    fun encodeFigure(figure: FigureConfig): String {
+    fun encodeFigure(
+        figure: FigureConfig,
+        personality: Personality? = null
+    ): String {
         val accessories = figure.accessories
             .filter { it != Accessory.NONE }
             .sortedBy { it.ordinal }
             .ifEmpty { listOf(Accessory.NONE) }
-        // Charakter (v0.15.0) als "c<ordinal>" hinten dran:
-        // Alte Clients ignorieren das Nicht-Zahl-Feld bei den
-        // Accessoires und zeigen den Standard-Wusel.
-        return (listOf(
+        val fields = listOf(
             figure.bodyColorArgb.toString(),
             figure.bodyShape.ordinal.toString(),
             figure.ears.ordinal.toString(),
             figure.eyes.ordinal.toString(),
             figure.mouth.ordinal.toString()
-        ) + accessories.map { it.ordinal.toString() } +
-            listOf("c" + figure.character.ordinal))
-            .joinToString(".")
+        ) + accessories.map { it.ordinal.toString() }
+        return (if (personality == null) {
+            fields
+        } else {
+            fields + listOf("p" + personality.ordinal)
+        }).joinToString(".")
     }
 
+    /** Nur das Aussehen lesen; Persönlichkeit: [decodePersonality]. */
     fun decodeFigure(text: String): FigureConfig? {
         val f = text.split(".")
         val color = f.firstOrNull()?.toLongOrNull() ?: return null
@@ -900,28 +923,39 @@ object Protocol {
         }
         // Ab Feld 5: ein oder mehrere Accessoire-Ordinals (altes Format
         // hatte genau eins). Kaputte/unbekannte Werte werden ignoriert,
-        // fehlendes Feld bedeutet „keine Accessoires“.
+        // fehlendes Feld bedeutet „keine Accessoires“. Die
+        // Persönlichkeits-Felder "p…"/"c…" sind keine Zahlen
+        // und fallen hier automatisch raus.
         val accessories = f.drop(5)
             .mapNotNull { it.toIntOrNull() }
             .mapNotNull { Accessory.entries.getOrNull(it) }
             .filter { it != Accessory.NONE }
             .toSet()
-        // Charakter-Feld "c<ordinal>" (v0.15.0); fehlt es
-        // (alter Client) oder ist es kaputt: Standard-Wusel.
-        val character = f.drop(5)
-            .firstOrNull { it.startsWith("c") }
-            ?.drop(1)?.toIntOrNull()
-            ?.let { CharacterKind.entries.getOrNull(it) }
-            ?: CharacterKind.DEFAULT
         return FigureConfig(
             bodyColorArgb = color,
             bodyShape = pick(BodyShape.entries, 1, BodyShape.ROUND),
             ears = pick(Ears.entries, 2, Ears.POINTY),
             eyes = pick(Eyes.entries, 3, Eyes.DOTS),
             mouth = pick(Mouth.entries, 4, Mouth.SMILE),
-            accessories = accessories,
-            character = character
+            accessories = accessories
         )
+    }
+
+    /**
+     * Persönlichkeit aus dem Figur-Feld lesen: neu
+     * "p<ordinal>", alt "c<ordinal>" (Tier-Charakter
+     * v0.15.0, gleicher Ordinal = gemappte Persönlichkeit).
+     * Fehlt/kaputt (alter Client ohne Feld): Standard.
+     */
+    fun decodePersonality(figureText: String): Personality {
+        val fields = figureText.split(".").drop(5)
+        val ordinal = fields
+            .firstOrNull { it.startsWith("p") }
+            ?.drop(1)?.toIntOrNull()
+            ?: fields
+                .firstOrNull { it.startsWith("c") }
+                ?.drop(1)?.toIntOrNull()
+        return Personality.fromOrdinal(ordinal)
     }
 
     /** Fang-Effekt als Effekt-ID (Emoji-Index). */

@@ -44,8 +44,11 @@ enum class NpcAction {
 data class NpcState(
     val sessionId: String,
     val name: String,
+    /** Aussehen, wie vom Spieler konfiguriert. */
     val figure: FigureConfig,
     val status: PresenceStatus,
+    /** Persönlichkeit: steuert nur das NPC-Verhalten. */
+    val personality: Personality = Personality.DEFAULT,
     /** Fuß-Position normiert auf die Bühnen-Box (0..1). */
     val x: Double,
     val y: Double,
@@ -77,7 +80,9 @@ data class NpcState(
     val bubble: String?
         get() = when (action) {
             NpcAction.WAVE -> "👋"
-            NpcAction.LAUGH -> "💖"
+            // Lachen zeigt die Persönlichkeit (Verhalten/
+            // Sprechblase), nicht das Aussehen.
+            NpcAction.LAUGH -> personality.emoji
             NpcAction.CHASE -> "💨"
             NpcAction.PAIR -> "💖"
             else -> null
@@ -147,6 +152,7 @@ object OnlineWuselLogic {
             name = peer.name,
             figure = peer.figure,
             status = peer.status,
+            personality = peer.personality,
             x = side.coerceIn(MIN_X, MAX_X),
             y = (0.82 + r2 * 0.12).coerceIn(MIN_Y, MAX_Y),
             facing = if (side < 0.5) 1 else -1,
@@ -177,7 +183,8 @@ object OnlineWuselLogic {
                 existing.copy(
                     name = peer.name,
                     figure = peer.figure,
-                    status = peer.status
+                    status = peer.status,
+                    personality = peer.personality
                 )
             }
         }
@@ -350,9 +357,14 @@ object OnlineWuselLogic {
         val others = states.filter {
             it.sessionId != state.sessionId
         }
+        // Persönlichkeit = Verhalten: Schüchterne/Ruhige
+        // wandern mehr und jagen kaum, Freche/Mutige jagen
+        // gern, Alberne hüpfen und lachen viel. Jede Aktion
+        // bleibt für jede Persönlichkeit möglich.
+        val limits = actionLimits(state.personality)
         val roll = random()
         return when {
-            others.isNotEmpty() && roll < 0.18 -> {
+            others.isNotEmpty() && roll < limits[0] -> {
                 val partner = others[
                     (random() * others.size).toInt()
                         .coerceIn(0, others.lastIndex)
@@ -366,7 +378,7 @@ object OnlineWuselLogic {
                 )
             }
 
-            others.isNotEmpty() && roll < 0.36 -> {
+            others.isNotEmpty() && roll < limits[1] -> {
                 val partner = others[
                     (random() * others.size).toInt()
                         .coerceIn(0, others.lastIndex)
@@ -380,7 +392,7 @@ object OnlineWuselLogic {
                 )
             }
 
-            roll < 0.62 -> {
+            roll < limits[2] -> {
                 val duration = 4.0 + random() * 4.0
                 val tx = MIN_X + random() * (MAX_X - MIN_X)
                 val ty = 0.76 + random() * (MAX_Y - 0.76)
@@ -394,7 +406,7 @@ object OnlineWuselLogic {
                 )
             }
 
-            roll < 0.76 -> {
+            roll < limits[3] -> {
                 val duration = 1.2 + random() * 1.2
                 state.copy(
                     rngState = rng, phase = 0.0,
@@ -404,7 +416,7 @@ object OnlineWuselLogic {
                 )
             }
 
-            roll < 0.88 -> {
+            roll < limits[4] -> {
                 val duration = 1.4 + random() * 1.0
                 state.copy(
                     rngState = rng, phase = 0.0,
@@ -424,6 +436,31 @@ object OnlineWuselLogic {
                 )
             }
         }
+    }
+
+    /**
+     * Kumulative Aktions-Grenzen je Persönlichkeit
+     * (Jagen, Paar, Wandern, Hüpfen, Winken; Rest = Lachen).
+     */
+    private fun actionLimits(
+        personality: Personality
+    ): List<Double> = when (personality) {
+        Personality.FROEHLICH ->
+            listOf(0.16, 0.32, 0.54, 0.72, 0.84)
+        Personality.SCHUECHTERN ->
+            listOf(0.04, 0.12, 0.60, 0.70, 0.88)
+        Personality.NEUGIERIG ->
+            listOf(0.12, 0.36, 0.66, 0.78, 0.92)
+        Personality.FRECH ->
+            listOf(0.30, 0.44, 0.66, 0.80, 0.88)
+        Personality.RUHIG ->
+            listOf(0.05, 0.17, 0.67, 0.73, 0.88)
+        Personality.ALBERN ->
+            listOf(0.18, 0.34, 0.50, 0.74, 0.82)
+        Personality.VERTRAEUMT ->
+            listOf(0.06, 0.16, 0.62, 0.70, 0.88)
+        Personality.MUTIG ->
+            listOf(0.32, 0.50, 0.74, 0.86, 0.92)
     }
 
     /** Bewegung Richtung Ziel; drittes Ergebnis = angekommen. */

@@ -8,7 +8,8 @@ import java.util.Base64
  * „App geöffnet im gleichen WLAN“ – kein Server, kein Konto,
  * nichts geht ins Internet. Geräte rufen alle paar Sekunden
  * per UDP-Broadcast im lokalen Netz „Ich bin da!“ mit Name,
- * Wusel-Aussehen, Version und Status; wer länger als
+ * Wusel-Aussehen (wie konfiguriert), Persönlichkeit (nur
+ * Verhalten), Version und Status; wer länger als
  * [PresenceProtocol.TIMEOUT_MS] nichts hört, lässt den Wusel
  * sanft verschwinden. Abschaltbar in den Einstellungen
  * (Standard an), nur im Vordergrund, Akku-schonend.
@@ -43,7 +44,9 @@ data class PresenceSelf(
     val name: String,
     val figure: FigureConfig,
     val version: String,
-    val status: PresenceStatus
+    val status: PresenceStatus,
+    /** Persönlichkeit: nur Verhalten, nie Aussehen. */
+    val personality: Personality = Personality.DEFAULT
 )
 
 /** Ein anderer Wusel im gleichen WLAN. */
@@ -51,9 +54,12 @@ data class PresencePeer(
     /** Zufällige ID pro App-Start (eigenes Gerät filtern). */
     val sessionId: String,
     val name: String,
+    /** Aussehen, wie vom Spieler konfiguriert. */
     val figure: FigureConfig,
     val version: String,
     val status: PresenceStatus,
+    /** Persönlichkeit: nur Verhalten, nie Aussehen. */
+    val personality: Personality = Personality.DEFAULT,
     /** Absender-IP aus dem UDP-Paket (nicht aus dem Inhalt). */
     val address: String? = null,
     /** Wann er zum ersten Mal auftauchte (Einblenden). */
@@ -139,7 +145,7 @@ object PresenceProtocol {
             if (bye) "BYE" else "HELLO",
             sessionId,
             b64(sanitizeName(self.name)),
-            Protocol.encodeFigure(self.figure),
+            Protocol.encodeFigure(self.figure, self.personality),
             b64(self.version.take(24)),
             self.status.wire
         ).joinToString("|")
@@ -194,6 +200,10 @@ object PresenceProtocol {
                 figure = figure,
                 version = appVersion.take(24),
                 status = PresenceStatus.fromWire(parts[7]),
+                // Alt-Pakete mit "c<ordinal>" (Tier-Charakter)
+                // mappen auf die Persönlichkeit; Aussehen
+                // bleibt die konfigurierte Gestalt.
+                personality = Protocol.decodePersonality(parts[5]),
                 address = sourceAddress,
                 firstSeenMs = nowMs,
                 lastSeenMs = nowMs
@@ -281,6 +291,7 @@ class PresenceRegistry(
         val changed = existing == null ||
             existing.name != updated.name ||
             existing.figure != updated.figure ||
+            existing.personality != updated.personality ||
             existing.version != updated.version ||
             existing.status != updated.status ||
             existing.address != updated.address

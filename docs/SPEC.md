@@ -598,7 +598,7 @@ Modi bis zum Podium als Journey.
   (jetzt max. 6, veraltete Eingaben fallen weg);
   Protokoll-Zeilen unbegrenzt lang (Limit 64k Zeichen).
 
-### 3D-Steuerung + Charaktere (v0.15.0, Simon 2026-12-25)
+### 3D-Steuerung + Persönlichkeiten (v0.15.0, Korrektur 2026-12-25)
 
 - 3D-Kamera schwenkte zu schnell/unberechenbar und der
   Joystick wirkte weltfest. Vier konfigurierbare Arten
@@ -611,16 +611,26 @@ Modi bis zum Podium als Journey.
   (Joystick hoch = von Kamera weg), Dash konsistent,
   alle Modi/Extras, Minimap/Rand-Pfeile unverändert.
   Übersicht/Recherche: `docs/3D-STEUERUNG.md`.
-- Acht Charaktere (Wusel, Hase, Katze, Fuchs, Panda,
-  Frosch, Eule, Dino) mit Persönlichkeit, eigenen
-  Sprüchen und Lieblingstrick; Auswahl im Wusel-Bereich,
-  bewusst (kein Zufall), Farben/Accessoires kombinierbar,
-  persistiert, im Multiplayer für andere sichtbar
-  (Protokoll rückwärtskompatibel, alte Clients zeigen
-  Standard-Wusel). Ausbauplan: `docs/CHARAKTERE.md`.
+- Acht Persönlichkeiten (Fröhlich, Schüchtern, Neugierig,
+  Frech, Ruhig, Albern, Verträumt, Mutig) mit eigenen
+  Sprüchen und Lieblingstrick; Auswahl im Wusel-Bereich
+  („Persönlichkeit“), bewusst (kein Zufall), persistiert,
+  im Multiplayer als Verhalten/Text sichtbar (Protokoll
+  rückwärtskompatibel). **Korrektur Simon 2026-12-25:
+  Die Persönlichkeit bestimmt nur Sprechblasen/
+  Animationen/Verhalten, niemals das Aussehen** – Farbe/
+  Form/Ohren/Augen/Mund/Accessoires allein aus der
+  nutzerkonfigurierten Gestalt. Die Tier-Charaktere aus
+  v0.15.0 (Wusel/Hase/Katze/Fuchs/Panda/Frosch/Eule/Dino
+  mit eigenen Ohren/Schnauze/Patches) sind entfernt;
+  alte Auswahlen/Felder migrieren per Ordinal
+  (WUSEL→Fröhlich, HASE→Schüchtern, KATZE→Neugierig,
+  FUCHS→Frech, PANDA→Ruhig, FROSCH→Albern,
+  EULE→Verträumt, DINO→Mutig). Details:
+  `docs/PERSOENLICHKEITEN.md`.
 - Niedlicher in 3D/Home/Vorschau: rund, große Augen,
-  Wangen, Füßchen, weiche Schattierung, Charakter-Ohren/
-  Schnauze. Drehbar per Finger (federt zurück, schaut
+  Wangen, Füßchen, weiche Schattierung, Ohren allein aus
+  der Gestalt-Auswahl. Drehbar per Finger (federt zurück, schaut
   einen an), Atmen, Blinzeln, Blick folgt Finger,
   Streicheln macht schläfrig-glücklich (Soundpaket),
   langes Streicheln = Trick, 3× schnell antippen =
@@ -642,7 +652,8 @@ Modi bis zum Podium als Journey.
   (Port 47822, eigenes Protokoll rein in `core/Presence.kt`,
   Android-Teil `net/PresenceService.kt` auf eigenem Thread,
   nie Main-Thread, MulticastLock wie Discovery): Name,
-  Wusel-Aussehen/Charakter (`Protocol.encodeFigure`),
+  Wusel-Aussehen wie konfiguriert + Persönlichkeit
+  nur als Verhalten (`Protocol.encodeFigure`),
   Version, zufällige Session-ID pro App-Start (eigenes
   Gerät filtern), Status home/lobby/spielt. Nur im
   Vordergrund (Lifecycle), Ruf alle ~4 s mit Jitter,

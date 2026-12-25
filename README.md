@@ -138,6 +138,11 @@ Dazu: Jeder stellt seinen eigenen **Fang-Effekt** ein (⭐ 🎉 💖 🫧 🍀
 umarmen – Antippen im Editor spielt Animation und Sound sofort ab.
 Wusel und Name bleiben erhalten und lassen sich im Editor
 anpassen oder dort per **🎲 Zufall**-Knopf neu würfeln.
+Dazu wählt jeder eine **Persönlichkeit** (fröhlich,
+schüchtern, neugierig, frech, ruhig, albern, verträumt
+oder mutig): Sie ändert nur Sprüche, Lieblingstrick und
+Verhalten – das Aussehen bleibt genau die Gestalt, die
+du dir selbst zusammengestellt hast.
 Sounds und Vibration sind abschaltbar. Dazu gibt es leise
 **Menü-Musik** (synthetisiert, im Spiel aus, unter
 Einstellungen → Musik abschaltbar) und kurze Jubel-Jingles –

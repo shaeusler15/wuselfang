@@ -31,6 +31,8 @@ data class ChildProfile(
     val id: String,
     val name: String,
     val figure: FigureConfig = FigureConfig(),
+    /** Persönlichkeit des Kindes (nur Verhalten). */
+    val personality: Personality = Personality.DEFAULT,
     /** Guthaben in Sekunden (Anzeige in Minuten), nie negativ. */
     val balanceSeconds: Long = 0,
     /** Basisminuten pro Tag (einmal täglich gutgeschrieben). */
@@ -682,7 +684,10 @@ object ParentModeCodec {
                 c.pinSalt, c.pinHash,
                 c.pinFailCount.toString(),
                 c.pinLockedUntilEpochSec.toString(),
-                b64(c.history.joinToString("\n"))
+                b64(c.history.joinToString("\n")),
+                // Persönlichkeit hinten dran: alte Daten
+                // ohne Feld lesen den Standard.
+                c.personality.name
             ).joinToString("|")
         }
         state.tasks.forEach { t ->
@@ -762,7 +767,12 @@ object ParentModeCodec {
                                     emptyList()
                                 } else {
                                     historyText.split("\n")
-                                }
+                                },
+                                // Alt-Daten: kein Feld = Standard;
+                                // alte Tier-Namen migrieren mit.
+                                personality = Personality.fromStored(
+                                    parts.getOrNull(19)
+                                )
                             )
                         )
                     }

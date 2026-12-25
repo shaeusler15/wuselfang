@@ -71,8 +71,8 @@ import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.DailyGiftResult
 import com.github.shaeusler15.wuselfang.core.KidProgress
-import com.github.shaeusler15.wuselfang.core.CharacterKind
-import com.github.shaeusler15.wuselfang.core.CharacterLogic
+import com.github.shaeusler15.wuselfang.core.Personality
+import com.github.shaeusler15.wuselfang.core.PersonalityLogic
 import com.github.shaeusler15.wuselfang.core.KidSayings
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.TabLogic
@@ -89,7 +89,7 @@ import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.ChildProfile
 import com.github.shaeusler15.wuselfang.core.EffectPreviewLogic
-import com.github.shaeusler15.wuselfang.core.RandomCharacter
+import com.github.shaeusler15.wuselfang.core.RandomWusel
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.core.SoundPack
@@ -381,7 +381,7 @@ private fun ProfileHome(
         val context = androidx.compose.ui.platform
             .LocalContext.current
         var saying by remember(
-            profile.name, profile.figure.character, todayEpochDay
+            profile.name, profile.personality, todayEpochDay
         ) {
             // Er merkt sich dich (v0.15.0): letzter Besuch
             // entscheidet über die Rückkehr-Freude.
@@ -392,8 +392,8 @@ private fun ProfileHome(
             val now = System.currentTimeMillis()
             prefs.edit().putLong("last_seen_ms", now).apply()
             mutableStateOf(
-                CharacterLogic.greeting(
-                    profile.figure.character,
+                PersonalityLogic.greeting(
+                    profile.personality,
                     profile.name,
                     java.util.Calendar.getInstance()
                         .get(java.util.Calendar.HOUR_OF_DAY),
@@ -413,8 +413,8 @@ private fun ProfileHome(
                 while (true) {
                     kotlinx.coroutines.delay(14000)
                     idleIndex++
-                    saying = CharacterLogic.idleSaying(
-                        profile.figure.character,
+                    saying = PersonalityLogic.idleSaying(
+                        profile.personality,
                         todayEpochDay + idleIndex
                     )
                 }
@@ -460,8 +460,9 @@ private fun ProfileHome(
         ) {
             // Wusel direkt im Raum (v0.15.0, Simon): keine
             // eigene Bühnen-Karte, Bodenschatten verankert.
-            CharacterStage(
+            WuselStage(
                 figure = profile.figure,
+                personality = profile.personality,
                 trickTrigger = trickTrigger,
                 onTap = {
                     tapCount++
@@ -469,10 +470,10 @@ private fun ProfileHome(
                     tapTimes += nowMs
                     feedback?.play(SoundId.GIGGLE)
                     when {
-                        CharacterLogic.isTripleTap(tapTimes) -> {
+                        PersonalityLogic.isTripleTap(tapTimes) -> {
                             // Versteckte Reaktion + Konfetti.
                             tapTimes.clear()
-                            saying = profile.figure.character
+                            saying = profile.personality
                                 .hiddenSaying
                             confetti = true
                             feedback?.play(SoundId.CHEER)
@@ -483,24 +484,24 @@ private fun ProfileHome(
                             }
                         }
                         tapCount % 5 == 0 -> {
-                            saying = profile.figure.character
+                            saying = profile.personality
                                 .trickSaying
                             trickTrigger++
                             onEasterEgg(Sticker.EGG_SOMERSAULT)
                         }
-                        else -> saying = CharacterLogic
+                        else -> saying = PersonalityLogic
                             .tapSaying(
-                                profile.figure.character,
+                                profile.personality,
                                 tapCount.toLong()
                             )
                     }
                 },
                 onPetHappy = {
-                    saying = profile.figure.character.petSaying
+                    saying = profile.personality.petSaying
                     feedback?.play(SoundId.GIGGLE, 0.7)
                 },
                 onTrick = {
-                    saying = profile.figure.character
+                    saying = profile.personality
                         .trickSaying
                     feedback?.play(SoundId.CHEER)
                 },
@@ -790,11 +791,14 @@ private fun FigureEditorScreen(
                 showRandomConfirm = false
                 randomUndo =
                     com.github.shaeusler15.wuselfang.core.RandomUndo(profile)
-                val random = RandomCharacter.create()
+                val random = RandomWusel.create()
                 onChange(
                     stored.copy(
                         profile = if (child != null) {
-                            profile.copy(figure = random.figure)
+                            profile.copy(
+                                figure = random.figure,
+                                personality = random.personality
+                            )
                         } else {
                             random
                         }
@@ -862,8 +866,9 @@ private fun FigureEditorScreen(
             var editorTrick by remember {
                 androidx.compose.runtime.mutableIntStateOf(0)
             }
-            CharacterStage(
+            WuselStage(
                 figure = figure,
+                personality = profile.personality,
                 trickTrigger = editorTrick,
                 onTap = { feedback?.play(SoundId.GIGGLE) },
                 onPetHappy = {
@@ -909,34 +914,47 @@ private fun FigureEditorScreen(
             }
         }
 SettingsGroup(
-    icon = figure.character.emoji,
-    title = "Charakter",
-    subtitle = figure.character.label + " – " +
-        figure.character.personality
+    icon = profile.personality.emoji,
+    title = "Persönlichkeit",
+    subtitle = profile.personality.label + " – " +
+        profile.personality.description
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        CharacterKind.entries.forEach { character ->
+        Personality.entries.forEach { personality ->
             FilterChip(
-                selected = figure.character == character,
+                selected = profile.personality == personality,
                 onClick = {
                     // Bewusste Auswahl, kein Zufall: kein
-                    // Bestätigungsdialog nötig (v0.15.0).
-                    updateFigure(
-                        figure.copy(character = character)
+                    // Bestätigungsdialog nötig. Ändert nur
+                    // Sprüche/Trick/Verhalten, nie das
+                    // Aussehen (Gestalt bleibt unverändert).
+                    onChange(
+                        stored.copy(
+                            profile = profile.copy(
+                                personality = personality
+                            )
+                        )
                     )
                     feedback?.play(SoundId.GIGGLE)
                 },
                 label = {
-                    Text("${character.emoji} ${character.label}")
+                    Text(
+                        "${personality.emoji} " +
+                            personality.label
+                    )
                 }
             )
         }
     }
     Text(
-        "Lieblingstrick: ${figure.character.trickName} – " +
+        "Die Persönlichkeit ändert nur Sprüche, " +
+            "Lieblingstrick und Verhalten – dein " +
+            "Aussehen unten bleibt genau so, wie du " +
+            "es gestaltet hast. Lieblingstrick: " +
+            "${profile.personality.trickName} – " +
             "lange streicheln oder hier antippen. " +
             "Drehen geht mit dem Finger auf der Vorschau.",
         fontSize = 14.sp,

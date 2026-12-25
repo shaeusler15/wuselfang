@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BodyShape
-import com.github.shaeusler15.wuselfang.core.CharacterKind
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
@@ -93,15 +92,14 @@ fun DrawScope.drawFigure(
     val rx = radius * squash
     val ry = radius / squash
 
-    // Charakter bestimmt die Ohren (v0.15.0), Wusel nutzt
-    // die freie Ohren-Auswahl. Füßchen zuerst (hinterm Körper
-    // unten), dann Körper mit weicher Schattierung.
+    // Aussehen kommt allein aus der nutzerkonfigurierten
+    // Gestalt (Farbe/Form/Ohren/Augen/Mund/Accessoires).
+    // Die Persönlichkeit zeichnet hier nichts: keine
+    // eigenen Ohren, keine Schnauze, keine Patches
+    // (Korrektur Simon, 2026-12-25). Füßchen zuerst
+    // (hinterm Körper unten), dann Körper mit Schattierung.
     drawFeet(center, rx, ry, darken(body, 0.12f))
-    if (figure.character == CharacterKind.WUSEL) {
-        drawEars(figure.ears, center, rx, ry, body)
-    } else {
-        drawCharacterEars(figure.character, center, rx, ry, body)
-    }
+    drawEars(figure.ears, center, rx, ry, body)
     drawBody(figure.bodyShape, center, rx, ry, body)
     // Weiches Licht oben links (3D-Gefühl, v0.15.0).
     drawOval(
@@ -121,7 +119,6 @@ fun DrawScope.drawFigure(
     drawCircle(CHEEK.copy(alpha = 0.75f), rx * 0.16f, Offset(center.x - rx * 0.58f, center.y + ry * 0.08f))
     drawCircle(CHEEK.copy(alpha = 0.75f), rx * 0.16f, Offset(center.x + rx * 0.58f, center.y + ry * 0.08f))
 
-    drawCharacterFace(figure.character, center, rx, ry, body)
     drawEyes(figure.eyes, center, rx, ry)
     drawMouth(figure.mouth, center, rx, ry)
     drawAccessories(figure.accessories, center, rx, ry)
@@ -491,177 +488,5 @@ private fun DrawScope.drawFeet(
             ),
             size = Size(rx * 0.60f, ry * 0.30f)
         )
-    }
-}
-
-/** Ohren je Charakter (v0.15.0). */
-private fun DrawScope.drawCharacterEars(
-    character: CharacterKind,
-    center: Offset, rx: Float, ry: Float, body: Color
-) {
-    val darker = darken(body)
-    when (character) {
-        CharacterKind.WUSEL -> Unit
-        CharacterKind.HASE -> listOf(-1f, 1f).forEach { side ->
-            // Lange Hasenohren mit rosa Innenseite.
-            drawOval(
-                color = darker,
-                topLeft = Offset(
-                    center.x + side * rx * 0.42f - rx * 0.20f,
-                    center.y - ry * 1.95f
-                ),
-                size = Size(rx * 0.40f, ry * 1.25f)
-            )
-            drawOval(
-                color = Color(0xFFFFAFCC),
-                topLeft = Offset(
-                    center.x + side * rx * 0.42f - rx * 0.10f,
-                    center.y - ry * 1.78f
-                ),
-                size = Size(rx * 0.20f, ry * 0.92f)
-            )
-        }
-        CharacterKind.KATZE, CharacterKind.FUCHS ->
-            drawEars(Ears.POINTY, center, rx, ry, body)
-        CharacterKind.PANDA -> listOf(-1f, 1f).forEach { side ->
-            drawCircle(
-                Color(0xFF3B2F2F), rx * 0.36f,
-                Offset(
-                    center.x + side * rx * 0.74f,
-                    center.y - ry * 0.84f
-                )
-            )
-        }
-        CharacterKind.FROSCH -> listOf(-1f, 1f).forEach { side ->
-            // Augen-Hügel oben auf dem Kopf.
-            drawCircle(
-                body, rx * 0.30f,
-                Offset(
-                    center.x + side * rx * 0.44f,
-                    center.y - ry * 0.98f
-                )
-            )
-        }
-        CharacterKind.EULE -> listOf(-1f, 1f).forEach { side ->
-            val path = Path().apply {
-                moveTo(center.x + side * rx * 0.85f, center.y - ry * 0.62f)
-                lineTo(center.x + side * rx * 0.98f, center.y - ry * 1.18f)
-                lineTo(center.x + side * rx * 0.42f, center.y - ry * 0.92f)
-                close()
-            }
-            drawPath(path, darker)
-        }
-        CharacterKind.DINO -> {
-            // Rücken-Stacheln als kleine Dreiecke oben.
-            for (i in -1..1) {
-                val path = Path().apply {
-                    moveTo(center.x + i * rx * 0.42f - rx * 0.18f, center.y - ry * 0.92f)
-                    lineTo(center.x + i * rx * 0.42f, center.y - ry * 1.38f)
-                    lineTo(center.x + i * rx * 0.42f + rx * 0.18f, center.y - ry * 0.92f)
-                    close()
-                }
-                drawPath(path, Color(0xFFFFE3B3))
-            }
-        }
-    }
-}
-
-/** Schnauze/Patches/Schnabel je Charakter (v0.15.0). */
-private fun DrawScope.drawCharacterFace(
-    character: CharacterKind,
-    center: Offset, rx: Float, ry: Float, body: Color
-) {
-    when (character) {
-        CharacterKind.WUSEL, CharacterKind.HASE -> Unit
-        CharacterKind.KATZE -> {
-            // Schnurrhaare.
-            listOf(-1f, 1f).forEach { side ->
-                for (row in -1..1) {
-                    drawLine(
-                        INK.copy(alpha = 0.55f),
-                        Offset(
-                            center.x + side * rx * 0.42f,
-                            center.y + ry * (0.10f + row * 0.09f)
-                        ),
-                        Offset(
-                            center.x + side * rx * 0.98f,
-                            center.y + ry * (0.04f + row * 0.14f)
-                        ),
-                        strokeWidth = rx * 0.03f,
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
-            drawCircle(
-                Color(0xFFFF8FA3), rx * 0.07f,
-                Offset(center.x, center.y + ry * 0.02f)
-            )
-        }
-        CharacterKind.FUCHS -> {
-            // Helle Schnauze + dunkle Nase.
-            drawOval(
-                color = Color.White.copy(alpha = 0.9f),
-                topLeft = Offset(center.x - rx * 0.42f, center.y - ry * 0.02f),
-                size = Size(rx * 0.84f, ry * 0.62f)
-            )
-            drawCircle(
-                INK, rx * 0.09f,
-                Offset(center.x, center.y + ry * 0.10f)
-            )
-        }
-        CharacterKind.PANDA -> listOf(-1f, 1f).forEach { side ->
-            // Augen-Patches.
-            drawOval(
-                color = Color(0xFF3B2F2F).copy(alpha = 0.85f),
-                topLeft = Offset(
-                    center.x + side * rx * 0.36f - rx * 0.24f,
-                    center.y - ry * 0.46f
-                ),
-                size = Size(rx * 0.48f, ry * 0.58f)
-            )
-        }
-        CharacterKind.FROSCH -> {
-            // Breites Frosch-Lächeln.
-            drawArc(
-                color = INK,
-                startAngle = 15f, sweepAngle = 150f,
-                useCenter = false,
-                topLeft = Offset(center.x - rx * 0.55f, center.y - ry * 0.28f),
-                size = Size(rx * 1.1f, ry * 0.72f),
-                style = Stroke(width = rx * 0.06f, cap = StrokeCap.Round)
-            )
-        }
-        CharacterKind.EULE -> {
-            // Herz-Gesicht + kleiner Schnabel.
-            drawOval(
-                color = Color.White.copy(alpha = 0.75f),
-                topLeft = Offset(center.x - rx * 0.62f, center.y - ry * 0.62f),
-                size = Size(rx * 1.24f, ry * 1.05f)
-            )
-            val beak = Path().apply {
-                moveTo(center.x - rx * 0.14f, center.y + ry * 0.02f)
-                lineTo(center.x + rx * 0.14f, center.y + ry * 0.02f)
-                lineTo(center.x, center.y + ry * 0.26f)
-                close()
-            }
-            drawPath(beak, Color(0xFFFFB703))
-        }
-        CharacterKind.DINO -> {
-            // Helle Schnauze + Nasenlöcher.
-            drawOval(
-                color = lighten(body, 0.45f),
-                topLeft = Offset(center.x - rx * 0.48f, center.y - ry * 0.02f),
-                size = Size(rx * 0.96f, ry * 0.60f)
-            )
-            listOf(-1f, 1f).forEach { side ->
-                drawCircle(
-                    INK.copy(alpha = 0.7f), rx * 0.045f,
-                    Offset(
-                        center.x + side * rx * 0.16f,
-                        center.y + ry * 0.08f
-                    )
-                )
-            }
-        }
     }
 }

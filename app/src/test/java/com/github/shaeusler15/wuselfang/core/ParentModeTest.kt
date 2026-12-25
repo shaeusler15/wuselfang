@@ -371,7 +371,8 @@ class ParentModeTest {
                 figure = it.figure.copy(
                     bodyColorArgb = 0xFF6EC6E8,
                     accessories = setOf(Accessory.CAP, Accessory.GLASSES)
-                )
+                ),
+                personality = Personality.ALBERN
             )
         }
         state = addTask(state, minutes = 20, repeat = ChoreRepeat.WEEKLY)
@@ -381,6 +382,31 @@ class ParentModeTest {
         assertEquals(state.parentPinHash, restored.parentPinHash)
         assertEquals(state.children, restored.children)
         assertEquals(state.tasks, restored.tasks)
+    }
+
+    @Test
+    fun `Codec alte Kinderdaten ohne Persoenlichkeit lesen Standard`() {
+        // Zeile wie vor der Persönlichkeit (19 Felder):
+        // Gestalt bleibt, Persönlichkeit fällt auf Standard.
+        val state = stateWithChild()
+        val encoded = ParentModeCodec.encode(state)
+        val legacy = encoded.lines().joinToString("\n") { line ->
+            if (line.startsWith("C|")) {
+                line.substringBeforeLast("|")
+            } else {
+                line
+            }
+        }
+        val restored = ParentModeCodec.decode(legacy)
+        assertEquals(1, restored.children.size)
+        assertEquals(
+            state.children.single().figure,
+            restored.children.single().figure
+        )
+        assertEquals(
+            Personality.DEFAULT,
+            restored.children.single().personality
+        )
     }
 
     @Test

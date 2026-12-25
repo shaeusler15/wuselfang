@@ -131,7 +131,8 @@ private fun botPlayers(count: Int): List<PlayerState> =
         .mapIndexed { index, botProfile ->
             PlayerState(
                 index + 1, botProfile.name, botProfile.figure,
-                isBot = true, catchEffect = botProfile.catchEffect
+                isBot = true, catchEffect = botProfile.catchEffect,
+                personality = botProfile.personality
             )
         }
 
@@ -235,7 +236,8 @@ fun GameScreen(
             name = profile.name.ifBlank { "Wusel" },
             figure = profile.figure,
             isBot = false,
-            catchEffect = profile.catchEffect
+            catchEffect = profile.catchEffect,
+            personality = profile.personality
         )
         Game(
             players = listOf(human) + botPlayers(botCount),

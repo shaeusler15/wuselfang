@@ -1093,18 +1093,29 @@ private fun PlayerList(players: List<Protocol.NetPlayer>, ownId: Int) {
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Vorschau = konfigurierte Gestalt; die
+                // Persönlichkeit steht nur als Text dabei
+                // (Verhalten, kein Aussehen).
                 FigurePreview(figure = player.figure, modifier = Modifier.size(46.dp))
                 Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = player.name +
-                        (if (player.id == ownId) " (du)" else "") +
-                        (if (player.isHost) " 👑" else "") +
-                        (if (player.isBot) " 🤖" else "") +
-                        " ${player.catchEffect.emoji}",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = INK
-                )
+                Column {
+                    Text(
+                        text = player.name +
+                            (if (player.id == ownId) " (du)" else "") +
+                            (if (player.isHost) " 👑" else "") +
+                            (if (player.isBot) " 🤖" else "") +
+                            " ${player.catchEffect.emoji}",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = INK
+                    )
+                    Text(
+                        text = "${player.personality.emoji} " +
+                            player.personality.label,
+                        fontSize = 13.sp,
+                        color = INK.copy(alpha = 0.65f)
+                    )
+                }
             }
         }
     }

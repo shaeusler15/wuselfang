@@ -310,6 +310,14 @@ private fun OnlineWuselDialog(
                         fontSize = 14.sp,
                         color = Color(0xFF5D5348)
                     )
+                    // Persönlichkeit nur als Text/Verhalten;
+                    // das Bild ist die konfigurierte Gestalt.
+                    Text(
+                        text = "${peer.personality.emoji} " +
+                            peer.personality.label,
+                        fontSize = 14.sp,
+                        color = Color(0xFF5D5348)
+                    )
                 }
             }
         },

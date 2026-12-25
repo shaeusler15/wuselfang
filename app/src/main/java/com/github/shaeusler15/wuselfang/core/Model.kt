@@ -67,12 +67,20 @@ enum class Accessory(val label: String) {
 }
 
 /**
- * Aussehen einer Figur. [bodyColorArgb] ist ein ARGB-Wert als Long,
- * damit die Kernlogik keine Android-Farbklassen braucht.
+ * Aussehen einer Figur – und NUR das Aussehen.
+ * [bodyColorArgb] ist ein ARGB-Wert als Long, damit die
+ * Kernlogik keine Android-Farbklassen braucht.
  *
  * [accessories] darf mehrere Accessoires gleichzeitig enthalten
  * (Simons Wunsch, 2026-12-20); leer bedeutet „keins“.
  * [Accessory.NONE] gehört nie in die Menge.
+ *
+ * Die Persönlichkeit steht bewusst NICHT hier, sondern am
+ * Profil ([PlayerProfile.personality]): Sie steuert nur
+ * Sprüche/Animationen/Verhalten und darf das Aussehen nie
+ * ändern (Korrektur Simon, 2026-12-25). Ein
+ * Persönlichkeitswechsel lässt diese Konfiguration und
+ * damit alle Zeichenparameter unverändert.
  */
 data class FigureConfig(
     val bodyColorArgb: Long = 0xFFFFB84D,
@@ -80,12 +88,10 @@ data class FigureConfig(
     val ears: Ears = Ears.POINTY,
     val eyes: Eyes = Eyes.DOTS,
     val mouth: Mouth = Mouth.SMILE,
-    val accessories: Set<Accessory> = emptySet(),
-    /** Charakter mit Persönlichkeit (v0.15.0). */
-    val character: CharacterKind = CharacterKind.DEFAULT
+    val accessories: Set<Accessory> = emptySet()
 )
 
-/** Körperfarben für den Figur-Editor und den Zufalls-Charakter (ARGB). */
+/** Körperfarben für den Figur-Editor und den Zufalls-Wusel (ARGB). */
 val FIGURE_BODY_COLORS: List<Long> = listOf(
     0xFFFFB84D, // Orange
     0xFFFF8FA3, // Rosa
@@ -123,7 +129,7 @@ val CATCH_EFFECT_NAMES: List<String> = listOf(
  * Spieler jemanden fängt, spielt seine Emoji-Signatur-Animation an
  * der Position des Gefangenen (💣 explodiert wirklich, 😍/💖 umarmt
  * mit Herzen). Jeder stellt seinen Effekt selbst ein; er bleibt
- * über App-Starts gespeichert (anders als der Zufalls-Charakter)
+ * über App-Starts gespeichert (anders als der Zufalls-Wusel)
  * und wird im Multiplayer übertragen.
  */
 data class CatchEffect(
@@ -143,8 +149,14 @@ data class CatchEffect(
 
 data class PlayerProfile(
     val name: String = "Wusel",
+    /** Aussehen: vollständig nutzerkonfiguriert. */
     val figure: FigureConfig = FigureConfig(),
-    val catchEffect: CatchEffect = CatchEffect()
+    val catchEffect: CatchEffect = CatchEffect(),
+    /**
+     * Persönlichkeit: nur Sprüche/Tricks/Reaktionen/
+     * Verhalten, niemals Aussehen (siehe [Personality]).
+     */
+    val personality: Personality = Personality.DEFAULT
 )
 
 /** Rollen aller Modi (CROWN/BOMB kommen in Sprint 4 dazu). */
@@ -168,7 +180,9 @@ class PlayerState(
     val figure: FigureConfig,
     val isBot: Boolean = false,
     /** Persönlicher Fang-Effekt dieses Spielers. */
-    val catchEffect: CatchEffect = CatchEffect()
+    val catchEffect: CatchEffect = CatchEffect(),
+    /** Persönlichkeit (nur Verhalten, kein Aussehen). */
+    val personality: Personality = Personality.DEFAULT
 ) {
     var pos: Vec2 = Vec2.ZERO
     var vel: Vec2 = Vec2.ZERO

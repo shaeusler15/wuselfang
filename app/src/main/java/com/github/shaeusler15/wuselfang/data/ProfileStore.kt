@@ -3,7 +3,7 @@ package com.github.shaeusler15.wuselfang.data
 import android.content.Context
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.CameraMode
-import com.github.shaeusler15.wuselfang.core.CharacterKind
+import com.github.shaeusler15.wuselfang.core.Personality
 import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.BotSkill
@@ -20,7 +20,7 @@ import com.github.shaeusler15.wuselfang.core.FeedbackSettings
 import com.github.shaeusler15.wuselfang.core.SoundPack
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
-import com.github.shaeusler15.wuselfang.core.RandomCharacter
+import com.github.shaeusler15.wuselfang.core.RandomWusel
 
 enum class JoystickSide { LEFT, RIGHT }
 
@@ -48,7 +48,7 @@ data class StoredProfile(
     val botCount: Int = Balance.DEFAULT_TRAINING_BOTS,
     /**
      * Persönlicher Fang-Effekt. Liegt bewusst getrennt vom
-     * Zufalls-Charakter, damit 🎲 ihn nicht ändert; er bleibt
+     * Zufalls-Wusel, damit 🎲 ihn nicht ändert; er bleibt
      * über App-Starts gespeichert (Simons Wunsch, 2026-12-21).
      */
     val catchEffect: CatchEffect = CatchEffect(),
@@ -99,7 +99,7 @@ data class StoredProfile(
  * lebendig“): Die eigene Figur begrüßt das Kind bei jedem
  * Start wieder; 🎲 Zufall bleibt die bewusste Aktion zum
  * Neu-Würfeln. Nur beim allerersten Start wird einmal ein
- * Zufalls-Charakter gewürfelt. Joystick-Seite, Rundendauer,
+ * Zufalls-Wusel gewürfelt. Joystick-Seite, Rundendauer,
  * Bot-Stärke, Bot-Anzahl, Fang-Effekt, Spielmodus,
  * Sound/Vibration/Musik, Modifier und Hintergrund bleiben
  * ebenfalls erhalten.
@@ -193,9 +193,16 @@ class ProfileStore(context: Context) {
                 stored.profile.figure.accessories
                     .joinToString(",") { it.name }
             )
+            // Persönlichkeit (nur Verhalten): neuer Key;
+            // alter Charakter-Key bekommt den gemappten
+            // Alt-Namen, damit ein Downgrade sie findet.
+            .putString(
+                KEY_PERSONALITY,
+                stored.profile.personality.name
+            )
             .putString(
                 KEY_CHARACTER,
-                stored.profile.figure.character.name
+                stored.profile.personality.legacyName
             )
             .putString(KEY_JOYSTICK_SIDE, stored.joystickSide.name)
             .putInt(KEY_ROUND_SECONDS, stored.roundSeconds)
@@ -237,7 +244,7 @@ class ProfileStore(context: Context) {
     private fun loadProfile(): PlayerProfile {
         val name = prefs.getString(KEY_NAME, null)
         if (name.isNullOrBlank()) {
-            val random = RandomCharacter.create()
+            val random = RandomWusel.create()
             prefs.edit()
                 .putString(KEY_NAME, random.name)
                 .putLong(KEY_COLOR, random.figure.bodyColorArgb)
@@ -251,7 +258,10 @@ class ProfileStore(context: Context) {
                         .joinToString(",") { it.name }
                 )
                 .putString(
-                    KEY_CHARACTER, random.figure.character.name
+                    KEY_PERSONALITY, random.personality.name
+                )
+                .putString(
+                    KEY_CHARACTER, random.personality.legacyName
                 )
                 .apply()
             return random
@@ -273,10 +283,14 @@ class ProfileStore(context: Context) {
                 ears = enumValue(KEY_EARS, Ears.POINTY),
                 eyes = enumValue(KEY_EYES, Eyes.DOTS),
                 mouth = enumValue(KEY_MOUTH, Mouth.SMILE),
-                accessories = accessories,
-                character = enumValue(
-                    KEY_CHARACTER, CharacterKind.DEFAULT
-                )
+                accessories = accessories
+            ),
+            // Migration: neuer Key gewinnt; steht nur der
+            // alte Charakter-Key (Tier-Name bis v0.15.0),
+            // wird er auf die Persönlichkeit gemappt.
+            personality = Personality.fromStored(
+                prefs.getString(KEY_PERSONALITY, null)
+                    ?: prefs.getString(KEY_CHARACTER, null)
             )
         )
     }
@@ -294,6 +308,8 @@ class ProfileStore(context: Context) {
         const val KEY_EYES = "eyes"
         const val KEY_MOUTH = "mouth"
         const val KEY_ACCESSORY = "accessory"
+        const val KEY_PERSONALITY = "personality"
+        /** Alt-Key (Tier-Charakter bis v0.15.0), nur Migration/Downgrade. */
         const val KEY_CHARACTER = "character"
         const val KEY_JOYSTICK_SIDE = "joystick_side"
         const val KEY_JOYSTICK_RIGHT_MIGRATION = "joystick_right_default_v1"
