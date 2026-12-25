@@ -24,6 +24,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.CharacterKind
+import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.RoomKind
 import com.github.shaeusler15.wuselfang.core.FigureConfig
@@ -34,6 +36,7 @@ import com.github.shaeusler15.wuselfang.core.SnackKind
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.StoredProfile
 import com.github.shaeusler15.wuselfang.ui.ArenaCanvas
+import com.github.shaeusler15.wuselfang.ui.CharacterStage
 import com.github.shaeusler15.wuselfang.ui.GameLayout
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import androidx.compose.material3.Text
@@ -359,5 +362,60 @@ class ScreenshotTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun charaktereUnd3dSteuerung() {
+        composeRule.mainClock.autoAdvance = false
+        var current by mutableStateOf<CharacterKind?>(
+            CharacterKind.WUSEL
+        )
+        composeRule.setContent {
+            Box(Modifier.size(400.dp, 500.dp)) {
+                val character = current
+                if (character != null) {
+                    CharacterStage(
+                        figure = FigureConfig(
+                            character = character
+                        ),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    ArenaCanvas(
+                        players = listOf(
+                            RenderPlayer(
+                                0, "Simon",
+                                FigureConfig(
+                                    character =
+                                        CharacterKind.FROSCH
+                                ),
+                                Vec2(0.0, 10.0), Vec2.ZERO,
+                                Role.RUNNER, immune = false
+                            )
+                        ),
+                        fieldRadius = 67.0,
+                        baseFieldRadius = 67.0,
+                        time = 10.0,
+                        ownId = 0,
+                        inputVector = Vec2.ZERO,
+                        onTouchInput = {},
+                        cameraMode = CameraMode.THREE_D,
+                        threeDControlMode =
+                            ThreeDControlMode.TWO_THUMBS,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+        for (character in CharacterKind.entries) {
+            composeRule.runOnIdle { current = character }
+            composeRule.mainClock.advanceTimeBy(600)
+            save(
+                "charakter-" + character.name.lowercase()
+            )
+        }
+        composeRule.runOnIdle { current = null }
+        composeRule.mainClock.advanceTimeBy(600)
+        save("arena-3d-zwei-daumen")
     }
 }

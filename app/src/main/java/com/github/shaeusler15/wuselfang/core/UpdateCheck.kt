@@ -9,7 +9,7 @@ package com.github.shaeusler15.wuselfang.core
  */
 object AppVersion {
     /** Muss zu versionName in app/build.gradle.kts passen. */
-    const val NAME = "0.14.0"
+    const val NAME = "0.15.0"
     const val DOWNLOAD_URL =
         "https://github.com/shaeusler15/wuselfang/releases/" +
             "latest/download/wuselfang.apk"

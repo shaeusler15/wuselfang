@@ -597,3 +597,40 @@ Modi bis zum Podium als Journey.
   Session = Schluss); Sende-Warteschlange unbegrenzt
   (jetzt max. 6, veraltete Eingaben fallen weg);
   Protokoll-Zeilen unbegrenzt lang (Limit 64k Zeichen).
+
+### 3D-Steuerung + Charaktere (v0.15.0, Simon 2026-12-25)
+
+- 3D-Kamera schwenkte zu schnell/unberechenbar und der
+  Joystick wirkte weltfest. Vier konfigurierbare Arten
+  (Einstellungen + Schnellwechsel im Spiel, persistiert,
+  Standard Ruhig): Ruhig 🧭 stark gedämpft mit Totzone
+  und Dreh-Begrenzung, Fest 🗺️ feste Ausrichtung,
+  Frei 🎥 Wisch dreht Kamera, Zwei Daumen 🎮 wie PUBG
+  (links laufen, rechts gucken, Multi-Touch getrennt,
+  Dash erreichbar). Eingabe immer bildschirmrelativ
+  (Joystick hoch = von Kamera weg), Dash konsistent,
+  alle Modi/Extras, Minimap/Rand-Pfeile unverändert.
+  Übersicht/Recherche: `docs/3D-STEUERUNG.md`.
+- Acht Charaktere (Wusel, Hase, Katze, Fuchs, Panda,
+  Frosch, Eule, Dino) mit Persönlichkeit, eigenen
+  Sprüchen und Lieblingstrick; Auswahl im Wusel-Bereich,
+  bewusst (kein Zufall), Farben/Accessoires kombinierbar,
+  persistiert, im Multiplayer für andere sichtbar
+  (Protokoll rückwärtskompatibel, alte Clients zeigen
+  Standard-Wusel). Ausbauplan: `docs/CHARAKTERE.md`.
+- Niedlicher in 3D/Home/Vorschau: rund, große Augen,
+  Wangen, Füßchen, weiche Schattierung, Charakter-Ohren/
+  Schnauze. Drehbar per Finger (federt zurück, schaut
+  einen an), Atmen, Blinzeln, Blick folgt Finger,
+  Streicheln macht schläfrig-glücklich (Soundpaket),
+  langes Streicheln = Trick, 3× schnell antippen =
+  versteckte Reaktion, Begrüßung nach Tageszeit und
+  Rückkehr-Freude.
+- „Figur“ heißt nutzerseitig überall „Wusel“ (Tab
+  Home, Wusel, Album, Optionen; „Dein Wusel“). Zufalls-
+  Button auf Home entfernt, im Wusel-Bereich bleibt er
+  mit Bestätigung + Rückgängig.
+- Home: keine eigene Bühnen-Karte mehr, Wusel steht
+  direkt im Raum (Bodenschatten), Name links oben.
+- Agenda: Multi-Language inkl. Bayerisch als späteres
+  Paket in `docs/AGENDA.md` (jetzt nur Agenda).

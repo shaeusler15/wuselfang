@@ -1,7 +1,7 @@
 # 🐾 Wuselfang
 
 **Fangen spielen mit niedlichen Wuseln – alle im gleichen WLAN, ganz
-ohne Internet, Konto oder Server.** Jeder hat seine eigene Figur auf
+ohne Internet, Konto oder Server.** Jeder hat seine eigene Wusel auf
 einer runden Wiese, die mit der Spielerzahl wächst. Wie auf dem
 Schulhof, nur digital.
 
@@ -64,7 +64,7 @@ die normale Installation ist das nicht nötig.
 > **Hinweis für frühe Tester:** Wer noch eine Debug-Version (0.5.0 oder
 > älter) installiert hat, muss diese einmal deinstallieren, bevor sich
 > die Release-Version installieren lässt. Einstellungen gehen dabei
-> verloren, die Figur wird beim Start sowieso neu gewürfelt.
+> verloren, die Wusel wird beim Start sowieso neu gewürfelt.
 
 ## 🎮 So spielt ihr zusammen
 
@@ -94,7 +94,7 @@ Gesteuert wird mit dem **Floating Joystick**: Zu Rundenbeginn zeigt
 eine dezente Joystick-Fläche in der Daumenzone, wo der Daumen hin
 darf („Daumen hierher & ziehen“) – danach gilt: Daumen irgendwo auf
 die untere Bildschirmhälfte legen, der Joystick entsteht dort, Ziehen
-bewegt die Figur (leicht = schleichen, voll = rennen), Loslassen =
+bewegt die Wusel (leicht = schleichen, voll = rennen), Loslassen =
 stehen. Ein **schneller Wisch** mit dem Steuer-Daumen löst den
 „Flitz!“-Dash in Wischrichtung aus (4 s Abklingzeit, kleiner Stups,
 wenn er wieder bereit ist); der Flitz!-Knopf geht zusätzlich.
@@ -122,16 +122,16 @@ Oben im Spiel siehst du immer Restzeit und deinen aktuellen Platz.
 Dazu: Jeder stellt seinen eigenen **Fang-Effekt** ein (⭐ 🎉 💖 🫧 🍀
 🔥 ❄️ 🎈 🌟 💥 😍 💣) – die Bombe explodiert wirklich, die Herzen
 umarmen – Antippen im Editor spielt Animation und Sound sofort ab.
-Figur und Name bleiben erhalten und lassen sich im Editor
+Wusel und Name bleiben erhalten und lassen sich im Editor
 anpassen oder dort per **🎲 Zufall**-Knopf neu würfeln.
 Sounds und Vibration sind abschaltbar. Dazu gibt es leise
 **Menü-Musik** (synthetisiert, im Spiel aus, unter
 Einstellungen → Musik abschaltbar) und kurze Jubel-Jingles –
-die Figur spricht über Sprechblasen statt Sprachausgabe.
+die Wusel spricht über Sprechblasen statt Sprachausgabe.
 
 ## ⭐ Stickeralbum & Tagesüberraschung
 
-Die eigene Figur bleibt erhalten und begrüßt dich mit Namen –
+Die eigene Wusel bleibt erhalten und begrüßt dich mit Namen –
 antippen kitzelt sie (Kichern + Herzchen). Für Fänge, Krone,
 Bombe, Rettungen, gespielte Modi, Aufgaben und Mitspieler gibt
 es **Sticker** im Album (Startseite → Stickeralbum): gesammelte
@@ -182,20 +182,20 @@ Jeder Spieler stellt seine Kamera selbst ein
 (**Einstellungen → Kamera**, oder mitten im Spiel über den kleinen
 Kamera-Knopf unten in der Mitte): **Totale 🗺️** zeigt die ganze
 Arena wie bisher. **Nah dran 🔍** zoomt wie bei slither.io auf die
-eigene Figur, die Kamera fährt sanft mit und die Figuren sind groß –
+eigene Wusel, die Kamera fährt sanft mit und die Wusel sind groß –
 gerade auf kleinen Displays. Damit man sich nicht verirrt, gibt es
 eine **Minimap** oben links in der Arena (alle Spieler als Punkte,
 Fänger rot, Item-Träger golden, du weiß umringt) und **Rand-Pfeile**
 zu Fängern und Item-Trägern außerhalb des Bildes. Die Einstellung
 gilt nur für dein Handy, alle anderen sehen ihre eigene Ansicht.
 **Schräg 📐** kippt die Arena wie eine Wiese (2,5D): hinten sind
-die Figuren kleiner, vorne größer, Bäume und Insel haben Höhe.
-**3D 🧊** ist echtes 3D: Die Kamera schwebt hinter deiner Figur
+die Wusel kleiner, vorne größer, Bäume und Insel haben Höhe.
+**3D 🧊** ist echtes 3D: Die Kamera schwebt hinter deiner Wusel
 über der Wiese, alle Wusel, Bäume, die Insel und Leckereien sind
 dreidimensional – mit Minimap und Rand-Pfeilen wie im Zoom.
 
-Die App ist warm gestaltet wie ein Kinderzimmer: Creme, Pfirsich und Wiesen-Grün, runde Knöpfe, die beim Drücken federn, und deine Figur im Mittelpunkt. Unten gibt es eine **Tab-Leiste** wie bei Magic Sort: 🏠 Home,
-🏆 Album, 🎨 Figur und ⚙️ Einstellungen ganz rechts – antippen
+Die App ist warm gestaltet wie ein Kinderzimmer: Creme, Pfirsich und Wiesen-Grün, runde Knöpfe, die beim Drücken federn, und deine Wusel im Mittelpunkt. Unten gibt es eine **Tab-Leiste** wie bei Magic Sort: 🏠 Home,
+🎨 Wusel, 🏆 Album und ⚙️ Optionen ganz rechts – antippen
 oder wischen wechselt den Tab.
 
 ## 🪙 Punkte-Konto & gemeinsame Sitzung
@@ -218,7 +218,7 @@ Für Familien gibt es einen eingebauten Eltern-Modus – komplett
 optional, ohne Konto, ohne Cloud, ohne Werbung. Ohne ihn spielt
 sich Wuselfang wie immer.
 
-- **Kinderprofile** mit eigener Figur und Spielzeit-Guthaben
+- **Kinderprofile** mit eigener Wusel und Spielzeit-Guthaben
   in Minuten. Profilwechsel (auch die Erstauswahl nach dem
   App-Start) geht immer nur mit PIN: Kind-PIN des Ziel-Kindes,
   falls gesetzt, sonst Eltern-PIN – die Eltern-PIN geht immer.
@@ -235,7 +235,7 @@ sich Wuselfang wie immer.
   freundlich die nächste Aufgabe statt nur „gesperrt“. Eltern
   stellen ein, wann die Zeit läuft: **nur beim Spielen** 🎮
   (Spiel-Screens) oder **solange die App offen ist** 📱 (auch
-  Menüs, Figur-Editor und Aufgaben; Profilauswahl und
+  Menüs, Wusel-Editor und Aufgaben; Profilauswahl und
   Eltern-Bereich zählen nie, Hintergrund auch nicht).
 - **Ehrlich:** Der Eltern-Modus steuert nur Wuselfang auf diesem
   Gerät. Andere Apps oder Geräte begrenzt er nicht – dafür gibt
@@ -253,7 +253,7 @@ in der Daumenzone, oben nur Titel und Info. Auf Tablet und
 aufgeklapptem Foldable gilt Zwei-Daumen-Bedienung: Zurück
 unten links, Hauptaktion unten rechts in den Ecken, Inhalt
 zentriert mit begrenzter Breite, zwei Spalten nur wo
-natürlich (Start, Figur gestalten). Im Spiel nutzt die
+natürlich (Start, Wusel gestalten). Im Spiel nutzt die
 Arena den maximalen Platz: hoch fast die volle Breite
 direkt unter der kompakten Kopfzeile (Restzeit, Platz,
 Modus), quer die volle Höhe; Joystick und „Flitz!“ liegen
@@ -264,7 +264,7 @@ nichts zurück. Die wenigen Regeln stehen in
 ## 🛠️ Für Entwickler
 
 Native Android-App (Kotlin + Jetpack Compose, Canvas-Arena, keine
-Bild-Assets für die Figuren), host-autoritative Simulation über TCP im
+Bild-Assets für die Wusel), host-autoritative Simulation über TCP im
 LAN, Discovery per mDNS/NSD mit Raumcode-Fallback. Kein Server, kein
 Konto, keine neuen Dependencies fürs Netzwerk.
 

@@ -10,6 +10,7 @@ Nutzer-Reisen durch die echte App.
 | Modi (Klassisch/Infektion/Versteinern/Kronenklau/Bombenfangen/Party) | ✅ ModeTest, Sprint4Test, CombinationTest (alle Modi × alle 32 Extra-Kombis) | – | ✅ Alle 5 Modi bis Podium (ModeJourneyTest, kurze Runden) + Training |
 | Extras (Schrumpfen/Freimal/Hindernisse/Power-ups/Naschen) | ✅ ModifierTest, SnackCameraTest, CombinationTest | Arena-Screenshots mit Naschen | – |
 | Naschen: Spawn/Punkte/Item klauen/Bots/Balance | ✅ SnackCameraTest inkl. 3-Seed-Simulation | Arena-Screenshots (Item-Träger, gefallenes Item) | – |
+| 3D-Steuerung Ruhig/Fest/Frei/Zwei Daumen + Charaktere (v0.15) | ✅ Dämpfung/Totzone/Dreh-Limit, bildschirmrelative Eingabe, Persönlichkeit/Sprüche, Protokoll alt/neu | Charaktere + 3D-Modi Screenshots, Home im Raum | Zwei-Daumen-Gefühl, Streicheln/Drehen auf echtem Gerät |
 | Kamera Totale/Nah dran/Schräg (+3D ab v0.11) | ✅ Transformation, Glättung, Minimap, Rand-Pfeile, Tilt-Projektion | Arena-Screenshots alle Kameras × 4 Größen | Kamera-Knopf im Spiel, Einstellung persistiert nach Neustart |
 | Tab-Navigation (Home/Album/Figur/Einstellungen, Wischen) | ✅ TabLogic (Reihenfolge/Wischen) | Home-Screenshots 4 Größen | Tabs antippen + Wischen |
 | Figur-Editor, Zufalls-Charakter, Fang-Effekte | ✅ FigureBoundsTest, RandomCharacterTest, CatchParticlesTest | – | Figur-Tab öffnen |
