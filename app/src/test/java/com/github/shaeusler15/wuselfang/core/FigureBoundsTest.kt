@@ -59,7 +59,8 @@ class FigureBoundsTest {
         assertEquals(-1f, bounds.left, 0.001f)
         assertEquals(-1f, bounds.top, 0.001f)
         assertEquals(1f, bounds.right, 0.001f)
-        assertEquals(1f, bounds.bottom, 0.001f)
+        // Füßchen (v0.15.0) reichen bis 1,12.
+        assertEquals(1.12f, bounds.bottom, 0.001f)
     }
 
     @Test
