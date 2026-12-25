@@ -11,6 +11,7 @@ import org.junit.Test
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.SocketTimeoutException
 
 /**
  * Online-Wusel (v0.16.0): Zwei „Instanzen“ über echtes UDP
@@ -27,31 +28,71 @@ class PresenceIntegrationTest {
 
     /** Eine Instanz: Socket + Registry wie im Service. */
     private class Instance(val sessionId: String) {
-        val socket = DatagramSocket(0, InetAddress.getLoopbackAddress())
-            .apply { soTimeout = 3_000 }
+        // Loopback-Familie wie in den TCP-Integrationstests:
+        // Manche Testumgebungen (CI) blockieren IPv4-Loopback
+        // oder liefern ::1 als Loopback – fest auf 127.*
+        // zu bestehen macht den Test dort rot. IPv6 zuerst,
+        // ohne IPv6 fällt das Binden auf 127.0.0.1 zurück.
+        val socket: DatagramSocket = run {
+            val created = try {
+                DatagramSocket(0, InetAddress.getByName("::1"))
+            } catch (e: Exception) {
+                DatagramSocket(
+                    0, InetAddress.getByName("127.0.0.1")
+                )
+            }
+            created.apply { soTimeout = 3_000 }
+        }
         val registry = PresenceRegistry(sessionId)
         val port: Int get() = socket.localPort
 
-        fun sendTo(otherPort: Int, payload: ByteArray) {
-            socket.send(
-                DatagramPacket(
-                    payload, payload.size,
-                    InetAddress.getLoopbackAddress(), otherPort
+        /**
+         * Paket an die andere Instanz schicken und dort
+         * empfangen. UDP darf auch auf Loopback unter Last
+         * ein Paket verlieren: bis zu zehnmal erneut rufen
+         * (HELLO/BYE/Fremd sind in der Registry idempotent),
+         * statt beim ersten Verlust rot zu werden.
+         */
+        fun exchange(
+            other: Instance,
+            payload: ByteArray,
+            nowMs: Long
+        ) {
+            var lastError: SocketTimeoutException? = null
+            repeat(10) {
+                socket.send(
+                    DatagramPacket(
+                        payload, payload.size,
+                        other.socket.localAddress, other.port
+                    )
                 )
-            )
+                try {
+                    other.receiveOne(nowMs, timeoutMs = 700)
+                    return
+                } catch (e: SocketTimeoutException) {
+                    lastError = e
+                }
+            }
+            throw lastError
+                ?: SocketTimeoutException("kein UDP-Paket")
         }
 
         /** Ein Paket empfangen und in die Registry geben. */
-        fun receiveOne(nowMs: Long) {
-            val buffer = ByteArray(2_048)
-            val packet = DatagramPacket(buffer, buffer.size)
-            socket.receive(packet)
-            val decoded = PresenceProtocol.decode(
-                packet.data, packet.length, sessionId, nowMs,
-                packet.address?.hostAddress
-            )
-            if (decoded != null) {
-                registry.onPacket(decoded, nowMs)
+        fun receiveOne(nowMs: Long, timeoutMs: Int = 3_000) {
+            socket.soTimeout = timeoutMs
+            try {
+                val buffer = ByteArray(2_048)
+                val packet = DatagramPacket(buffer, buffer.size)
+                socket.receive(packet)
+                val decoded = PresenceProtocol.decode(
+                    packet.data, packet.length, sessionId, nowMs,
+                    packet.address?.hostAddress
+                )
+                if (decoded != null) {
+                    registry.onPacket(decoded, nowMs)
+                }
+            } finally {
+                socket.soTimeout = 3_000
             }
         }
 
@@ -72,31 +113,35 @@ class PresenceIntegrationTest {
                 PresenceStatus.LOBBY
             )
             // Anna ruft, Bert hört sie.
-            anna.sendTo(
-                bert.port,
+            anna.exchange(
+                bert,
                 PresenceProtocol.encodeHello(
                     anna.sessionId, annaSelf
-                )
+                ),
+                1_000L
             )
-            bert.receiveOne(1_000L)
             val seenByBert = bert.registry.snapshot(1_000L)
             assertEquals(1, seenByBert.size)
             assertEquals("Anna", seenByBert.single().name)
             assertEquals(
                 PresenceStatus.HOME, seenByBert.single().status
             )
+            // Absender ist Loopback – Familie egal (127.*
+            // oder ::1, je nach Testumgebung, siehe oben).
+            val annaAddress = seenByBert.single().address!!
             assertTrue(
-                seenByBert.single().address!!.startsWith("127.")
+                annaAddress.startsWith("127.") ||
+                    annaAddress.contains(":")
             )
 
             // Bert antwortet aus der Lobby, Anna hört ihn.
-            bert.sendTo(
-                anna.port,
+            bert.exchange(
+                anna,
                 PresenceProtocol.encodeHello(
                     bert.sessionId, bertSelf
-                )
+                ),
+                2_000L
             )
-            anna.receiveOne(2_000L)
             val seenByAnna = anna.registry.snapshot(2_000L)
             assertEquals("Bert", seenByAnna.single().name)
             assertEquals(
@@ -105,34 +150,34 @@ class PresenceIntegrationTest {
 
             // Fremdes Paket auf demselben Port: wird ignoriert,
             // Anna bleibt bei Bert sichtbar.
-            anna.sendTo(
-                bert.port,
-                "irgendein anderes Protokoll".toByteArray()
+            anna.exchange(
+                bert,
+                "irgendein anderes Protokoll".toByteArray(),
+                3_000L
             )
-            bert.receiveOne(3_000L)
             assertEquals(1, bert.registry.snapshot(3_000L).size)
 
             // Eigenes Echo (Broadcast kommt zurück): gefiltert.
-            bert.sendTo(
-                bert.port,
+            bert.exchange(
+                bert,
                 PresenceProtocol.encodeHello(
                     bert.sessionId, bertSelf
-                )
+                ),
+                4_000L
             )
-            bert.receiveOne(4_000L)
             assertEquals(
                 listOf("Anna"),
                 bert.registry.snapshot(4_000L).map { it.name }
             )
 
             // Anna geht (BYE): Bert sieht sie sofort nicht mehr.
-            anna.sendTo(
-                bert.port,
+            anna.exchange(
+                bert,
                 PresenceProtocol.encodeBye(
                     anna.sessionId, annaSelf
-                )
+                ),
+                5_000L
             )
-            bert.receiveOne(5_000L)
             assertTrue(bert.registry.snapshot(5_000L).isEmpty())
         } finally {
             anna.close()
