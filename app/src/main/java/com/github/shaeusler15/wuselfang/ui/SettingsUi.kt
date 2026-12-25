@@ -1,5 +1,6 @@
 package com.github.shaeusler15.wuselfang.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -191,6 +199,61 @@ fun SubScreenTitle(title: String) {
 }
 
 /**
+ * Verlassen-Icon (v0.16.1, Simons Wahl Variante 1): Tür mit
+ * Pfeil nach draußen + Mini-Text „Raus“ – als Canvas gezeichnet,
+ * kein Emoji (das reine Tür-Emoji war schwer zu verstehen).
+ */
+@Composable
+fun LeaveIcon() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(modifier = Modifier.size(width = 36.dp, height = 28.dp)) {
+            val door = WarmInk
+            val arrow = Color(0xFFE07840)
+            val stroke = size.height * 0.09f
+            drawRect(
+                color = door,
+                topLeft = Offset(size.width * 0.08f, size.height * 0.06f),
+                size = Size(size.width * 0.38f, size.height * 0.88f),
+                style = Stroke(width = stroke)
+            )
+            drawCircle(
+                color = door,
+                radius = stroke * 0.75f,
+                center = Offset(size.width * 0.38f, size.height * 0.5f)
+            )
+            val y = size.height * 0.5f
+            drawLine(
+                color = arrow,
+                start = Offset(size.width * 0.42f, y),
+                end = Offset(size.width * 0.94f, y),
+                strokeWidth = stroke * 1.25f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = arrow,
+                start = Offset(size.width * 0.72f, size.height * 0.24f),
+                end = Offset(size.width * 0.94f, y),
+                strokeWidth = stroke * 1.25f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = arrow,
+                start = Offset(size.width * 0.72f, size.height * 0.76f),
+                end = Offset(size.width * 0.94f, y),
+                strokeWidth = stroke * 1.25f,
+                cap = StrokeCap.Round
+            )
+        }
+        Text(
+            "Raus",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+/**
  * Daumen-nahe Navigationsleiste unten (Mobile First,
  * docs/LAYOUT.md): Auf dem Handy (hoch wie quer) eine Leiste
  * unten mit Zurück links und Hauptaktion rechts. Auf
@@ -230,16 +293,20 @@ fun ThumbNavBar(
                     OutlinedButton(
                         onClick = onBack,
                         modifier = if (backIconOnly) {
-                            Modifier.width(64.dp).height(60.dp)
+                            Modifier.width(68.dp).height(60.dp)
+                                .semantics {
+                                    contentDescription = backLabel
+                                }
                         } else {
                             Modifier
                                 .widthIn(min = 180.dp, max = 300.dp)
                                 .height(60.dp)
                         },
-                        shape = RoundedCornerShape(20.dp)
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = PaddingValues(2.dp)
                     ) {
-                        Text(
-                            if (backIconOnly) "🚪" else backLabel,
+                        if (backIconOnly) LeaveIcon() else Text(
+                            backLabel,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2
@@ -298,14 +365,18 @@ fun ThumbNavBar(
                     OutlinedButton(
                         onClick = onBack,
                         modifier = if (backIconOnly) {
-                            Modifier.width(56.dp).height(56.dp)
+                            Modifier.width(64.dp).height(56.dp)
+                                .semantics {
+                                    contentDescription = backLabel
+                                }
                         } else {
                             Modifier.weight(1f).height(56.dp)
                         },
-                        shape = RoundedCornerShape(20.dp)
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = PaddingValues(2.dp)
                     ) {
-                        Text(
-                            if (backIconOnly) "🚪" else backLabel,
+                        if (backIconOnly) LeaveIcon() else Text(
+                            backLabel,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2
