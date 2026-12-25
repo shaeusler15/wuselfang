@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.BackgroundTheme
@@ -47,7 +48,14 @@ fun AppBackground(
     reduced: Boolean,
     modifier: Modifier = Modifier,
     /** Raum beim Räume-Hintergrund (v0.14.0). */
-    room: RoomKind = RoomKind.STAGE
+    room: RoomKind = RoomKind.STAGE,
+    /**
+     * Kontinuierliche Position im Haus-Panorama 0..3
+     * (v0.15.0): Bühne, Ankleide, Sammelzimmer,
+     * Schaltzentrale nebeneinander, gemeinsame
+     * Bodenlinie, Türbögen dazwischen. Null = fester Raum.
+     */
+    roomPosition: Float? = null
 ) {
     val context = LocalContext.current
     val systemScale = remember {
@@ -75,20 +83,30 @@ fun AppBackground(
         }
     }
     if (settings.theme == BackgroundTheme.ROOMS) {
-        // Raumwechsel beim Durchschalten: sanft überblenden,
-        // als würde man den nächsten Raum betreten.
-        Crossfade(
-            targetState = room,
-            animationSpec = tween(durationMillis = 450),
-            modifier = modifier,
-            label = "roomCrossfade"
-        ) { currentRoom ->
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawRoom(
-                    room = currentRoom,
-                    timeSec = timeSec,
-                    veilAlpha = if (reduced) 0.55f else 0.05f
-                )
+        // Haus-Panorama (v0.15.0, Simon): alle Räume ein
+        // zusammenhängendes Bild, Hintergrund-Offset an
+        // den Swipe-Fortschritt gekoppelt – man geht
+        // durchs Haus statt zu überblenden.
+        val position = roomPosition
+            ?: RoomKind.entries.indexOf(room).toFloat()
+        Canvas(modifier = modifier) {
+            val veil = if (reduced) 0.55f else 0.05f
+            RoomKind.entries.forEachIndexed { index, kind ->
+                val offset = (index - position) * size.width
+                if (kotlin.math.abs(offset) < size.width) {
+                    translate(left = offset) {
+                        drawRoom(kind, timeSec, veil)
+                    }
+                }
+            }
+            // Türbögen an den Raumgrenzen (Übergänge).
+            for (boundary in 1..3) {
+                val x = (boundary - position) * size.width
+                if (x > -size.width * 0.1f &&
+                    x < size.width * 1.1f
+                ) {
+                    drawDoorArch(x)
+                }
             }
         }
         return
@@ -808,7 +826,7 @@ private fun DrawScope.drawCollectionRoom(timeSec: Float) {
     drawPath(shade, Color(0xFFFFB84D))
 }
 
-/** Werkstatt: Lochwand mit Werkzeug, Zahnräder, Pult. */
+/** Schaltzentrale (Optionen): Schaltpult, Hebel, Lichter, Zahnräder – spannend statt Büro. */
 private fun DrawScope.drawWorkshopRoom(timeSec: Float) {
     val w = size.width
     val h = size.height
@@ -886,6 +904,50 @@ private fun DrawScope.drawWorkshopRoom(timeSec: Float) {
             Offset(w * (0.12f + i * 0.085f), h * 0.68f)
         )
     }
+    // Große Hebel mit roten Knäufen (Schaltzentrale).
+    for (i in 0..1) {
+        val baseX = w * (0.16f + i * 0.16f)
+        val tilt = sin(timeSec * 0.7f + i * 2.1f) * w * 0.02f
+        drawLine(
+            Color(0xFF5D5348),
+            Offset(baseX, h * 0.62f),
+            Offset(baseX + tilt, h * 0.50f),
+            strokeWidth = 7f
+        )
+        drawCircle(
+            Color(0xFFE4572E), minOf(w, h) * 0.028f + 3f,
+            Offset(baseX + tilt, h * 0.49f)
+        )
+    }
+    // Lichterreihe oben wie eine Anzeigetafel.
+    for (i in 0 until 7) {
+        val on = sin(timeSec * 3f + i * 1.3f) > 0f
+        drawCircle(
+            if (on) Color(0xFF7FC98F) else Color(0xFFFFD93D),
+            minOf(w, h) * 0.014f + 2f,
+            Offset(w * (0.10f + i * 0.13f), h * 0.08f)
+        )
+    }
+    // Rundinstrumente mit Zeigern.
+    for (i in 0..1) {
+        val center = Offset(w * (0.66f + i * 0.18f), h * 0.68f)
+        val radius = minOf(w, h) * 0.055f
+        drawCircle(Color(0xFFFFF6E8), radius, center)
+        drawCircle(
+            Color(0xFF5D5348), radius, center,
+            style = Stroke(width = 3f)
+        )
+        val angle = sin(timeSec * 0.9f + i * 1.7f) * 0.9f
+        drawLine(
+            Color(0xFFE4572E), center,
+            Offset(
+                center.x + sin(angle) * radius * 0.8f,
+                center.y - kotlin.math.cos(angle) *
+                    radius * 0.8f
+            ),
+            strokeWidth = 3.5f
+        )
+    }
     drawRoundRect(
         color = Color(0xFFFFF6E8).copy(alpha = 0.9f),
         topLeft = Offset(w * 0.10f, h * 0.72f),
@@ -916,5 +978,41 @@ private fun DrawScope.gear(
     drawCircle(color.copy(alpha = 0.9f), radius, center)
     drawCircle(
         Color(0xFFF7E8CC), radius * 0.42f, center
+    )
+}
+
+/**
+ * Türbogen an einer Raumgrenze des Haus-Panoramas
+ * (v0.15.0): Holzrahmen mit Bogen, Bodenlinie läuft
+ * darunter durch – Übergang statt harter Kante.
+ */
+private fun DrawScope.drawDoorArch(centerX: Float) {
+    val w = size.width
+    val h = size.height
+    val doorW = w * 0.16f
+    val doorTop = h * 0.30f
+    val floorTop = h * 0.80f
+    // Öffnung (heller Durchgang).
+    drawRoundRect(
+        color = Color(0xFFFFF3D6).copy(alpha = 0.55f),
+        topLeft = Offset(centerX - doorW / 2f, doorTop),
+        size = Size(doorW, floorTop - doorTop),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(doorW / 2f, doorW / 2f)
+    )
+    // Rahmen.
+    drawRoundRect(
+        color = Color(0xFF8A5A38),
+        topLeft = Offset(centerX - doorW / 2f, doorTop),
+        size = Size(doorW, floorTop - doorTop),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(doorW / 2f, doorW / 2f),
+        style = Stroke(width = w * 0.012f + 3f)
+    )
+    // Kleine Lampe über der Tür.
+    drawCircle(
+        Color(0xFFFFD93D).copy(alpha = 0.9f),
+        minOf(w, h) * 0.012f + 2f,
+        Offset(centerX, doorTop - h * 0.035f)
     )
 }

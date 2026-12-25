@@ -547,6 +547,9 @@ private fun WuselfangApp() {
             var currentTab by remember {
                 mutableStateOf(MainTab.HOME)
             }
+            var roomPosition by remember {
+                androidx.compose.runtime.mutableFloatStateOf(0f)
+            }
             val room = when (screen) {
                 Screen.PROFILE -> RoomKind.forTab(currentTab)
                 Screen.PARENT_GATE, Screen.PARENT_AREA,
@@ -560,7 +563,12 @@ private fun WuselfangApp() {
                     screen == Screen.HOST ||
                     screen == Screen.JOIN,
                 modifier = Modifier.fillMaxSize(),
-                room = room
+                room = room,
+                roomPosition = if (screen == Screen.PROFILE) {
+                    roomPosition
+                } else {
+                    RoomKind.entries.indexOf(room).toFloat()
+                }
             )
             // Safe Area für alle Seiten: nichts unter Status-
             // oder Navigationsleiste / Display-Ausschnitt.
@@ -751,7 +759,8 @@ private fun WuselfangApp() {
                         sessionStore.save(dismissed)
                         sessionState = dismissed
                     },
-                    onCurrentTab = { currentTab = it }
+                    onCurrentTab = { currentTab = it },
+                    onRoomPosition = { roomPosition = it }
                 )
 
                 screen == Screen.HOST -> HostScreen(
@@ -1000,7 +1009,8 @@ private fun WuselfangApp() {
                     },
                     onCreateGame = { screen = Screen.HOST },
                     onJoinGame = { screen = Screen.JOIN },
-                    onCurrentTab = { currentTab = it }
+                    onCurrentTab = { currentTab = it },
+                    onRoomPosition = { roomPosition = it }
                 )
             }
 

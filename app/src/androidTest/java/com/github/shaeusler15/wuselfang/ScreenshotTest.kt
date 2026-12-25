@@ -417,5 +417,25 @@ class ScreenshotTest {
         composeRule.runOnIdle { current = null }
         composeRule.mainClock.advanceTimeBy(600)
         save("arena-3d-zwei-daumen")
+        // Haus-Panorama Zwischenzustände (v0.15.0).
+        var roomPos by mutableStateOf(0.5f)
+        composeRule.setContent {
+            Box(Modifier.size(400.dp, 700.dp)) {
+                AppBackground(
+                    settings = BackgroundSettings(
+                        theme = BackgroundTheme.ROOMS,
+                        animated = false
+                    ),
+                    reduced = false,
+                    modifier = Modifier.fillMaxSize(),
+                    roomPosition = roomPos
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(300)
+        save("haus-panorama-home-wusel")
+        composeRule.runOnIdle { roomPos = 2.5f }
+        composeRule.mainClock.advanceTimeBy(300)
+        save("haus-panorama-sammel-schaltzentrale")
     }
 }

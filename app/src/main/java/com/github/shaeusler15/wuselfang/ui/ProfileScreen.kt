@@ -137,7 +137,9 @@ fun ProfileScreen(
     sessionSummary: SessionSummary? = null,
     onDismissSessionSummary: () -> Unit = {},
     /** Aktueller Tab (Räume-Hintergrund wechselt mit). */
-    onCurrentTab: (MainTab) -> Unit = {}
+    onCurrentTab: (MainTab) -> Unit = {},
+    /** Kontinuierliche Raum-Position 0..3 (Panorama). */
+    onRoomPosition: (Float) -> Unit = {}
 ) {
     // Tab-Navigation wie Magic Sort (v0.10.0; Reihenfolge
     // v0.13.0): Home, Figur, Album, Optionen ganz rechts;
@@ -167,6 +169,24 @@ fun ProfileScreen(
                 TabLogic.tabAt(pagerState.currentPage)
             }
         )
+    }
+    // Panorama-Hintergrund (v0.15.0, Simon): Die vier
+    // Räume sind ein zusammenhängendes Haus, der
+    // Hintergrund wischt nahtlos mit dem Pager mit –
+    // auch bei Tab-Tipp (animateScrollToPage fährt).
+    androidx.compose.runtime.LaunchedEffect(
+        pagerState, gameSettingsOpen
+    ) {
+        if (gameSettingsOpen) {
+            onRoomPosition(3f)
+        } else {
+            androidx.compose.runtime.snapshotFlow {
+                pagerState.currentPage +
+                    pagerState.currentPageOffsetFraction
+            }.collect { position ->
+                onRoomPosition(position.coerceIn(0f, 3f))
+            }
+        }
     }
     BackHandler(enabled = gameSettingsOpen) {
         gameSettingsOpen = false
@@ -614,48 +634,21 @@ private fun ProfileHome(
                 onCreateGame()
             }
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            WarmButton(
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("join_game_button"),
-                text = "Spiel beitreten 🐾",
-                topColor = Color(0xFFFFC46B),
-                bottomColor = Color(0xFFE08A2E),
-                contentColor = WarmInk,
-                heightDp = 54,
-                fillWidth = false,
-                onClick = {
-                    feedback?.play(SoundId.CLICK)
-                    onJoinGame()
-                }
-            )
-            // Spiel-Einstellungen als Icon-Knopf rechts neben
-            // der unteren Zeile (v0.13.0, Simon). Bots gibt
-            // es in der Lobby beim Erstellen – auch allein
-            // gegen Bots startbar, kein eigener Üben-Knopf.
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(WarmCard.copy(alpha = 0.84f))
-                    .border(1.5.dp, WarmBorder, RoundedCornerShape(18.dp))
-                    .clickable {
-                        feedback?.play(SoundId.CLICK)
-                        onOpenSection(ProfileSection.GAME)
-                    }
-                    .semantics {
-                        contentDescription = "Spiel-Einstellungen"
-                    }
-                    .testTag("game_settings_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("⚙️", fontSize = 24.sp)
+        // v0.15.0 (Simon): kein kleiner Einstellungs-Knopf
+        // mehr neben Beitreten – Spiel-Einstellungen über
+        // Optionen/Lobby, Beitreten volle Breite.
+        WarmButton(
+            modifier = Modifier.testTag("join_game_button"),
+            text = "Spiel beitreten 🐾",
+            topColor = Color(0xFFFFC46B),
+            bottomColor = Color(0xFFE08A2E),
+            contentColor = WarmInk,
+            heightDp = 54,
+            onClick = {
+                feedback?.play(SoundId.CLICK)
+                onJoinGame()
             }
-        }
+        )
     }
 
     WithWindowSize { widthDp, heightDp ->
