@@ -877,7 +877,7 @@ private fun FigureEditorScreen(
 SettingsGroup(
     icon = figure.character.emoji,
     title = "Charakter",
-    subtitle = figure.character.displayName + " – " +
+    subtitle = figure.character.label + " – " +
         figure.character.personality
 ) {
     FlowRow(
