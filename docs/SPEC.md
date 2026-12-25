@@ -554,3 +554,46 @@ Modi bis zum Podium als Journey.
   Auswertung sichtbar, auch wenn ein Spieler nach
   Rundenende die App verlässt (Identität in der
   Rangliste eingefroren, Protokoll rückwärtskompatibel).
+
+### Räume + Transparenz + Multiplayer-Audit (v0.14.0, Simon 2026-12-25)
+
+- Alle Flächen im Menü leicht transparent (Karten,
+  Buttons, Tab-Leiste, Einstellungs-Gruppen), damit der
+  Hintergrund besser durchkommt; Lesbarkeit per
+  Kontrast-Test auch über dem dunkelsten Raum-Ton
+  (`WarmPalette.CARD_ALPHA/TAB_BAR_ALPHA/BUTTON_ALPHA`).
+- Neue Hintergrundoption „Räume 🏠" zusätzlich zu
+  Sonnenuntergang/Berge/Wüste/Wiese, Auswahl persistiert:
+  Jede Menüseite ist ein eigener Raum, beim Durchschalten
+  der Tabs betritt man ihn (sanfte Überblendung).
+  Home = Bühne mit Vorhang/Lichterkette/Spotlicht,
+  Figur = Ankleide mit Spiegel/Kleiderstange,
+  Album = Sammelzimmer mit Regal/Albumkarten/Lampe,
+  Optionen = Werkstatt mit Lochwand/Zahnrädern/Pult.
+  Spiel-Einstellungen und Elternbereich = Werkstatt,
+  Aufgaben = Sammelzimmer, Lobby/Spiel ruhig auf der
+  Bühne (stark aufgehellt). Eigene Canvas-Zeichnung,
+  von Magic-Sort-Screenshots nur inspiriert, keine
+  fremden Assets.
+- Multiplayer-Audit aller Modi (Klassisch, Infektion,
+  Versteinern, Kronenklau, Bombenfangen, Party-Mix,
+  Modifier-Kombinationen; Host/Client, Späteinstieg,
+  Verlassen/Reconnect in Lobby/Countdown/Runde/Podium,
+  Rollen-Invariante, Punkte, Rundenende, Rematch/Lobby,
+  Protokoll, Races, Speicher/Performance). Gefunden und
+  mit Regressionstests (`AuditV014Test`) gefixt:
+  Klassisch behielt zu viele Fänger nach Läufer-Abgang;
+  Infektion endete vorzeitig mit Bonus, wenn der Fänger
+  oder ein Läufer ging, ohne dass infiziert wurde;
+  Versteinern endete ohne Fänger, wenn der Fänger ging
+  und alle versteinert waren (jetzt taut einer als
+  neuer Fänger auf); Späteinsteiger konnten die Runde
+  über 12 Teilnehmer aufblähen (Bots zählen jetzt mit);
+  veraltete Client-Eingabe lief ewig weiter (verfällt
+  nach 1,5 s); Verbindungen ohne Hello unbegrenzt
+  (Cap 24); Party-Gesamtliste verlor Identität
+  gegangener Spieler; Client-Reconnect-Zähler wurde
+  nach Erfolg nicht zurückgesetzt (8 Abbrüche über die
+  Session = Schluss); Sende-Warteschlange unbegrenzt
+  (jetzt max. 6, veraltete Eingaben fallen weg);
+  Protokoll-Zeilen unbegrenzt lang (Limit 64k Zeichen).

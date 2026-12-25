@@ -16,10 +16,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.github.shaeusler15.wuselfang.core.BackgroundSettings
+import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.CameraMode
+import com.github.shaeusler15.wuselfang.core.MainTab
+import com.github.shaeusler15.wuselfang.core.RoomKind
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.Role
@@ -33,6 +39,7 @@ import com.github.shaeusler15.wuselfang.data.JoystickSide
 import androidx.compose.material3.Text
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
+import com.github.shaeusler15.wuselfang.ui.AppBackground
 import com.github.shaeusler15.wuselfang.ui.ProfileScreen
 import com.github.shaeusler15.wuselfang.ui.RenderPlayer
 import com.github.shaeusler15.wuselfang.ui.RenderSnack
@@ -209,6 +216,82 @@ class ScreenshotTest {
             composeRule.runOnIdle { current = entry }
             composeRule.mainClock.advanceTimeBy(600)
             save("spiel-steuerung-${entry.first}")
+        }
+    }
+
+
+    @Test
+    fun raeumeAlleTabsTransparenzUndOpa() {
+        // v0.14.0: Räume-Hintergrund – jeder Tab ein Raum,
+        // transparente Karten/Tab-Leiste, Hintergrund kommt
+        // durch. Alle 4 Tabs in Handy-Größe, Home zusätzlich
+        // in 4 Größen + OPA (320x560, Schrift 1,35).
+        composeRule.mainClock.autoAdvance = false
+        var currentTab by mutableStateOf(MainTab.HOME)
+        var current by mutableStateOf(
+            Triple("handy", 400 to 800, 1.0f)
+        )
+        composeRule.setContent {
+            val (_, size, fontScale) = current
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = density.density,
+                    fontScale = fontScale
+                )
+            ) {
+                Box(Modifier.size(size.first.dp, size.second.dp)) {
+                    AppBackground(
+                        settings = BackgroundSettings(
+                            theme = BackgroundTheme.ROOMS,
+                            animated = false
+                        ),
+                        reduced = false,
+                        modifier = Modifier.fillMaxSize(),
+                        room = RoomKind.forTab(currentTab)
+                    )
+                    ProfileScreen(
+                        stored = StoredProfile(
+                            background = BackgroundSettings(
+                                theme = BackgroundTheme.ROOMS,
+                                animated = false
+                            )
+                        ),
+                        onChange = {},
+                        onCreateGame = {},
+                        onJoinGame = {},
+                        onCurrentTab = { currentTab = it }
+                    )
+                }
+            }
+        }
+        // Home in vier Größen + OPA.
+        for (entry in sizes) {
+            composeRule.runOnIdle {
+                current = Triple(entry.first, entry.second, 1.0f)
+            }
+            composeRule.mainClock.advanceTimeBy(700)
+            save("raum-home-${entry.first}")
+        }
+        composeRule.runOnIdle {
+            current = Triple("opa", 320 to 560, 1.35f)
+        }
+        composeRule.mainClock.advanceTimeBy(700)
+        save("raum-home-opa")
+        // Alle Tabs betreten (Handy-Größe).
+        composeRule.runOnIdle {
+            current = Triple("handy", 400 to 800, 1.0f)
+        }
+        composeRule.mainClock.advanceTimeBy(700)
+        for (tab in listOf(
+            MainTab.FIGURE, MainTab.ALBUM, MainTab.SETTINGS
+        )) {
+            composeRule.onNodeWithTag(
+                "tab_${tab.name.lowercase()}"
+            ).performClick()
+            // Pager-Animation + Raum-Überblendung abwarten.
+            composeRule.mainClock.advanceTimeBy(1500)
+            save("raum-${tab.name.lowercase()}-handy")
         }
     }
 

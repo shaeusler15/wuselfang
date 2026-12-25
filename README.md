@@ -141,8 +141,10 @@ Auf dem Podium bekommt **jeder** einen freundlichen Titel –
 vom Fang-Profi bis zum Gute-Laune-Wusel. Im Album steht auch
 **Unsere Woche**: Runden, Fänge und Aufgaben der Familie,
 freundlich statt harter Rangliste. Und der Hintergrund ist
-wählbar: 🌅 Sonnenuntergang, 🏔️ Berge, 🏜️ Wüste oder 🌿 Wiese –
-leicht animiert mit driftenden Wolken (Einstellungen → Hintergrund,
+wählbar: 🌅 Sonnenuntergang, 🏔️ Berge, 🏜️ Wüste, 🌿 Wiese oder
+🏠 Räume – dann ist jede Seite ein eigener Raum (Bühne, Ankleide,
+Sammelzimmer, Werkstatt) und die Karten sind leicht transparent,
+damit der Raum durchscheint. Leicht animiert (Einstellungen → Hintergrund,
 Animation dort auch abschaltbar; im Spiel bleibt er ruhig, damit
 die Arena im Fokus steht).
 

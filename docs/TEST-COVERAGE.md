@@ -22,7 +22,8 @@ Nutzer-Reisen durch die echte App.
 | Steuerung (Floating/Fixed Joystick, Dash) | ✅ ControlsTest | – | – |
 | Responsive Layout (Handy/quer/Foldable/OPA: klein + große Schrift) | ✅ ResponsiveTest | ✅ Screenshots Außendisplay/Handy/quer/aufgeklappt + Home 320×560 fontScale 1,35 | Drehen = Activity-Recreate in Persistenz-Reise |
 | Einstellungen/Persistenz | ✅ ProfileStoreTest | – | Kamera-Einstellung nach Neustart |
-| Hintergründe | ✅ BackgroundTest | Home-Screenshots | – |
+| Hintergründe + Räume + Transparenz | ✅ BackgroundTest (Raum je Tab, Kontrast über dunkelstem Raum-Ton) | ✅ Raum-Screenshots alle Tabs + Home 4 Größen + OPA | – |
+| Multiplayer-Audit v0.14.0 (alle Modi, Abgang/Reconnect, Caps, Zeilenlimit) | ✅ AuditV014Test + RoleInvariantTest + MultiplayerIntegrationTest | – | Echtes WLAN manuell |
 | Live-Rang, Rundendauer | ✅ LiveRankTest, RoundTimeTest | – | – |
 | Update-Hinweis (GitHub-Check, Drosselung, Eltern-Gate) | ✅ UpdateCheckTest (Vergleich/Parsing/1×Tag/Gate) | ✅ Home-Karten-Screenshots 4 Größen | – (Netz im Emulator nicht ehrlich prüfbar) |
 | Sitzungs-Abschluss-Karte Home | ✅ SessionSummaryTest (nur nach Pause, einmalig, Persistenz) | ✅ Home-Karten-Screenshots 4 Größen | – |

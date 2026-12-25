@@ -74,8 +74,8 @@ entschieden von einer reinen Funktion
   zurück (`configChanges`, keine Activity-Neuerstellung).
 
 - **Animierte Hintergründe** (v0.7.5, `ui/AppBackground.kt`):
-  vier wählbare Themen (🌅 Sonnenuntergang Standard, 🏔️ Berge,
-  🏜️ Wüste, 🌿 Wiese), per Canvas gezeichnet, füllen immer das
+  fünf wählbare Themen (🌅 Sonnenuntergang Standard, 🏔️ Berge,
+  🏜️ Wüste, 🌿 Wiese, 🏠 Räume v0.14.0), per Canvas gezeichnet, füllen immer das
   ganze Fenster inkl. hinter den Systemleisten; die Safe Area
   für Inhalte bleibt. Hell + heller Schleier, damit Karten,
   Kopfzeile und Text lesbar bleiben. Animation nur im
@@ -107,3 +107,12 @@ Mehr wird erst mal nicht optimiert.
   Schrift-/Displaywechsel ohne Activity-Neuerstellung.
 
 <!-- v0.12.4 CI-Wiederholung nach rotem Lauf 51634504414 -->
+
+- **Räume + Transparenz** (v0.14.0): Menü-Flächen
+  (Karten, Buttons, Tab-Leiste) leicht transparent,
+  Hintergrund scheint durch, Kontrast getestet.
+  Räume-Hintergrund: Home = Bühne, Figur = Ankleide,
+  Album = Sammelzimmer, Optionen/Spiel-Einstellungen/
+  Eltern = Werkstatt; Tab-Wechsel blendet den Raum
+  sanft über. Lobby/Spiel bleiben ruhig (Bühne,
+  aufgehellt), Arena bleibt Fokus.
