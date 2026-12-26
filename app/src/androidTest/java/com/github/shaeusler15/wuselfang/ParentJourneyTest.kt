@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -30,6 +31,23 @@ class ParentJourneyTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @Before
+    fun freezeInfiniteAnimations() {
+        // Endlos-Animationen (Wusel-Atmen/Hüpfen, Online-
+        // Wusel) dürfen Compose in Journeys nie idle werden
+        // lassen (ComposeNotIdleException in CI v0.17.1).
+        // Uhr einfrieren; waitUntil schiebt sie bei Bedarf
+        // frameweise weiter, Klicks/Wischen bleiben echt.
+        composeRule.mainClock.autoAdvance = false
+    }
+
+    /** Endliche Animationen (Tab-Wechsel, Countdown)
+     *  gezielt ablaufen lassen, dann idle prüfen. */
+    private fun idle() {
+        composeRule.mainClock.advanceTimeBy(700)
+        composeRule.waitForIdle()
+    }
+
     private fun hasText(text: String): Boolean =
         composeRule.onAllNodesWithText(
             text, substring = true, useUnmergedTree = true
@@ -47,7 +65,7 @@ class ParentJourneyTest {
                 .performClick()
         }
         composeRule.onNodeWithText("OK").performClick()
-        composeRule.waitForIdle()
+        idle()
     }
 
     /** PIN-Gate: erste Einrichtung (2×) oder Eingabe (1×). */
@@ -64,7 +82,7 @@ class ParentJourneyTest {
         composeRule.onNodeWithText(text, substring = true)
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
     }
 
     /** Exakter Knopf-Text (Absprache-Text enthält ihn auch). */
@@ -72,7 +90,7 @@ class ParentJourneyTest {
         composeRule.onNodeWithText(text)
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
     }
 
     /**
@@ -84,7 +102,7 @@ class ParentJourneyTest {
         composeRule.onNodeWithTag("parent_add_child")
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
         waitText("Gemeinsam einrichten")
         composeRule.onNodeWithTag("parent_new_child_name")
             .performScrollTo()
@@ -98,9 +116,9 @@ class ParentJourneyTest {
         // Zwei Beiträge auswählen (erste beiden Vorlagen).
         val chips = composeRule.onAllNodesWithTag("setup_contribution")
         chips[0].performScrollTo().performClick()
-        composeRule.waitForIdle()
+        idle()
         chips[1].performScrollTo().performClick()
-        composeRule.waitForIdle()
+        idle()
         waitText("2 von 2–4 ausgewählt")
         clickExact("Weiter ›")
         waitText("Zusatzzeit für Beiträge?")
@@ -121,7 +139,7 @@ class ParentJourneyTest {
 
         // Einstellungen → Familienbereich → PIN-Gate.
         composeRule.onNodeWithTag("tab_settings").performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText("Familienbereich", substring = true)
             .performScrollTo()
             .performClick()
@@ -133,7 +151,7 @@ class ParentJourneyTest {
         if (hasText("Wuselfang spielt sich wie immer")) {
             composeRule.onNodeWithTag("parent_mode_switch")
                 .performClick()
-            composeRule.waitForIdle()
+            idle()
         }
 
         // Zwei Kinder gemeinsam einrichten.
@@ -145,14 +163,14 @@ class ParentJourneyTest {
         composeRule.onNodeWithText(childA)
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithTag("parent_new_task_title")
             .performScrollTo()
             .performTextInput(taskTitle)
         composeRule.onNodeWithTag("parent_add_task")
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText(taskTitle, substring = true)
             .performScrollTo()
             .assertIsDisplayed()
@@ -188,7 +206,7 @@ class ParentJourneyTest {
         val doneButtons = composeRule.onAllNodesWithTag("child_task_done")
         val count = doneButtons.fetchSemanticsNodes().size
         doneButtons[count - 1].performScrollTo().performClick()
-        composeRule.waitForIdle()
+        idle()
         waitText("wartet auf Danke")
         waitText("Danke für")
 
@@ -199,7 +217,7 @@ class ParentJourneyTest {
         composeRule.onNodeWithTag("parent_thank")
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
         waitText("Gerade wartet nichts auf Danke")
 
         // Basiszeit von Kind A bleibt 10 Minuten, Zusatzzeit
@@ -207,7 +225,7 @@ class ParentJourneyTest {
         composeRule.onNodeWithText(childA)
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText(
             "Basiszeit heute noch: 10 Minuten", substring = true
         ).performScrollTo().assertIsDisplayed()
@@ -249,10 +267,10 @@ class ParentJourneyTest {
         composeRule.onNodeWithTag("parent_mode_switch")
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText("Fertig", substring = true)
             .performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithTag("main_tab_bar").assertIsDisplayed()
     }
 }

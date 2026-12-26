@@ -1,5 +1,7 @@
 package com.github.shaeusler15.wuselfang.core
 
+import com.github.shaeusler15.wuselfang.BuildConfig
+
 /**
  * Update-Hinweis (v0.12.0, Simons Wunsch): Die App fragt
  * höchstens einmal am Tag anonym bei GitHub nach dem
@@ -8,8 +10,8 @@ package com.github.shaeusler15.wuselfang.core
  * weiter komplett offline im WLAN.
  */
 object AppVersion {
-    /** Muss zu versionName in app/build.gradle.kts passen. */
-    const val NAME = "0.16.1"
+    /** Immer aus versionName, nie von Hand pflegen. */
+    val NAME: String = BuildConfig.VERSION_NAME
     const val DOWNLOAD_URL =
         "https://github.com/shaeusler15/wuselfang/releases/" +
             "latest/download/wuselfang.apk"

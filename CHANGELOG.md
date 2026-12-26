@@ -6,6 +6,21 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.17.2] – 2026-12-26
+
+### Behoben
+
+- Versionsanzeige und GitHub-Updatecheck nutzen jetzt
+  `BuildConfig.VERSION_NAME` statt einer handgepflegten
+  Konstanten, die auf 0.16.1 stehen geblieben war und
+  dadurch dauerhaft ein Update meldete. Updates laufen
+  weiterhin über GitHub.
+- Endlos-Animationen (Wusel-Atmen/Hüpfen, Online-Wusel)
+  respektieren die System-Animationsskala: bei „Animationen
+  aus“ steht der Wusel ruhig. Emulator-Journeys frieren die
+  Test-Uhr ein und lassen endliche Animationen gezielt
+  ablaufen, statt in Compose-Idle-Timeouts zu laufen.
+
 ## [0.17.1] – 2026-12-26
 
 ### Behoben

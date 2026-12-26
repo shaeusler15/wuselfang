@@ -429,18 +429,26 @@ private fun ProfileHome(
                 }
             }
         }
-        val hopTransition = rememberInfiniteTransition(
-            label = "figureHop"
-        )
-        val hop by hopTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "hop"
-        )
+        // Endlos-Hüpfen nur bei aktiven System-Animationen,
+        // sonst steht der Wusel ruhig (idle für Tests).
+        val animationsEnabled = rememberAnimationsEnabled()
+        val hop = if (animationsEnabled) {
+            val hopTransition = rememberInfiniteTransition(
+                label = "figureHop"
+            )
+            val hopValue by hopTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 900),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "hop"
+            )
+            hopValue
+        } else {
+            0f
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -531,7 +539,7 @@ private fun ProfileHome(
             if (confetti) {
                 ConfettiRain()
             }
-            if (miniWusel) {
+            if (miniWusel && animationsEnabled) {
                 val miniTransition = rememberInfiniteTransition(
                     label = "miniWusel"
                 )
@@ -567,7 +575,7 @@ private fun ProfileHome(
                     peers = onlinePeers,
                     compact = compactHome,
                     feedback = feedback,
-                    animate = homeVisible,
+                    animate = homeVisible && animationsEnabled,
                     modifier = Modifier.fillMaxSize()
                 )
                 OnlineWuselStatusPill(

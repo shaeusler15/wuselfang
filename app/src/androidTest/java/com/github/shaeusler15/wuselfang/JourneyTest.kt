@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -29,6 +30,23 @@ class JourneyTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @Before
+    fun freezeInfiniteAnimations() {
+        // Endlos-Animationen (Wusel-Atmen/Hüpfen, Online-
+        // Wusel) dürfen Compose in Journeys nie idle werden
+        // lassen (ComposeNotIdleException in CI v0.17.1).
+        // Uhr einfrieren; waitUntil schiebt sie bei Bedarf
+        // frameweise weiter, Klicks/Wischen bleiben echt.
+        composeRule.mainClock.autoAdvance = false
+    }
+
+    /** Endliche Animationen (Tab-Wechsel, Countdown)
+     *  gezielt ablaufen lassen, dann idle prüfen. */
+    private fun idle() {
+        composeRule.mainClock.advanceTimeBy(700)
+        composeRule.waitForIdle()
+    }
+
     @Test
     fun ersterStart_TabsUndWischen() {
         // Home mit Spiel-Knöpfen + Tab-Leiste.
@@ -37,21 +55,21 @@ class JourneyTest {
             .assertIsDisplayed()
         // Tabs antippen.
         composeRule.onNodeWithTag("tab_album").performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithTag("tab_figure").performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithTag("tab_settings").performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText("Kamera").assertExists()
         composeRule.onNodeWithTag("tab_home").performClick()
-        composeRule.waitForIdle()
+        idle()
         // Wischen wechselt den Tab (Home -> Album -> Home).
         composeRule.onNodeWithTag("main_tab_bar")
             .performTouchInput { swipeLeft() }
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithTag("main_tab_bar")
             .performTouchInput { swipeRight() }
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText("Spiel erstellen", substring = true)
             .assertIsDisplayed()
     }
@@ -64,7 +82,7 @@ class JourneyTest {
         composeRule.onNodeWithTag("create_game_button")
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText(
             "Bot-Wusel dazunehmen", substring = true
         ).assertExists()
@@ -98,10 +116,10 @@ class JourneyTest {
                     endY = height * 0.6f
                 )
             }
-            composeRule.waitForIdle()
+            idle()
             composeRule.onNodeWithTag("camera_button")
                 .performClick()
-            composeRule.waitForIdle()
+            idle()
             composeRule.onNodeWithTag("exit_button")
                 .performClick()
         } else {
@@ -121,30 +139,30 @@ class JourneyTest {
         composeRule.onNodeWithTag("create_game_button")
             .performScrollTo()
             .performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText("Spiel erstellt", substring = true)
             .assertIsDisplayed()
         composeRule.onNodeWithText("Lobby verlassen").performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithTag("main_tab_bar").assertIsDisplayed()
     }
 
     @Test
     fun kameraEinstellungBleibtNachNeustart() {
         composeRule.onNodeWithTag("tab_settings").performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText("📐 Schräg").performClick()
-        composeRule.waitForIdle()
+        idle()
         // App neu starten (Activity recreate wie Drehen/Neustart).
         composeRule.activityRule.scenario.recreate()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithTag("tab_settings").performClick()
-        composeRule.waitForIdle()
+        idle()
         composeRule.onNodeWithText(
             "Schräg 📐 – Arena gekippt", substring = true
         ).assertExists()
         // Zurück auf Totale für andere Tests.
         composeRule.onNodeWithText("🗺️ Totale").performClick()
-        composeRule.waitForIdle()
+        idle()
     }
 }

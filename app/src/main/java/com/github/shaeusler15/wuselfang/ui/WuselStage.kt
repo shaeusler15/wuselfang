@@ -67,7 +67,9 @@ fun WuselStage(
     LaunchedEffect(trickTrigger) {
         if (trickTrigger > 0) trickStart = timeSec
     }
-    LaunchedEffect(Unit) {
+    val animationsEnabled = rememberAnimationsEnabled()
+    LaunchedEffect(animationsEnabled) {
+        if (!animationsEnabled) return@LaunchedEffect
         var last = 0L
         while (true) {
             withFrameNanos { frame ->
