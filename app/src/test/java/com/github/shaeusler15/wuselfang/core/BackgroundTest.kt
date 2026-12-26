@@ -192,8 +192,10 @@ class BackgroundTest {
                     WarmPalette.MUTED, tabOverRoom
                 ) >= 4.5
             )
-            // Knopf: Weiß auf Wiesen-Grün mit BUTTON_ALPHA
-            // über beiden Raum-Extremen lesbar.
+            // Knopf (Simon v0.17.4: 0.85): Weiß auf dem
+            // dunklen Wiesen-Grün, große fette Schrift –
+            // WCAG-AA-Großtext >= 3.0 über beiden Extremen
+            // (hellstes 3.81, dunkelstes 6.4).
             val buttonOverRoom = WarmPalette.compositeOver(
                 WarmPalette.MEADOW_DARK,
                 WarmPalette.BUTTON_ALPHA.toDouble(),
@@ -202,13 +204,44 @@ class BackgroundTest {
             assertTrue(
                 WarmPalette.contrastRatio(
                     0xFFFFFFFF, buttonOverRoom
+                ) >= 3.0
+            )
+            // Wusel-Gruppen 0.85 wie Tab-Leiste: MUTED
+            // hält >= 4.5 über beiden Extremen.
+            val wuselOverRoom = WarmPalette.compositeOver(
+                WarmPalette.CARD,
+                WarmPalette.WUSEL_GROUP_ALPHA.toDouble(),
+                roomTone
+            )
+            assertTrue(
+                WarmPalette.contrastRatio(
+                    WarmPalette.MUTED, wuselOverRoom
+                ) >= 4.5
+            )
+            // Album-Karten 0.96: Schrift klar lesbar.
+            val albumOverRoom = WarmPalette.compositeOver(
+                0xFFFFFFFF,
+                WarmPalette.ALBUM_CARD_ALPHA.toDouble(),
+                roomTone
+            )
+            assertTrue(
+                WarmPalette.contrastRatio(
+                    WarmPalette.INK, albumOverRoom
+                ) >= 4.5
+            )
+            assertTrue(
+                WarmPalette.contrastRatio(
+                    WarmPalette.MUTED, albumOverRoom
                 ) >= 4.5
             )
         }
-        // Transparenz ist echt durchscheinend, aber der
-        // Sweet Spot bleibt über der Lesbarkeits-Kante.
-        assertTrue(WarmPalette.CARD_ALPHA in 0.84f..0.88f)
-        assertTrue(WarmPalette.TAB_BAR_ALPHA in 0.84f..0.88f)
-        assertTrue(WarmPalette.BUTTON_ALPHA in 0.90f..0.98f)
+        // Simons Werte v0.17.4 exakt festgehalten.
+        assertTrue(WarmPalette.SURFACE_ALPHA == 0.85f)
+        assertTrue(WarmPalette.DENSE_SURFACE_ALPHA == 0.96f)
+        assertTrue(WarmPalette.CARD_ALPHA == 0.85f)
+        assertTrue(WarmPalette.TAB_BAR_ALPHA == 0.85f)
+        assertTrue(WarmPalette.BUTTON_ALPHA == 0.85f)
+        assertTrue(WarmPalette.WUSEL_GROUP_ALPHA == 0.85f)
+        assertTrue(WarmPalette.ALBUM_CARD_ALPHA == 0.96f)
     }
 }

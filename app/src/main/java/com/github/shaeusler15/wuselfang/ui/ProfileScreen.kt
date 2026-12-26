@@ -37,7 +37,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -75,6 +78,7 @@ import com.github.shaeusler15.wuselfang.core.PersonalityLogic
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.TabLogic
 import com.github.shaeusler15.wuselfang.core.Sticker
+import com.github.shaeusler15.wuselfang.core.WarmPalette
 import com.github.shaeusler15.wuselfang.core.ControlMode
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.Balance
@@ -453,7 +457,7 @@ private fun ProfileHome(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(WarmPeachSoft.copy(alpha = 0.88f))
+                .background(WarmPeachSoft.copy(alpha = WarmPalette.SURFACE_ALPHA))
                 .border(
                     1.5.dp, WarmBorder,
                     RoundedCornerShape(24.dp)
@@ -597,7 +601,7 @@ private fun ProfileHome(
                     .padding(10.dp)
                     .widthIn(max = if (compactHome) 110.dp else 150.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.86f))
+                    .background(Color.White.copy(alpha = WarmPalette.SURFACE_ALPHA))
                     .border(
                         1.5.dp, Color(0xFFE8DFCF),
                         RoundedCornerShape(16.dp)
@@ -855,7 +859,12 @@ private fun FigureEditorScreen(
                 showRandomConfirm = true
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(20.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = WarmCard.copy(
+                    alpha = WarmPalette.WUSEL_GROUP_ALPHA
+                )
+            )
         ) {
             Text(
                 if (child != null) {
@@ -875,7 +884,12 @@ private fun FigureEditorScreen(
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp)
                     .testTag("random_undo_button"),
-                shape = RoundedCornerShape(20.dp)
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = WarmCard.copy(
+                        alpha = WarmPalette.WUSEL_GROUP_ALPHA
+                    )
+                )
             ) {
                 Text(
                     com.github.shaeusler15.wuselfang.core.RandomGuard.UNDO,
@@ -919,7 +933,10 @@ private fun FigureEditorScreen(
     val options: @Composable () -> Unit = {
         // Name ändern geht hier im Figur-Bereich (v0.13.0):
         // auf Home steht er nur noch auf der Bühne.
-        SettingsGroup(icon = "✏️", title = "Dein Name") {
+        SettingsGroup(
+            icon = "✏️", title = "Dein Name",
+            alpha = WarmPalette.WUSEL_GROUP_ALPHA
+        ) {
             if (child != null) {
                 Text(
                     profile.name,
@@ -941,6 +958,14 @@ private fun FigureEditorScreen(
                     },
                     label = { Text("Dein Name") },
                     singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = WarmCard.copy(
+                            alpha = WarmPalette.WUSEL_GROUP_ALPHA
+                        ),
+                        unfocusedContainerColor = WarmCard.copy(
+                            alpha = WarmPalette.WUSEL_GROUP_ALPHA
+                        )
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -949,7 +974,8 @@ SettingsGroup(
     icon = profile.personality.emoji,
     title = "Persönlichkeit",
     subtitle = profile.personality.label + " – " +
-        profile.personality.description
+        profile.personality.description,
+    alpha = WarmPalette.WUSEL_GROUP_ALPHA
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -977,7 +1003,15 @@ SettingsGroup(
                         "${personality.emoji} " +
                             personality.label
                     )
-                }
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = WarmCard.copy(
+                        alpha = WarmPalette.WUSEL_GROUP_ALPHA
+                    ),
+                    selectedContainerColor = WarmMeadowSoft.copy(
+                        alpha = WarmPalette.WUSEL_GROUP_ALPHA
+                    )
+                )
             )
         }
     }
@@ -993,7 +1027,10 @@ SettingsGroup(
         color = Color(0xFF5D5348)
     )
 }
-SettingsGroup(icon = "🎨", title = "Aussehen") {
+SettingsGroup(
+    icon = "🎨", title = "Aussehen",
+    alpha = WarmPalette.WUSEL_GROUP_ALPHA
+) {
 SectionLabel("Körperfarbe")
 BODY_COLORS.chunked(5).forEach { rowColors ->
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1067,7 +1104,8 @@ AccessoryChips(
 
 SettingsGroup(
     icon = stored.catchEffect.emoji, title = "Mein Fang-Effekt",
-    subtitle = "Antippen spielt Animation + Sound sofort ab"
+    subtitle = "Antippen spielt Animation + Sound sofort ab",
+    alpha = WarmPalette.WUSEL_GROUP_ALPHA
 ) {
 CatchEffectPicker(
     effect = stored.catchEffect,

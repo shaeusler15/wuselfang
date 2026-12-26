@@ -1,5 +1,7 @@
 package com.github.shaeusler15.wuselfang.ui
 
+import com.github.shaeusler15.wuselfang.core.WarmPalette
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,12 +56,12 @@ fun MainTabBar(
         modifier = modifier
             .fillMaxWidth()
             .background(
-                WarmCard.copy(
-                    alpha = com.github.shaeusler15.wuselfang
-                        .core.WarmPalette.TAB_BAR_ALPHA
-                )
+                WarmCard.copy(alpha = WarmPalette.TAB_BAR_ALPHA)
             )
-            .border(1.dp, WarmBorder.copy(alpha = 0.8f))
+            .border(
+                1.dp,
+                WarmBorder.copy(alpha = WarmPalette.SURFACE_ALPHA)
+            )
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag("main_tab_bar"),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -73,7 +75,7 @@ fun MainTabBar(
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         if (isSelected) {
-                            WarmPeach.copy(alpha = 0.88f)
+                            WarmPeach.copy(alpha = WarmPalette.SURFACE_ALPHA)
                         } else {
                             Color.Transparent
                         }

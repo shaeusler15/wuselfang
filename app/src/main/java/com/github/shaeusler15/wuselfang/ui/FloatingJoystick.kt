@@ -41,6 +41,7 @@ import com.github.shaeusler15.wuselfang.core.ControlMode
 import com.github.shaeusler15.wuselfang.core.JoystickHintLogic
 import com.github.shaeusler15.wuselfang.core.TouchSample
 import com.github.shaeusler15.wuselfang.core.Vec2
+import com.github.shaeusler15.wuselfang.core.WarmPalette
 
 /**
  * Floating Joystick (v0.7.1, neuer Standard): Daumen irgendwo auf
@@ -176,7 +177,7 @@ fun FloatingJoystickLayer(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val radius = 64.dp.toPx()
                 drawCircle(
-                    color = Color(0xFFD8F3DC).copy(alpha = 0.75f),
+                    color = Color(0xFFD8F3DC).copy(alpha = WarmPalette.SURFACE_ALPHA),
                     radius = radius,
                     center = base
                 )
@@ -195,7 +196,7 @@ fun FloatingJoystickLayer(
                     current
                 }
                 drawCircle(
-                    Color.White.copy(alpha = 0.95f),
+                    Color.White.copy(alpha = WarmPalette.DENSE_SURFACE_ALPHA),
                     radius = radius * 0.42f,
                     center = knob
                 )
@@ -269,16 +270,16 @@ private fun JoystickHintArea(
             color = Color(0xFF2E7D4F),
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.85f))
+                .background(Color.White.copy(alpha = WarmPalette.SURFACE_ALPHA))
                 .padding(horizontal = 10.dp, vertical = 5.dp)
         )
         Box(
             modifier = Modifier
                 .size(if (compact) 76.dp else 92.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFD8F3DC).copy(alpha = 0.55f))
+                .background(Color(0xFFD8F3DC).copy(alpha = WarmPalette.SURFACE_ALPHA))
                 .border(
-                    3.dp, Color(0xFF8FD694).copy(alpha = 0.8f),
+                    3.dp, Color(0xFF8FD694).copy(alpha = WarmPalette.SURFACE_ALPHA),
                     CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -287,9 +288,9 @@ private fun JoystickHintArea(
                 modifier = Modifier
                     .size(if (compact) 34.dp else 42.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.85f))
+                    .background(Color.White.copy(alpha = WarmPalette.SURFACE_ALPHA))
                     .border(
-                        3.dp, Color(0xFF2E7D4F).copy(alpha = 0.7f),
+                        3.dp, Color(0xFF2E7D4F).copy(alpha = WarmPalette.SURFACE_ALPHA),
                         CircleShape
                     )
             )
@@ -453,7 +454,7 @@ fun TwoThumbLayer(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val radius = 64.dp.toPx()
                 drawCircle(
-                    color = Color(0xFFD8F3DC).copy(alpha = 0.75f),
+                    color = Color(0xFFD8F3DC).copy(alpha = WarmPalette.SURFACE_ALPHA),
                     radius = radius,
                     center = base
                 )
@@ -472,7 +473,7 @@ fun TwoThumbLayer(
                     current
                 }
                 drawCircle(
-                    Color.White.copy(alpha = 0.95f),
+                    Color.White.copy(alpha = WarmPalette.DENSE_SURFACE_ALPHA),
                     radius = radius * 0.42f,
                     center = knob
                 )
@@ -499,7 +500,7 @@ fun TwoThumbLayer(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 96.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.88f))
+                    .background(Color.White.copy(alpha = WarmPalette.SURFACE_ALPHA))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }

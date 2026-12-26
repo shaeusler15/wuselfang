@@ -62,16 +62,30 @@ object WarmPalette {
      * Kinderzimmer-Panoramas >= 4.5 Kontrast hält
      * (WCAG AA, ohne den hellen Schleier mitzuzählen).
      * Gemessen am Asset (2048x973): dunkelster Pixel
-     * #130200, hellster #FEFAF9 – Karte 0.86 -> 4.65,
+     * #130200, hellster #FEFAF9 – Karte 0.85 -> 4.52,
      * Tab 0.85 -> 4.52 über dem dunkelsten Pixel.
      * Darunter (z. B. 0.78) kippt MUTED auf ~3.9.
-     * Knöpfe bei 0.96: Weiß auf Wiesen-Grün über dem
-     * hellsten Pixel hält damit > 4.5 (0.94 läge bei 4.49).
+     * Simon v0.17.4: Nur zwei Deckkraft-Werte für alle
+     * UI-Flächen der App – 0.85 Standard (Karten, Knöpfe,
+     * Chips, Tab-Leiste, Gruppen der Wusel-Seite mit
+     * Zufall/Dein Name/Persönlichkeit) und 0.96 deckend
+     * (Album-Karten, Rang-/Sprechblasen-Pillen, Joystick-
+     * Knopf); was schon voll deckend war, bleibt voll.
+     * Deko/Animationen sind ausgenommen. Hinweis: Weiß
+     * auf dem dunklen
+     * Knopf-Grün hält bei 0.85 über dem hellsten Pixel
+     * 3.81 (große fette Schrift, WCAG-AA-Großtext >= 3),
+     * über dem dunkelsten 6.4; Karten-Schrift bei 0.85
+     * hält MUTED 4.52, Album bei 0.96 deutlich mehr.
      * Kontrast per Test gegen dunkelste/hellste Stelle.
      */
-    const val CARD_ALPHA = 0.86f
-    const val TAB_BAR_ALPHA = 0.85f
-    const val BUTTON_ALPHA = 0.96f
+    const val SURFACE_ALPHA = 0.85f
+    const val DENSE_SURFACE_ALPHA = 0.96f
+    const val CARD_ALPHA = SURFACE_ALPHA
+    const val TAB_BAR_ALPHA = SURFACE_ALPHA
+    const val BUTTON_ALPHA = SURFACE_ALPHA
+    const val WUSEL_GROUP_ALPHA = SURFACE_ALPHA
+    const val ALBUM_CARD_ALPHA = DENSE_SURFACE_ALPHA
 
     /** Dunkelster Pixel des Panoramas (gemessen, Test). */
     const val ROOM_DARKEST_WALL: Long = 0xFF130200

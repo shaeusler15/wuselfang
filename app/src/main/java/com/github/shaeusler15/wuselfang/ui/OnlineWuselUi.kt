@@ -42,6 +42,7 @@ import com.github.shaeusler15.wuselfang.core.OnlineWuselLogic
 import com.github.shaeusler15.wuselfang.core.PresencePeer
 import com.github.shaeusler15.wuselfang.core.PresenceProtocol
 import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.core.WarmPalette
 
 /**
  * Online-Wusel auf der Home-Bühne (v0.16.0): Die anderen
@@ -168,7 +169,7 @@ fun OnlineWuselLayer(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                Color.White.copy(alpha = 0.94f)
+                                Color.White.copy(alpha = WarmPalette.DENSE_SURFACE_ALPHA)
                             )
                             .border(
                                 1.dp, Color(0xFFE8DFCF),
@@ -228,7 +229,7 @@ fun OnlineWuselLayer(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(
-                                Color.White.copy(alpha = 0.82f)
+                                Color.White.copy(alpha = WarmPalette.SURFACE_ALPHA)
                             )
                             .padding(
                                 horizontal = 5.dp, vertical = 1.dp
@@ -255,7 +256,7 @@ fun OnlineWuselLayer(
                     .align(Alignment.BottomEnd)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.86f))
+                    .background(Color.White.copy(alpha = WarmPalette.SURFACE_ALPHA))
                     .border(
                         1.5.dp, Color(0xFFE8DFCF),
                         RoundedCornerShape(14.dp)
@@ -289,7 +290,7 @@ fun OnlineWuselStatusPill(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.86f))
+            .background(Color.White.copy(alpha = WarmPalette.SURFACE_ALPHA))
             .border(1.5.dp, Color(0xFFE8DFCF), RoundedCornerShape(16.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp)
             .testTag("online_wusel_status")

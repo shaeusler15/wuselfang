@@ -40,6 +40,7 @@ import com.github.shaeusler15.wuselfang.core.ControlMode
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 import com.github.shaeusler15.wuselfang.core.Vec2
+import com.github.shaeusler15.wuselfang.core.WarmPalette
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 
 /**
@@ -342,7 +343,7 @@ private fun GameHeader(
                 if (overlay) {
                     Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White.copy(alpha = 0.72f))
+                        .background(Color.White.copy(alpha = WarmPalette.SURFACE_ALPHA))
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 } else {
                     Modifier
@@ -441,9 +442,9 @@ private fun GameHeader(
                 .clip(RoundedCornerShape(14.dp))
                 .background(
                     if (hintAlert) {
-                        Color(0xFFFFE0E0).copy(alpha = 0.85f)
+                        Color(0xFFFFE0E0).copy(alpha = WarmPalette.SURFACE_ALPHA)
                     } else {
-                        Color(0xFFEAF7E3).copy(alpha = 0.85f)
+                        Color(0xFFEAF7E3).copy(alpha = WarmPalette.SURFACE_ALPHA)
                     }
                 )
                 .padding(
@@ -470,7 +471,7 @@ private fun HeaderIconButton(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.92f))
+            .background(Color.White.copy(alpha = WarmPalette.BUTTON_ALPHA))
             .border(1.5.dp, Color(0xFFB8E4C0), CircleShape)
             .clickable { onClick() }
             .testTag(tag)

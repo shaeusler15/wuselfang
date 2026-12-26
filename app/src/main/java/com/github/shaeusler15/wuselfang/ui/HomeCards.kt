@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.SessionSummary
+import com.github.shaeusler15.wuselfang.core.WarmPalette
 
 /**
  * Warme Hinweis-Karten auf Home (v0.12.0): Update-Hinweis
@@ -38,7 +39,7 @@ fun UpdateCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(WarmMeadowSoft.copy(alpha = 0.88f))
+            .background(WarmMeadowSoft.copy(alpha = WarmPalette.SURFACE_ALPHA))
             .border(2.dp, WarmMeadow, RoundedCornerShape(24.dp))
             .clickable { onOpen() }
             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -72,7 +73,7 @@ fun SessionSummaryCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(WarmPeachSoft.copy(alpha = 0.88f))
+            .background(WarmPeachSoft.copy(alpha = WarmPalette.SURFACE_ALPHA))
             .border(2.dp, WarmHoney, RoundedCornerShape(24.dp))
             .pointerInput(summary) {
                 // Wegwischen schließt die Karte (✕ geht auch).

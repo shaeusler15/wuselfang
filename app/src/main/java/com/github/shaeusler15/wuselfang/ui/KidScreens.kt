@@ -36,6 +36,7 @@ import com.github.shaeusler15.wuselfang.core.KidProgress
 import com.github.shaeusler15.wuselfang.core.Haptics
 import com.github.shaeusler15.wuselfang.core.SoundId
 import com.github.shaeusler15.wuselfang.core.Sticker
+import com.github.shaeusler15.wuselfang.core.WarmPalette
 
 /**
  * Stickeralbum + Tagesüberraschung + Familien-Wochenübersicht
@@ -105,7 +106,9 @@ fun StickerAlbumScreen(
                     // Tagesüberraschung: einmal pro Tag, freundlich.
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFFFFF3D6)
+                            containerColor = Color(0xFFFFF3D6).copy(
+                                alpha = WarmPalette.ALBUM_CARD_ALPHA
+                            )
                         ),
                         shape = RoundedCornerShape(22.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -194,15 +197,16 @@ fun StickerAlbumScreen(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(18.dp))
                                         .background(
-                                            if (collected) {
-                                                Color.White.copy(
-                                                    alpha = 0.94f
-                                                )
-                                            } else {
-                                                Color.White.copy(
-                                                    alpha = 0.55f
-                                                )
-                                            }
+                                            // Simon v0.17.4: Album-
+                                            // Karten 0.96 deckend,
+                                            // gesammelt wie offen;
+                                            // offen bleibt am ❓,
+                                            // Rand und Hinweis
+                                            // erkennbar.
+                                            Color.White.copy(
+                                                alpha = WarmPalette
+                                                    .ALBUM_CARD_ALPHA
+                                            )
                                         )
                                         .border(
                                             1.5.dp,

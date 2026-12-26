@@ -73,15 +73,14 @@ fun SettingsGroup(
     icon: String,
     title: String,
     subtitle: String? = null,
+    alpha: Float = WarmPalette.CARD_ALPHA,
     content: @Composable () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(
-                WarmCard.copy(alpha = WarmPalette.CARD_ALPHA)
-            )
+            .background(WarmCard.copy(alpha = alpha))
             .border(1.5.dp, CARD_BORDER, RoundedCornerShape(28.dp))
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)

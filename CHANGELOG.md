@@ -6,6 +6,22 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.17.4] – 2026-12-26
+
+### Geändert
+
+- Deckkraft nach Simons Sichtprüfung appweit vereinheitlicht:
+  nur noch zwei Werte für UI-Flächen, 85 % Standard und
+  96 % deckend, volle Deckkraft bleibt voll. Knöpfe
+  96 % → 85 %, alle Karten/Gruppen (auch Wusel-Seite mit
+  Zufall-Button, Dein Name, Persönlichkeit inkl. Chips),
+  Tab-Leiste samt Auswahl-Pille, Home-Karten, HUD- und
+  Online-Wusel-Pillen, Joystick-Basis und Hinweise auf
+  85 %; Album-Karten (Tagesüberraschung und Sticker,
+  gesammelt wie noch offen), Rang-Pille, Sprechblase und
+  Joystick-Knopf auf 96 %. Keine 86/88/92-%-Flächen mehr;
+  Deko und Animationen unverändert.
+
 ## [0.17.3] – 2026-12-26
 
 ### Behoben

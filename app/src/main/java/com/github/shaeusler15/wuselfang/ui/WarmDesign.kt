@@ -149,7 +149,7 @@ fun WarmCardBox(
                 WarmCard.copy(alpha = WarmPalette.CARD_ALPHA)
             )
             .border(
-                1.5.dp, WarmBorder.copy(alpha = 0.85f),
+                1.5.dp, WarmBorder.copy(alpha = WarmPalette.SURFACE_ALPHA),
                 RoundedCornerShape(28.dp)
             )
             .padding(18.dp)

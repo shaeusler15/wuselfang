@@ -31,6 +31,7 @@ import com.github.shaeusler15.wuselfang.core.GameEvent
 import com.github.shaeusler15.wuselfang.core.Haptics
 import com.github.shaeusler15.wuselfang.core.RoundCountdown
 import com.github.shaeusler15.wuselfang.core.SoundId
+import com.github.shaeusler15.wuselfang.core.WarmPalette
 import com.github.shaeusler15.wuselfang.net.NetEffectEvent
 import com.github.shaeusler15.wuselfang.net.NetEffectKind
 import kotlin.math.sin
@@ -61,7 +62,7 @@ fun CountdownOverlay(remainingSeconds: Double, modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(36.dp))
-                .background(Color.White.copy(alpha = 0.82f))
+                .background(Color.White.copy(alpha = WarmPalette.SURFACE_ALPHA))
                 .padding(horizontal = 34.dp, vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -254,7 +255,7 @@ fun RankPill(
                 if (rank.isFirst) {
                     Color(0xFFFFF3D6)
                 } else {
-                    Color.White.copy(alpha = 0.92f)
+                    Color.White.copy(alpha = WarmPalette.DENSE_SURFACE_ALPHA)
                 }
             )
             .border(
