@@ -2,6 +2,7 @@ package com.github.shaeusler15.wuselfang
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -12,14 +13,17 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Komplette Eltern-Modus-Reise (v0.12.0, schließt die
- * Lücke aus docs/TEST-COVERAGE.md): PIN setzen/eingeben →
- * Eltern-Modus an → zwei Kinder anlegen → Aufgabe anlegen →
- * Kind wählen (PIN) → Aufgabe erledigen → Eltern
- * genehmigen → Guthaben steigt → Kindwechsel nur mit PIN →
- * am Ende Eltern-Modus wieder aus (andere Tests bleiben
- * unberührt). Eindeutige Namen, damit Wiederholungsläufe
- * auf demselben Emulator nicht kollidieren.
+ * Komplette Eltern-Modus-V2-Reise (Familienabsprache):
+ * PIN setzen/eingeben → Eltern-Modus an → zwei Kinder
+ * gemeinsam einrichten (Basiszeit, Beiträge wählen,
+ * Zusatzzeit-Frage, Absprache-Karte) → Beitrag anlegen →
+ * Kind wählen (PIN) → Basiszeit sehen → Beitrag erledigen
+ * → Feier + „wartet auf Danke“ → Eltern danken → Basiszeit
+ * unverändert, keine Zusatzzeit (Default aus) →
+ * Kindwechsel nur mit PIN → am Ende Eltern-Modus wieder
+ * aus (andere Tests bleiben unberührt). Eindeutige Namen,
+ * damit Wiederholungsläufe auf demselben Emulator nicht
+ * kollidieren.
  */
 class ParentJourneyTest {
 
@@ -53,7 +57,59 @@ class ParentJourneyTest {
         if (hasText("PIN nochmal eingeben")) {
             enterPin()
         }
-        waitText("Genehmigungen")
+        waitText("Wartet auf Danke")
+    }
+
+    private fun clickText(text: String) {
+        composeRule.onNodeWithText(text, substring = true)
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+    }
+
+    /** Exakter Knopf-Text (Absprache-Text enthält ihn auch). */
+    private fun clickExact(text: String) {
+        composeRule.onNodeWithText(text)
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+    }
+
+    /**
+     * Gemeinsame Einrichtung: Kind → Basiszeit (Default
+     * 10) → 2 Beiträge wählen → Zusatzzeit-Frage →
+     * Absprache-Karte → Abgemacht.
+     */
+    private fun setupChild(name: String) {
+        composeRule.onNodeWithTag("parent_add_child")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+        waitText("Gemeinsam einrichten")
+        composeRule.onNodeWithTag("parent_new_child_name")
+            .performScrollTo()
+            .performTextInput(name)
+        clickExact("Weiter ›")
+        waitText("Basiszeit vereinbaren")
+        // Basiszeit gehört dem Kind, wird nie weggenommen.
+        waitText("wird nie weggenommen")
+        clickExact("Weiter ›")
+        waitText("Was möchtest du übernehmen?")
+        // Zwei Beiträge auswählen (erste beiden Vorlagen).
+        val chips = composeRule.onAllNodesWithTag("setup_contribution")
+        chips[0].performScrollTo().performClick()
+        composeRule.waitForIdle()
+        chips[1].performScrollTo().performClick()
+        composeRule.waitForIdle()
+        waitText("2 von 2–4 ausgewählt")
+        clickExact("Weiter ›")
+        waitText("Zusatzzeit für Beiträge?")
+        clickExact("Weiter ›")
+        waitText("Unsere Absprache")
+        // Absprache-Karte nennt Kind und Basiszeit.
+        waitText("$name spielt jeden Tag 10 Minuten")
+        clickExact("Abgemacht 🤝")
+        waitText("Wartet auf Danke")
     }
 
     @Test
@@ -61,12 +117,12 @@ class ParentJourneyTest {
         val suffix = (System.currentTimeMillis() % 100000).toString()
         val childA = "KindA$suffix"
         val childB = "KindB$suffix"
-        val taskTitle = "Testaufgabe$suffix"
+        val taskTitle = "Testbeitrag$suffix"
 
-        // Einstellungen → Eltern-Modus → PIN-Gate.
+        // Einstellungen → Familienbereich → PIN-Gate.
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Eltern-Modus", substring = true)
+        composeRule.onNodeWithText("Familienbereich", substring = true)
             .performScrollTo()
             .performClick()
         passParentGate()
@@ -80,19 +136,12 @@ class ParentJourneyTest {
             composeRule.waitForIdle()
         }
 
-        // Zwei Kinder anlegen.
-        for (name in listOf(childA, childB)) {
-            composeRule.onNodeWithTag("parent_new_child_name")
-                .performScrollTo()
-                .performTextInput(name)
-            composeRule.onNodeWithTag("parent_add_child")
-                .performScrollTo()
-                .performClick()
-            composeRule.waitForIdle()
-        }
+        // Zwei Kinder gemeinsam einrichten.
+        setupChild(childA)
+        setupChild(childB)
 
-        // Aufgabe für das zuletzt angelegte Kind (B) wäre
-        // falsch – Kind A auswählen, dann Aufgabe anlegen.
+        // Eigenen Beitrag für Kind A anlegen (Zusatzzeit
+        // ist per Default aus, Beitrag zählt trotzdem).
         composeRule.onNodeWithText(childA)
             .performScrollTo()
             .performClick()
@@ -118,39 +167,53 @@ class ParentJourneyTest {
         waitText("Hallo $childA")
         enterPin()
         waitText("Hallo $childA! 👋")
-        // Basiszeit 10 Minuten sichtbar.
+        // Basiszeit getrennt sichtbar: noch 10 Minuten.
         composeRule.onNodeWithText(
-            "Minuten Spielzeit", substring = true
+            "Basiszeit heute: noch 10 Minuten", substring = true
         ).assertIsDisplayed()
+        // Freundliche Erinnerung höchstens einmal: wegwischen.
+        if (hasText("Heute in unserer Absprache")) {
+            clickExact("Später")
+        }
 
-        // Aufgabe erledigen.
-        composeRule.onNodeWithText("Meine Aufgaben", substring = true)
+        // Unsere Absprache: Beitrag erledigen → Feier +
+        // „wartet auf Danke“ (keine Genehmigung).
+        composeRule.onNodeWithText("Unsere Absprache", substring = true)
             .performScrollTo()
             .performClick()
         waitText(taskTitle)
-        composeRule.onNodeWithTag("child_task_done")
-            .performScrollTo()
-            .performClick()
-        waitText("Wartet auf Mama/Papa")
+        waitText("Unsere Beiträge")
+        // Der eigene Beitrag (Kategorie „Für uns zuhause“)
+        // steht nach den gewählten „Für mich“-Beiträgen.
+        val doneButtons = composeRule.onAllNodesWithTag("child_task_done")
+        val count = doneButtons.fetchSemanticsNodes().size
+        doneButtons[count - 1].performScrollTo().performClick()
+        composeRule.waitForIdle()
+        waitText("wartet auf Danke")
+        waitText("Danke für")
 
-        // Eltern genehmigen (PIN-Gate dazwischen).
-        composeRule.onNodeWithText("Eltern-Bereich", substring = true)
+        // Eltern danken (PIN-Gate dazwischen).
+        composeRule.onNodeWithText("Familienbereich", substring = true)
             .performClick()
         passParentGate()
-        composeRule.onNodeWithTag("parent_approve")
+        composeRule.onNodeWithTag("parent_thank")
             .performScrollTo()
             .performClick()
         composeRule.waitForIdle()
-        waitText("Nichts zu genehmigen")
+        waitText("Gerade wartet nichts auf Danke")
 
-        // Guthaben von Kind A: 10 Basis + 15 Aufgabe = 25.
+        // Basiszeit von Kind A bleibt 10 Minuten, Zusatzzeit
+        // 0 (Default aus) – Danke ist keine Bezahlung.
         composeRule.onNodeWithText(childA)
             .performScrollTo()
             .performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Guthaben: 25", substring = true)
-            .performScrollTo()
-            .assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Basiszeit heute noch: 10 Minuten", substring = true
+        ).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Zusatzzeit: 0 Minuten", substring = true
+        ).performScrollTo().assertIsDisplayed()
 
         // Zurück zur Auswahl, Kind A wählen (PIN), dann
         // Kindwechsel zu B – wieder nur mit PIN.
@@ -164,7 +227,7 @@ class ParentJourneyTest {
         enterPin()
         waitText("Hallo $childA! 👋")
         composeRule.onNodeWithText(
-            "Noch 25 Minuten", substring = true
+            "Basiszeit heute: noch 10 Minuten", substring = true
         ).assertIsDisplayed()
         composeRule.onNodeWithText("Kind wechseln", substring = true)
             .performScrollTo()

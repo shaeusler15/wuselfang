@@ -72,3 +72,87 @@ enum class RoomKind {
         }
     }
 }
+
+/**
+ * Parallax des Kinderzimmer-Panoramas (v0.17.0, Simon):
+ * Beim Swipen zwischen Tabs verschiebt sich der
+ * Hintergrund nur 75 % der Strecke des Inhalts
+ * (Dreiviertel-Kameraschwenk) – der Raum wirkt tiefer,
+ * die Bereiche desselben Zimmers gleiten ruhiger vorbei
+ * als die Karten. Reine Funktion, per Test geprüft;
+ * gezeichnet wird in ui/AppBackground.kt.
+ */
+object RoomParallax {
+    /** Hintergrund-Strecke relativ zur Inhalts-Strecke. */
+    const val FACTOR = 0.75f
+
+    /**
+     * Hintergrund-Position (in Seiten) zur Inhalts-Position
+     * des Pagers (0..3, inkl. Zwischenständen beim Wischen).
+     */
+    fun offsetForPage(pagePosition: Float): Float =
+        pagePosition.coerceIn(0f, 3f) * FACTOR
+
+    /**
+     * X-Offset eines Raum-Bereichs in Pixeln: Bereich
+     * [index] liegt bei index * Breite im Panorama, die
+     * Kamera steht bei offsetForPage(pagePosition) * Breite.
+     */
+    fun roomOffsetPx(
+        index: Int, pagePosition: Float, widthPx: Float
+    ): Float = (index - offsetForPage(pagePosition)) * widthPx
+}
+
+/** Ausschnitt des Kinderzimmer-Assets (Anteile 0..1). */
+data class RoomAssetCrop(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float
+)
+
+/**
+ * Kamera-Ausschnitt über das Kinderzimmer-Panorama
+ * (v0.17.0, von Simon freigegebenes Panorama-Bild,
+ * siehe docs/ASSETS.md): EIN Raum aus oberer Ecke
+ * schräg nach unten, vier Bereiche links nach rechts –
+ * Home Bett/Fenster, Wusel Schrank/Spiegel/Stuhl,
+ * Album Bücherregal/Kuschelkissen, Optionen
+ * Spielkonsole/Zahnräder. Die Tabs fahren als ruhiger
+ * Schwenk durchs Panorama; der Fortschritt folgt dem
+ * Parallax-Faktor ([RoomParallax.offsetForPage],
+ * 75 % der Inhalts-Strecke), normiert auf den
+ * Bild-Ausschnitt. Hochformat zeigt eine schmale
+ * Scheibe in voller Höhe (Girlande bis Boden), quer/
+ * Foldable entsprechend mehr vom Raum.
+ */
+object RoomAssetCamera {
+    /** Seitenverhältnis des Panorama-Assets (2048x973). */
+    const val IMAGE_ASPECT = 2048f / 973f
+
+    fun cropForPage(
+        pagePosition: Float,
+        viewportAspect: Float,
+        imageAspect: Float = IMAGE_ASPECT
+    ): RoomAssetCrop {
+        val aspect = viewportAspect.coerceAtLeast(0.1f)
+        // Hochformat: volle Bildhöhe, schmale Scheibe je
+        // Bereich. Tablet leicht zoomen, damit der
+        // Schwenk Bereiche trennt statt alles zu zeigen.
+        val zoom = when {
+            aspect < 0.75f -> 1.0f
+            aspect < 1.3f -> 1.12f
+            else -> 1.0f
+        }
+        val width = (aspect / imageAspect / zoom).coerceIn(0.1f, 1f)
+        val height = (imageAspect / aspect / zoom).coerceIn(0.1f, 1f)
+        val progress = RoomParallax.offsetForPage(pagePosition) /
+            RoomParallax.offsetForPage(3f)
+        return RoomAssetCrop(
+            left = (1f - width) * progress,
+            top = (1f - height) * 0.35f,
+            width = width,
+            height = height
+        )
+    }
+}

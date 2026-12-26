@@ -31,8 +31,10 @@ enum class Sticker(
     MODE_CROWN("👑", "Kronenklau gespielt", "Spiele eine Runde Kronenklau."),
     MODE_BOMB("💥", "Bombenfangen gespielt", "Spiele eine Runde Bombenfangen."),
     PARTY("🎉", "Party-Mix", "Spiele eine Party-Mix-Runde."),
-    TASK_FIRST("⭐", "Erste Aufgabe", "Erledige eine Aufgabe (Eltern-Modus)."),
-    TASK_FIVE("🌟", "Aufgaben-Star", "Erledige insgesamt 5 Aufgaben."),
+    // Enum-Namen bleiben (Persistenz), Texte sind V2:
+    // Beiträge mit Danke, keine Aufgaben-Währung.
+    TASK_FIRST("⭐", "Erster Beitrag", "Hilf zum ersten Mal bei einem Beitrag mit. 💛"),
+    TASK_FIVE("🌟", "Beitrags-Star", "Hilf insgesamt 5-mal bei Beiträgen mit. 💛"),
     FRIEND_JOINED("👋", "Freund ist da", "Ein Mitspieler tritt per WLAN bei."),
     DAILY_GIFT("🎁", "Tagesüberraschung", "Öffne deine Tagesüberraschung."),
     // Naschen 🍓 (v0.9.0), hinten anhängen.
@@ -278,7 +280,7 @@ object KidLogic {
         return award(updated, earned)
     }
 
-    /** Genehmigte Aufgaben (Eltern-Modus) zählen + Sticker. */
+    /** Gedankte Beiträge (Familienabsprache) zählen + Sticker. */
     fun awardTasks(
         progress: KidProgress,
         count: Int,
@@ -462,7 +464,7 @@ object KidSayings {
         "Juhu, ${name.ifBlank { "Wusel" }}! Stark gemacht! 🎉"
 
     fun comfort(): String =
-        "Fast geschafft – noch eine Aufgabe, dann geht's weiter! 💪"
+        "Alles gut – morgen ist ein neuer Tag. Dein Wusel ist da 💛"
 
     private fun pick(seed: Long, size: Int): Int {
         val mod = (seed % size).toInt()

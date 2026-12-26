@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
+import com.github.shaeusler15.wuselfang.core.WarmPalette
 
 /**
  * Ruhiges Einstellungs-Design (v0.7.1), Muster von Material-3-
@@ -78,7 +79,9 @@ fun SettingsGroup(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(WarmCard.copy(alpha = 0.84f))
+            .background(
+                WarmCard.copy(alpha = WarmPalette.CARD_ALPHA)
+            )
             .border(1.5.dp, CARD_BORDER, RoundedCornerShape(28.dp))
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -122,7 +125,9 @@ fun SettingsNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(WarmCard.copy(alpha = 0.84f))
+            .background(
+                WarmCard.copy(alpha = WarmPalette.CARD_ALPHA)
+            )
             .border(1.5.dp, CARD_BORDER, RoundedCornerShape(28.dp))
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -352,7 +357,11 @@ fun ThumbNavBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(WarmCard.copy(alpha = 0.86f))
+                    .background(
+                        WarmCard.copy(
+                            alpha = WarmPalette.TAB_BAR_ALPHA
+                        )
+                    )
                     .border(
                         1.5.dp, CARD_BORDER,
                         RoundedCornerShape(24.dp)

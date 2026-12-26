@@ -301,7 +301,7 @@ fun StickerAlbumScreen(
                                 }
                             }
                             Text(
-                                "Jede Runde und jede Aufgabe zählt – " +
+                                "Jede Runde und jeder Beitrag zählt – " +
                                     "ihr seid ein tolles Team! 💛",
                                 fontSize = 14.sp,
                                 color = Color(0xFF5D5348)
@@ -331,9 +331,9 @@ private fun weekLine(member: KidProgress): String {
     if (member.weekTasks > 0) {
         parts += "${member.weekTasks} " +
             if (member.weekTasks == 1) {
-                "Aufgabe geschafft"
+                "Beitrag mit Danke"
             } else {
-                "Aufgaben geschafft"
+                "Beiträge mit Danke"
             }
     }
     return if (parts.isEmpty()) {

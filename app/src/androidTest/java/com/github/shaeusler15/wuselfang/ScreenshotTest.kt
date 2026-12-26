@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.captureToImage
@@ -327,10 +326,12 @@ class ScreenshotTest {
 
     @Test
     fun raeumeAlleTabsTransparenzUndOpa() {
-        // v0.14.0: Räume-Hintergrund – jeder Tab ein Raum,
-        // transparente Karten/Tab-Leiste, Hintergrund kommt
-        // durch. Alle 4 Tabs in Handy-Größe, Home zusätzlich
-        // in 4 Größen + OPA (320x560, Schrift 1,35).
+        // Räume-Hintergrund (Panorama v0.17.0): EIN
+        // Kinderzimmer, Tabs fahren per Parallax durch
+        // die Bereiche Bett/Schrank/Regal/Konsole,
+        // transparente Karten/Tab-Leiste darüber. Alle
+        // 4 Tabs + Übergänge in Handy-Größe, Home in
+        // 4 Größen + OPA, Optionen quer/Foldable/OPA.
         composeRule.mainClock.autoAdvance = false
         var currentTab by mutableStateOf(MainTab.HOME)
         var current by mutableStateOf(
@@ -394,9 +395,25 @@ class ScreenshotTest {
             composeRule.onNodeWithTag(
                 "tab_${tab.name.lowercase()}"
             ).performClick()
-            // Pager-Animation + Raum-Überblendung abwarten.
+            // Zwischenstand mitten im Übergang (v0.17.0):
+            // Inhalt schon weiter als der Hintergrund
+            // (Parallax 75 %), Karten transparent darüber.
+            composeRule.mainClock.advanceTimeBy(180)
+            save("raum-uebergang-${tab.name.lowercase()}-handy")
+            // Pager-Animation abwarten.
             composeRule.mainClock.advanceTimeBy(1500)
             save("raum-${tab.name.lowercase()}-handy")
+        }
+        // Optionen-Bereich (Spielkonsole) in Querformat,
+        // Foldable offen und OPA-Auflösung.
+        for (entry in listOf(
+            Triple("quer", 800 to 400, 1.0f),
+            Triple("aufgeklappt", 800 to 720, 1.0f),
+            Triple("opa", 320 to 560, 1.35f)
+        )) {
+            composeRule.runOnIdle { current = entry }
+            composeRule.mainClock.advanceTimeBy(700)
+            save("raum-optionen-${entry.first}")
         }
     }
 
@@ -520,7 +537,10 @@ class ScreenshotTest {
         composeRule.runOnIdle { current = null }
         composeRule.mainClock.advanceTimeBy(600)
         save("arena-3d-zwei-daumen")
-        // Kinderzimmer alle Bereiche + Zwischenstand (v0.16.1).
+        // Kinderzimmer alle Bereiche + Parallax-
+        // Zwischenstände (v0.16.1, Parallax v0.17.0:
+        // roomPos ist die Inhalts-Position, Hintergrund
+        // fährt nur 75 % davon).
         var roomPos by mutableStateOf(0f)
         composeRule.setContent {
             Box(Modifier.size(400.dp, 700.dp)) {
@@ -537,9 +557,13 @@ class ScreenshotTest {
         }
         for ((pos, name) in listOf(
             0f to "kinderzimmer-home",
+            0.25f to "kinderzimmer-parallax-viertel",
             0.5f to "kinderzimmer-zwischenstand",
+            0.75f to "kinderzimmer-parallax-dreiviertel",
             1f to "kinderzimmer-wusel",
+            1.5f to "kinderzimmer-parallax-mitte",
             2f to "kinderzimmer-album",
+            2.5f to "kinderzimmer-parallax-spaet",
             3f to "kinderzimmer-optionen"
         )) {
             composeRule.runOnIdle { roomPos = pos }

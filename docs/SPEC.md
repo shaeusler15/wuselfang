@@ -195,8 +195,12 @@ parametrisierte Kombinations-Unit-Tests (alle Modi × alle
 4 Größen (Außendisplay/Handy/quer/aufgeklappt) nur bei
 Release/Bedarf, Abdeckungsliste `docs/TEST-COVERAGE.md`.
 
-### Eltern-/Kinder-Modus (v0.7.0, opt-in)
+### Eltern-/Kinder-Modus (v0.7.0, opt-in; V2 ab v0.17.0)
 
+**Aktueller Stand ist V2 (Familienabsprache)**, siehe
+Abschnitt „Eltern-Modus V2 + Kinderzimmer-Panorama
+(v0.17.0)“ am Ende und `docs/ELTERN-MODUS-KONZEPT-V2.md`.
+Der folgende Text beschreibt den V1-MVP als Historie.
 Implementiert als MVP, Konzept + Challenge-Runden in
 `docs/ELTERN-MODUS.md`, iOS-Beratung in `docs/IOS.md`. Keine
 Monetarisierung, Normalspiel ohne Eltern-Modus unverändert,
@@ -690,3 +694,70 @@ Raum: Home = Kuschel-Ecke (Fenster, Bett/Kissen, Teppich,
 Lampe, Bilder, Spielsachen), Wusel = Ankleide-/Spiegel-
 Ecke, Album = Sammel-/Bücherregal-Ecke, Optionen =
 Schaltzentrale als Spielecke im selben Zimmer.
+
+### Eltern-Modus V2 + Kinderzimmer-Panorama (v0.17.0)
+
+Familienabsprache statt Minuten-Währung (Konzept:
+`docs/ELTERN-MODUS-KONZEPT-V2.md`, O1–O6 mit Empfehlung
+übernommen):
+
+- **Basiszeit** pro Kind: Minimum 5, Default 10, Maximum
+  120 Minuten, jeden Tag neu auf den vollen Wert gesetzt
+  (nie addiert), nie als Strafe wegnehmbar, Änderungen
+  gelten ab morgen (`pendingBaseMinutes`). Verbrauch
+  zuerst Basiszeit, dann Zusatzzeit.
+- **Familienbeiträge** („Unsere Beiträge“, Kategorien
+  Für mich / Für uns zuhause / Für andere): erledigt →
+  Feier + „wartet auf Danke“, Eltern „Danke! 💛“ /
+  „Noch nicht ganz“ (ohne Kosten/Verlaufseintrag),
+  Vertrauens-Beiträge mit Auto-Danke, Kind-Vorschläge
+  („Ich möchte …“) erst nach Eltern-Bestätigung.
+  Hausaufgaben nie mit Zusatzzeit.
+- **Zusatzzeit optional**: Familien-Schalter, Default aus
+  bei Neueinrichtung, Tagesdeckel Default 30 Min./Kind,
+  Gutschrift erst beim Danke, vorhandene Zusatzzeit
+  bleibt beim Abschalten spielbar. „Zeit schenken“ (+15)
+  und Korrektur nur auf Zusatzzeit, mit Verlauf.
+- **Absprache**: gemeinsamer Einrichtungs-Flow (PIN →
+  Kind → Basiszeit → 2–4 Beiträge wählen → Zusatzzeit-
+  Frage → Absprache-Karte „Abgemacht 🤝“), Karte jederzeit
+  unter „Unsere Absprache“, freundliche Erinnerung
+  höchstens 1× pro Beitrag/Tag nur in der App
+  („Ja, gleich“ / „Später“ / „Heute nicht“), optionaler
+  wöchentlicher Review im Familienbereich.
+- **Regeln**: Session ab 2 Minuten Restzeit, neue Runde
+  ab > 0, laufende Runde immer zu Ende; Zeit läuft nur
+  noch beim Spielen (Wusel/Album/Absprache zählen nie);
+  Tagesmaximum ≥ Basiszeit erzwungen, Erhöhung sofort,
+  Senkung ab morgen; Zeit-um = ruhiger Tagesabschluss,
+  Wusel/Album/Absprache bleiben besuchbar, Beiträge sind
+  nie Bedingung/Ausweg. Zielalter 6–10, darunter
+  Begleitung; PIN ehrlich ohne Wiederherstellung.
+- **Migration V1→V2** (Codec `V2`, liest `V1`): Guthaben
+  wird Zusatzzeit, Basiszeit heute einmalig voll,
+  Basis 0 → 5, Aufgaben werden Beiträge (Minuten bleiben
+  als Zusatzzeit versprochen, Auto-Genehmigung wird
+  Auto-Danke), Zusatzzeit bei migrierten Familien zunächst
+  an, Hinweis + Absprache-Angebot im Familienbereich,
+  niemand verliert Zeit, PINs unverändert.
+- **Kinderzimmer-Panorama**: freigegebenes Bild
+  `res/drawable-nodpi/kinderzimmer.webp` (2048×973,
+  ~146 KB, Herkunft/Lizenz `docs/ASSETS.md`), EIN Raum
+  mit vier Bereichen (Bett/Fenster, Schrank/Spiegel,
+  Bücherregal, Spielkonsole), Tabs fahren als Parallax-
+  Schwenk mit Faktor 0,75 durchs Panorama
+  (`core/Background.kt`: `RoomParallax`,
+  `RoomAssetCamera`-Crop je Tab/Zwischenstand).
+  Karten-/Tab-Alpha 0,86/0,85: MUTED-Schrift hält
+  ≥ 4,5 Kontrast über dunkelstem und hellstem Pixel
+  des Bildes (Test in `BackgroundTest`). Canvas-Raum
+  bleibt nur Fallback, falls das Asset nicht lädt.
+- **Maintenance (risikoarm)**: Backup-Regeln schließen
+  Eltern-PIN/Kinderprofile/Erinnerungen aus Cloud-Backup
+  und Geräteübertragung aus (`res/xml/backup_rules.xml`,
+  `data_extraction_rules.xml`), `networkSecurityConfig`
+  verbietet Klartext-HTTP (einziger Internet-Zugriff ist
+  die HTTPS-Update-Prüfung; LAN nutzt rohe TCP/UDP-
+  Sockets im Heim-WLAN), `.gitignore` schützt gegen
+  Keystore-/APK-Commits. Details/Audit:
+  `docs/MAINTENANCE-AUDIT.md`.

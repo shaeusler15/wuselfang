@@ -82,14 +82,14 @@ class KidsTest {
     }
 
     @Test
-    fun `Aufgaben geben Sticker und Wochenzahlen`() {
+    fun `Beitraege geben Sticker und Wochenzahlen`() {
         val one = KidLogic.awardTasks(KidProgress(), 1, thursday)
         assertTrue(Sticker.TASK_FIRST in one.newStickers)
         assertEquals(1, one.progress.weekTasks)
         val five = KidLogic.awardTasks(one.progress, 4, thursday)
         assertTrue(Sticker.TASK_FIVE in five.newStickers)
         assertEquals(5, five.progress.totalTasks)
-        // Null Aufgaben ändert nichts.
+        // Null Beiträge ändert nichts.
         assertEquals(
             five.progress,
             KidLogic.awardTasks(five.progress, 0, thursday).progress
@@ -205,7 +205,9 @@ class KidsTest {
     fun `Sprueche mit Name und Trost`() {
         assertTrue(KidSayings.greeting("Mimi", 0).contains("Mimi"))
         assertTrue(KidSayings.greeting("", 1).contains("Wusel"))
-        assertTrue(KidSayings.comfort().contains("Aufgabe"))
+        assertTrue(KidSayings.comfort().contains("Wusel"))
+        // V2: kein Druck-Satz mit Aufgabe als Ausweg.
+        assertTrue(!KidSayings.comfort().contains("Aufgabe"))
         assertTrue(KidSayings.tapSaying(2).isNotBlank())
     }
 }

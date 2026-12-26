@@ -1,10 +1,8 @@
 package com.github.shaeusler15.wuselfang.ui
 
+import android.graphics.BitmapFactory
 import android.provider.Settings
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +12,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -25,12 +27,16 @@ import androidx.compose.ui.platform.LocalContext
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.RoomKind
+import com.github.shaeusler15.wuselfang.core.RoomAssetCamera
+import com.github.shaeusler15.wuselfang.core.RoomParallax
+import com.github.shaeusler15.wuselfang.R
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
  * Animierte Hintergründe statt Creme (v0.7.5, alle vier
- * wählbar): per Canvas gezeichnet, keine Bilddateien –
+ * wählbar): per Canvas gezeichnet (Räume seit v0.17.0
+ * als freigegebenes Kinderzimmer-Bild, docs/ASSETS.md) –
  * Farbverlauf-Himmel, Sonne/Mond, Silhouetten (Hügel,
  * Berge, Dünen), langsam driftende Wolken, dezent
  * Vögel/Sterne. Ruhig und hell, damit Karten, Kopfzeile
@@ -50,10 +56,12 @@ fun AppBackground(
     /** Raum beim Räume-Hintergrund (v0.14.0). */
     room: RoomKind = RoomKind.STAGE,
     /**
-     * Kontinuierliche Position im Kinderzimmer 0..3
-     * (v0.16.1): Kuschel-, Ankleide-, Regal- und
+     * Kontinuierliche Inhalts-Position im Kinderzimmer
+     * 0..3 (v0.16.1): Kuschel-, Ankleide-, Regal- und
      * Spielecke desselben Raums nebeneinander, gleiche
-     * Wand/Boden/Girlande. Null = fester Bereich.
+     * Wand/Boden/Girlande. Der Hintergrund folgt mit
+     * Parallax nur 75 % dieser Strecke (v0.17.0,
+     * [RoomParallax]). Null = fester Bereich.
      */
     roomPosition: Float? = null
 ) {
@@ -83,19 +91,32 @@ fun AppBackground(
         }
     }
     if (settings.theme == BackgroundTheme.ROOMS) {
-        // Kinderzimmer-Panorama (v0.16.1, Simon): EIN
-        // gemütliches Zimmer, Hintergrund-Offset an den
-        // Swipe-Fortschritt gekoppelt – man wischt durch
-        // denselben Raum statt zu überblenden.
+        // Kinderzimmer-Panorama (v0.17.0, Simons
+        // freigegebenes Bild): Blick aus oberer Raumecke
+        // schräg nach unten, EIN Raum mit vier Bereichen
+        // links nach rechts – Bett/Fenster (Home),
+        // Schrank/Spiegel (Wusel), Bücherregal (Album),
+        // Spielkonsole/Zahnräder (Optionen). Tabs fahren
+        // als Kamera-Schwenk durchs Panorama (Ausschnitt
+        // je Bereich, Parallax-Fortschritt 75 %, siehe
+        // RoomAssetCamera). Canvas bleibt nur Fallback,
+        // falls das Asset technisch nicht lädt.
         val position = roomPosition
             ?: RoomKind.entries.indexOf(room).toFloat()
+        val bitmap = rememberRoomBitmap()
         Canvas(modifier = modifier) {
             val veil = if (reduced) 0.55f else 0.05f
-            RoomKind.entries.forEachIndexed { index, kind ->
-                val offset = (index - position) * size.width
-                if (kotlin.math.abs(offset) < size.width) {
-                    translate(left = offset) {
-                        drawRoom(kind, timeSec, veil)
+            if (bitmap != null) {
+                drawRoomAsset(bitmap, position, veil)
+            } else {
+                RoomKind.entries.forEachIndexed { index, kind ->
+                    val offset = RoomParallax.roomOffsetPx(
+                        index, position, size.width
+                    )
+                    if (kotlin.math.abs(offset) < size.width) {
+                        translate(left = offset) {
+                            drawRoom(kind, timeSec, veil)
+                        }
                     }
                 }
             }
@@ -112,15 +133,78 @@ fun AppBackground(
     }
 }
 
+/** Panorama-Asset einmalig laden (2048x973 WebP). */
+@Composable
+private fun rememberRoomBitmap(): ImageBitmap? {
+    val context = LocalContext.current
+    return remember {
+        try {
+            BitmapFactory.decodeResource(
+                context.resources, R.drawable.kinderzimmer
+            )?.asImageBitmap()
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
+
+/**
+ * Kinderzimmer-Bild als Hintergrund: Ausschnitt folgt
+ * der Tab-Position (Parallax-Schwenk), heller Schleier
+ * für Text-Lesbarkeit unter transparenten Karten.
+ */
+private fun DrawScope.drawRoomAsset(
+    bitmap: ImageBitmap,
+    pagePosition: Float,
+    veilAlpha: Float
+) {
+    if (size.width <= 0f || size.height <= 0f) return
+    val crop = RoomAssetCamera.cropForPage(
+        pagePosition = pagePosition,
+        viewportAspect = size.width / size.height,
+        imageAspect = bitmap.width.toFloat() / bitmap.height
+    )
+    drawImage(
+        image = bitmap,
+        srcOffset = IntOffset(
+            (crop.left * bitmap.width).toInt(),
+            (crop.top * bitmap.height).toInt()
+        ),
+        srcSize = IntSize(
+            (crop.width * bitmap.width).toInt().coerceAtLeast(1),
+            (crop.height * bitmap.height).toInt().coerceAtLeast(1)
+        ),
+        dstSize = IntSize(
+            size.width.toInt().coerceAtLeast(1),
+            size.height.toInt().coerceAtLeast(1)
+        )
+    )
+    if (veilAlpha > 0f) {
+        drawRect(
+            color = Color(0xFFFFF9EC).copy(alpha = veilAlpha),
+            size = size
+        )
+    }
+}
+
 /** Kleine Vorschau eines Themas für die Auswahl-Chips. */
 @Composable
 fun BackgroundPreview(
     theme: BackgroundTheme,
     modifier: Modifier = Modifier
 ) {
+    val bitmap = if (theme == BackgroundTheme.ROOMS) {
+        rememberRoomBitmap()
+    } else {
+        null
+    }
     Canvas(modifier = modifier) {
         if (theme == BackgroundTheme.ROOMS) {
-            drawRoom(RoomKind.STAGE, timeSec = 14f, veilAlpha = 0f)
+            if (bitmap != null) {
+                drawRoomAsset(bitmap, pagePosition = 0f, veilAlpha = 0f)
+            } else {
+                drawRoom(RoomKind.STAGE, timeSec = 14f, veilAlpha = 0f)
+            }
         } else {
             drawBackgroundTheme(
                 theme = theme,

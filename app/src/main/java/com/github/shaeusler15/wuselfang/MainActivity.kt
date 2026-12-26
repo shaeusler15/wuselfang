@@ -61,7 +61,6 @@ import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.PresenceSelf
 import com.github.shaeusler15.wuselfang.core.PresenceStatus
-import com.github.shaeusler15.wuselfang.core.TimeCountMode
 import com.github.shaeusler15.wuselfang.core.TimerScreenKind
 import com.github.shaeusler15.wuselfang.core.TimeWarning
 import com.github.shaeusler15.wuselfang.data.KidStore
@@ -258,18 +257,18 @@ private fun WuselfangApp() {
         val before = parentState
         parentState = newState
         parentStore.save(newState)
-        // Genehmigte Aufgaben (inkl. Auto-Genehmigung):
+        // Gedankte Beiträge (inkl. Vertrauens-Beiträge):
         // Sticker + Jubel für das Kind (v0.8.0). Erkannt am
-        // Übergang nach DONE, Eltern-Regeln unverändert.
-        val approvedByChild = newState.tasks
+        // Übergang nach DONE.
+        val thankedByChild = newState.tasks
             .filter { task ->
                 task.status == ChoreStatus.DONE &&
                     before.tasks.firstOrNull { it.id == task.id }
                         ?.status != ChoreStatus.DONE
             }
             .groupBy { it.childId }
-        if (approvedByChild.isNotEmpty()) {
-            approvedByChild.forEach { (childId, tasks) ->
+        if (thankedByChild.isNotEmpty()) {
+            thankedByChild.forEach { (childId, tasks) ->
                 val childName = newState.child(childId)?.name ?: ""
                 val current = kidStore.load(childId).copy(
                     displayName = childName
@@ -280,11 +279,13 @@ private fun WuselfangApp() {
                 )
                 saveKid(childId, result.progress)
             }
-            val firstChild = approvedByChild.keys.firstOrNull()
+            val firstChild = thankedByChild.keys.firstOrNull()
                 ?.let { newState.child(it) }
-            kidBanner = "🎉 " + KidSayings.cheer(
-                firstChild?.name ?: stored.profile.name
-            ) + " Aufgabe geschafft! ⭐"
+            kidBanner = "💛 Danke fürs Helfen, " +
+                (firstChild?.name ?: stored.profile.name) + "! " +
+                KidSayings.cheer(
+                    firstChild?.name ?: stored.profile.name
+                )
         }
     }
 
@@ -306,7 +307,7 @@ private fun WuselfangApp() {
         kidProgress = loaded
         refreshFamilyWeek()
     }
-    // Jubel-Banner (Aufgabe genehmigt) mit Sound, kurz sichtbar.
+    // Danke-Banner (Beitrag gedankt) mit Sound, kurz sichtbar.
     LaunchedEffect(kidBanner) {
         if (kidBanner != null) {
             feedback.play(SoundId.CHEER)
@@ -421,8 +422,10 @@ private fun WuselfangApp() {
 
     /**
      * Session-Eintritt (Erstellen/Beitreten/Training): im
-     * Eltern-Modus nur mit >= 5 Minuten effektivem Guthaben,
-     * sonst freundlich zu den Aufgaben statt „gesperrt“.
+     * Eltern-Modus ab 2 Minuten Restzeit (Basiszeit +
+     * Zusatzzeit, Tagesmaximum beachtet). Sonst ruhig zur
+     * Absprache mit Tagesabschluss – Wusel/Album bleiben
+     * immer besuchbar, Beiträge sind nie Bedingung.
      */
     fun enterSession(target: Screen, start: () -> Unit) {
         // Tageswechsel auch bei laufender App nachholen.
@@ -446,11 +449,11 @@ private fun WuselfangApp() {
         return ParentModeLogic.canStartNewRound(child)
     }
 
-    // Spielzeit-Timer: zählt monotone Vordergrund-Zeit je nach
-    // Eltern-Einstellung (v0.7.1): nur in Spiel-Screens oder
-    // solange die App mit aktivem Kind offen ist. Bucht
-    // sekundenweise ab und speichert sofort. Laufende Runde wird
-    // nie abgebrochen; Warnungen bei 5/1 Min.
+    // Spielzeit-Timer (V2): zählt monotone Vordergrund-Zeit
+    // nur in Spiel-Screens; Menüs, Wusel-Besuch, Album und
+    // Absprache zählen nie. Bucht sekundenweise ab (erst
+    // Basiszeit, dann Zusatzzeit) und speichert sofort.
+    // Laufende Runde wird nie abgebrochen; Warnungen 5/1 Min.
     val screenKind = when (screen) {
         Screen.GAME, Screen.HOST, Screen.JOIN, Screen.RESULT ->
             TimerScreenKind.SESSION
@@ -517,27 +520,25 @@ private fun WuselfangApp() {
                 ParentModeLogic.effectiveRemainingSeconds(childAfter)
             when (ParentModeLogic.crossedWarning(before, after)) {
                 TimeWarning.FIVE_MINUTES -> {
-                    timeBanner = "⏰ Noch 5 Minuten Spielzeit!"
+                    timeBanner = "⏰ Noch 5 Minuten Spielzeit 💛"
                     feedback.play(SoundId.TIME_TICK)
                 }
                 TimeWarning.ONE_MINUTE -> {
-                    timeBanner = "⏰ Noch 1 Minute – letzte Runde!"
+                    timeBanner = "Gleich ist deine Zeit für heute " +
+                        "um. Die Runde spielen wir zu Ende 💛"
                     feedback.play(SoundId.TIME_TICK)
                 }
                 TimeWarning.EMPTY -> {
                     timeBanner = if (currentScreen == Screen.PROFILE) {
-                        "⏰ Spielzeit leer – verdiene dir neue Minuten! ⭐"
+                        "Deine Spielzeit für heute ist um. " +
+                            "Morgen gibt es neue Basiszeit 🌅"
                     } else {
-                        "⏰ Spielzeit leer – diese Runde noch zu Ende! ⭐"
+                        "Zeit für heute um – diese Runde " +
+                            "spielen wir zu Ende 💛"
                     }
                     feedback.play(SoundId.TIME_TICK)
-                    // In Menüs (App-offen-Modus) freundlich zu den
-                    // Aufgaben; laufende Runde/Session nie abbrechen.
-                    if (newState.timeCountMode == TimeCountMode.APP_OPEN &&
-                        currentScreen == Screen.PROFILE
-                    ) {
-                        screen = Screen.CHILD_TASKS
-                    }
+                    // Laufende Runde/Session nie abbrechen;
+                    // nur der nächste Start ist blockiert.
                 }
                 else -> Unit
             }
@@ -590,7 +591,7 @@ private fun WuselfangApp() {
             // im Spiel/Lobby stark reduziert (still + heller
             // Schleier), damit die Arena Fokus bleibt.
             // Räume (v0.14.0): Tab-Seiten sind eigene Räume,
-            // Eltern/Spiel-Einstellungen = Werkstatt,
+            // Familienbereich/Spiel-Einstellungen = Werkstatt,
             // Lobby/Spiel ruhig auf der Bühne.
             var currentTab by remember {
                 mutableStateOf(MainTab.HOME)
@@ -627,7 +628,7 @@ private fun WuselfangApp() {
             ) {
             when {
                 // Eltern-Modus an, aber noch kein Kind gewählt:
-                // Profilauswahl (Eltern-Bereich bleibt erreichbar).
+                // Profilauswahl (Familienbereich bleibt erreichbar).
                 parentActive && selectedChild == null &&
                     screen != Screen.PARENT_GATE &&
                     screen != Screen.PARENT_AREA &&
@@ -664,7 +665,7 @@ private fun WuselfangApp() {
                         }
                     },
                     onBack = {
-                        // Aus dem Eltern-Bereich zurück: Kind-Profil
+                        // Aus dem Familienbereich zurück: Kind-Profil
                         // (Name/Figur) frisch übernehmen.
                         val childId = selectedChildId
                         if (parentState.enabled && childId != null &&
@@ -692,6 +693,8 @@ private fun WuselfangApp() {
                     ChildTasksScreen(
                         state = parentState,
                         child = selectedChild,
+                        feedback = feedback,
+                        animated = stored.background.animated,
                         onStateChange = { saveParent(it) },
                         onBack = { screen = Screen.PROFILE },
                         onParentArea = {
@@ -736,6 +739,8 @@ private fun WuselfangApp() {
                         enterSession(Screen.JOIN) {}
                     },
                     child = selectedChild,
+                    parentState = if (parentActive) parentState else null,
+                    onParentStateChange = { saveParent(it) },
                     kidProgress = kidProgress,
                     familyWeek = familyWeek,
                     todayEpochDay = today(),
@@ -1022,6 +1027,13 @@ private fun WuselfangApp() {
                     onSessionRound = { recordSessionRound(it) },
                                 againLabel = "Nächste Party-Runde 🎉",
                                 againEnabled = canStartNewRound(),
+                                waitingText = if (canStartNewRound()) {
+                                    null
+                                } else {
+                                    "Deine Spielzeit für heute ist " +
+                                        "um. Morgen gibt es neue " +
+                                        "Basiszeit 🌅"
+                                },
                                 parentTimerText = parentTimerText,
                                 onAgain = {
                                     if (canStartNewRound()) {
@@ -1074,38 +1086,6 @@ private fun WuselfangApp() {
                 )
             }
 
-            // Timer-Pille nur noch auf Menü-Seiten (im Spiel,
-            // in der Lobby und auf dem Podium steht der Timer
-            // in der Kopfzeile, v0.7.4) und über der unteren
-            // Daumenleiste statt darüber zu liegen.
-            val childInSession = selectedChild
-            if (timerCounting && childInSession != null &&
-                (screen == Screen.PROFILE ||
-                    screen == Screen.CHILD_TASKS)
-            ) {
-                val remaining =
-                    ParentModeLogic.effectiveRemainingSeconds(childInSession)
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 92.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            when {
-                                remaining <= 60 -> Color(0xFFF9DEDC)
-                                remaining <= 300 -> Color(0xFFFFF3D6)
-                                else -> Color(0xFFEAF7E3)
-                            }
-                        )
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "⏰ ${ParentModeLogic.formatRemaining(remaining)}",
-                        fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF3B2F2F)
-                    )
-                }
-            }
             val kidCelebration = kidBanner
             if (kidCelebration != null) {
                 Box(

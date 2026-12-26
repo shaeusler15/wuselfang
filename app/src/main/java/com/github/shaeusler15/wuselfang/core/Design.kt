@@ -54,18 +54,30 @@ object WarmPalette {
     const val SKY_SOFT: Long = 0xFFDFF2FB
 
     /**
-     * Leicht transparente Menü-Flächen (v0.14.0, Simons
-     * Wunsch): Karten, Knöpfe und Tab-Leiste lassen den
-     * Hintergrund durchscheinen, bleiben aber hell genug
-     * für dunkle Tinte (Kontrast per Test, auch über dem
-     * dunkelsten Raum-Ton).
+     * Transparente Menü-Flächen (v0.14.0, Sweet Spot
+     * v0.17.0, Simon: gut durchsehen, Text immer lesbar):
+     * Karten/Tab-Leiste lassen den Raum durchscheinen,
+     * bleiben aber hell genug, dass auch die leisere
+     * MUTED-Schrift über der dunkelsten Stelle des
+     * Kinderzimmer-Panoramas >= 4.5 Kontrast hält
+     * (WCAG AA, ohne den hellen Schleier mitzuzählen).
+     * Gemessen am Asset (2048x973): dunkelster Pixel
+     * #130200, hellster #FEFAF9 – Karte 0.86 -> 4.65,
+     * Tab 0.85 -> 4.52 über dem dunkelsten Pixel.
+     * Darunter (z. B. 0.78) kippt MUTED auf ~3.9.
+     * Knöpfe bei 0.96: Weiß auf Wiesen-Grün über dem
+     * hellsten Pixel hält damit > 4.5 (0.94 läge bei 4.49).
+     * Kontrast per Test gegen dunkelste/hellste Stelle.
      */
-    const val CARD_ALPHA = 0.84f
-    const val TAB_BAR_ALPHA = 0.82f
-    const val BUTTON_ALPHA = 0.94f
+    const val CARD_ALPHA = 0.86f
+    const val TAB_BAR_ALPHA = 0.85f
+    const val BUTTON_ALPHA = 0.96f
 
-    /** Dunkelster Raum-Wandton (Werkstatt) für Kontrast-Tests. */
-    const val ROOM_DARKEST_WALL: Long = 0xFF7A5C48
+    /** Dunkelster Pixel des Panoramas (gemessen, Test). */
+    const val ROOM_DARKEST_WALL: Long = 0xFF130200
+
+    /** Hellster Pixel des Panoramas (gemessen, Test). */
+    const val ROOM_LIGHTEST_WALL: Long = 0xFFFEFAF9
 
     /** Farbe mit Alpha über einer Hintergrundfarbe mischen. */
     fun compositeOver(

@@ -152,18 +152,21 @@ die Wusel spricht über Sprechblasen statt Sprachausgabe.
 
 Die eigene Wusel bleibt erhalten und begrüßt dich mit Namen –
 antippen kitzelt sie (Kichern + Herzchen). Für Fänge, Krone,
-Bombe, Rettungen, gespielte Modi, Aufgaben und Mitspieler gibt
+Bombe, Rettungen, gespielte Modi, Familienbeiträge und Mitspieler gibt
 es **Sticker** im Album (Startseite → Stickeralbum): gesammelte
 bunt, offene als Silhouette mit Hinweis. Jeden Tag wartet eine
 **Tagesüberraschung** 🎁 (einmal öffnen, kein Streak-Druck).
 Auf dem Podium bekommt **jeder** einen freundlichen Titel –
 vom Fang-Profi bis zum Gute-Laune-Wusel. Im Album steht auch
-**Unsere Woche**: Runden, Fänge und Aufgaben der Familie,
+**Unsere Woche**: Runden, Fänge und Beiträge der Familie,
 freundlich statt harter Rangliste. Und der Hintergrund ist
 wählbar: 🌅 Sonnenuntergang, 🏔️ Berge, 🏜️ Wüste, 🌿 Wiese oder
-🏠 Räume – dann ist jede Seite ein eigener Raum (Bühne, Ankleide,
-Sammelzimmer, Werkstatt) und die Karten sind leicht transparent,
-damit der Raum durchscheint. Leicht animiert (Einstellungen → Hintergrund,
+🏠 Räume – dann ist der Hintergrund EIN gemütliches
+Kinderzimmer als Panorama (Bett/Fenster, Schrank/Spiegel,
+Bücherregal, Spielkonsole) und die Tabs fahren als ruhiger
+Parallax-Schwenk durch die Bereiche desselben Raums; die
+Karten sind leicht transparent, damit der Raum durchscheint,
+bleiben aber immer gut lesbar. Leicht animiert (Einstellungen → Hintergrund,
 Animation dort auch abschaltbar; im Spiel bleibt er ruhig, damit
 die Arena im Fokus steht).
 
@@ -231,38 +234,57 @@ Spielen): Alle Runden mit kurzen Pausen werden zusammengezählt,
 auf dem Podium siehst du kompakt Dauer, Runden und die
 Mini-Rangliste. Nach 10 Minuten Pause beginnt eine neue Sitzung.
 
-## 👨‍👩‍👧 Eltern-Modus (optional)
+## 👨‍👩‍👧 Eltern-Modus: Familienabsprache (optional)
 
 Für Familien gibt es einen eingebauten Eltern-Modus – komplett
 optional, ohne Konto, ohne Cloud, ohne Werbung. Ohne ihn spielt
-sich Wuselfang wie immer.
+sich Wuselfang wie immer. Gedacht für Kinder von **6 bis 10**;
+Jüngere spielen am besten zusammen mit einem Erwachsenen.
 
-- **Kinderprofile** mit eigener Wusel und Spielzeit-Guthaben
-  in Minuten. Profilwechsel (auch die Erstauswahl nach dem
-  App-Start) geht immer nur mit PIN: Kind-PIN des Ziel-Kindes,
-  falls gesetzt, sonst Eltern-PIN – die Eltern-PIN geht immer.
-- **Aufgaben verdienen Minuten:** Vorlagen wie „Zimmer aufräumen
-  +15 Min.“ oder eigene Aufgaben, einmalig/täglich/wöchentlich.
-  Das Kind markiert „Erledigt“, Eltern genehmigen per PIN
-  (oder Auto-Genehmigung / „Alle genehmigen“).
-- **Basiszeit + Tagesmaximum:** z. B. 10 Minuten pro Tag geschenkt,
-  mehr gibt es für Aufgaben – aber nie mehr als das Tagesmaximum.
-  Verdientes Guthaben verfällt nicht und wird nie als Strafe
-  gestrichen.
-- **Timer mit Warnungen** bei 5 und 1 Minute; die laufende Runde
-  wird immer zu Ende gespielt. Ist die Zeit leer, zeigt die App
-  freundlich die nächste Aufgabe statt nur „gesperrt“. Eltern
-  stellen ein, wann die Zeit läuft: **nur beim Spielen** 🎮
-  (Spiel-Screens) oder **solange die App offen ist** 📱 (auch
-  Menüs, Wusel-Editor und Aufgaben; Profilauswahl und
-  Eltern-Bereich zählen nie, Hintergrund auch nicht).
+Seit v0.17.0 ist das eine **Familienabsprache statt
+Minuten-Währung**:
+
+- **Basiszeit gehört dem Kind:** z. B. 10 Minuten jeden Tag
+  (mindestens 5), jeden Morgen neu – und sie wird **nie als
+  Strafe weggenommen**. Änderungen gelten erst ab morgen,
+  damit alles vorhersehbar bleibt.
+- **Familienbeiträge statt Aufgaben:** „Unsere Beiträge“
+  (für mich / für uns zuhause / für andere) werden gemeinsam
+  abgesprochen – das Kind wählt mit aus und kann eigene
+  vorschlagen. Erledigt heißt: Wusel feiert, Eltern sagen
+  **„Danke! 💛“**. Beiträge sind keine Bedingung zum Spielen.
+- **Zusatzzeit nur, wenn ihr wollt:** Optional können manche
+  Beiträge Extra-Minuten geben (mit Tagesdeckel, Standard
+  30 Minuten) – nötig ist das nicht, damit Beiträge zählen.
+  Vorhandene Zusatzzeit bleibt immer erhalten.
+- **Unsere Absprache:** Die App formuliert die Absprache in
+  Kindersprache („… spielt jeden Tag 10 Minuten. … hilft bei:
+  Tisch decken. Wenn die Zeit um ist, spielen wir die Runde
+  zu Ende. Abgemacht 🤝“) – jederzeit einsehbar. Dazu eine
+  freundliche Erinnerung höchstens einmal pro Beitrag und Tag
+  („Heute nicht“ ist eine erlaubte Antwort) und ein optionaler
+  Wochen-Review.
+- **Kinderprofile** mit eigener Wusel und eigener Absprache.
+  Profilwechsel geht immer nur mit PIN (Kind-PIN, sonst
+  Eltern-PIN). Die laufende Runde wird immer zu Ende gespielt;
+  ist die Zeit für heute um, bleibt der Wusel besuchbar und
+  morgen gibt es neue Basiszeit. Zeit läuft nur beim Spielen –
+  Wusel besuchen, Album schauen und Absprache lesen zählen nie.
 - **Ehrlich:** Der Eltern-Modus steuert nur Wuselfang auf diesem
   Gerät. Andere Apps oder Geräte begrenzt er nicht – dafür gibt
-  es Google Family Link. Alles bleibt lokal auf dem Handy.
+  es Google Family Link. Alles bleibt lokal auf dem Handy,
+  Eltern-PIN und Kinderprofile werden nicht in Cloud-Backups
+  gesichert. Für die PIN gibt es keine Wiederherstellung –
+  bitte aufschreiben und sicher verwahren.
 
-Einschalten: **Einstellungen → Eltern-Modus öffnen**, Eltern-PIN
-festlegen, Kind anlegen, Aufgaben verteilen. Konzept und
-Entscheidungen stehen in [`docs/ELTERN-MODUS.md`](docs/ELTERN-MODUS.md).
+Einschalten: **Optionen → Familienbereich**, Eltern-PIN
+festlegen und dann gemeinsam mit dem Kind einrichten
+(Basiszeit vereinbaren, Beiträge auswählen, Absprache
+anschauen). Konzept und Entscheidungen stehen in
+[`docs/ELTERN-MODUS-KONZEPT-V2.md`](docs/ELTERN-MODUS-KONZEPT-V2.md).
+Wer den alten Eltern-Modus schon nutzt, verliert nichts:
+Bisherige Zeit bleibt als Zusatzzeit erhalten, die Basiszeit
+gibt es am Umstellungstag zusätzlich.
 
 ## 📱 Foldable, Tablet & Querformat
 

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup-Regeln (API 31+): Eltern-PIN (Hash + Salz),
+  Kinderprofile und Familien-Erinnerungen werden NICHT
+  in Cloud-Backup oder Geräteübertragung gesichert.
+  Spielprofil/Einstellungen dürfen mitwandern.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="wuselfang_parent_mode.xml" />
+        <exclude domain="sharedpref" path="wuselfang_kids.xml" />
+        <exclude domain="sharedpref" path="family_reminder.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="wuselfang_parent_mode.xml" />
+        <exclude domain="sharedpref" path="wuselfang_kids.xml" />
+        <exclude domain="sharedpref" path="family_reminder.xml" />
+    </device-transfer>
+</data-extraction-rules>

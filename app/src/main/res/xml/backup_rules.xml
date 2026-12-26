@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup-Regeln (vor API 31, fullBackupContent):
+  gleiche Ausschlüsse wie data_extraction_rules.xml –
+  Eltern-PIN, Kinderprofile und Familien-Erinnerungen
+  bleiben auf dem Gerät.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="wuselfang_parent_mode.xml" />
+    <exclude domain="sharedpref" path="wuselfang_kids.xml" />
+    <exclude domain="sharedpref" path="family_reminder.xml" />
+</full-backup-content>

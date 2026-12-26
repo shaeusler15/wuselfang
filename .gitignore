@@ -7,3 +7,11 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+
+# Secrets niemals einchecken
+*.jks
+*.keystore
+*.p12
+keystore.properties
+.kotlin/
+*.apk

@@ -100,9 +100,9 @@ fun HostScreen(
     onModeChange: (GameModeType) -> Unit = {},
     initialModifiers: ModifierSettings = ModifierSettings.NONE,
     onModifiersChange: (ModifierSettings) -> Unit = {},
-    /** Eltern-Modus: neue Runde nur mit Restspielzeit. */
+    /** Familienabsprache: neue Runde nur mit Restzeit. */
     canStartRound: () -> Boolean = { true },
-    /** Eltern-Timer für die Kopfzeile, falls aktiv (v0.7.4). */
+    /** Spielzeit für die Kopfzeile, falls aktiv (v0.7.4). */
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
@@ -261,6 +261,13 @@ fun HostScreen(
             },
             onAgain = { if (canStartRound()) session.startRound() },
             againEnabled = canStartRound(),
+            waitingText = if (canStartRound()) {
+                null
+            } else {
+                "Deine Spielzeit für heute ist um. Morgen " +
+                    "gibt es neue Basiszeit 🌅 Dein Wusel " +
+                    "freut sich trotzdem über deinen Besuch!"
+            },
             onSecondary = session::backToLobby,
             secondaryLabel = "Zur Lobby",
             onHome = onExit,
@@ -320,7 +327,7 @@ private fun HostLobby(
                 backLabel = "Lobby verlassen",
                 primaryLabel = when {
                     !startEnabled ->
-                        "Spielzeit leer ⏰ – Aufgaben warten! ⭐"
+                        "Zeit für heute um 🌅"
                     participants >= 2 ->
                         "Los geht's! ($participants Teilnehmer) 🐾"
                     else -> "Warte auf Mitspieler …"
@@ -364,6 +371,25 @@ private fun HostLobby(
                 null
             }
         )
+
+        if (!startEnabled) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFFFFF3D6)
+                ),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "Deine Spielzeit für heute ist um. Morgen " +
+                        "gibt es neue Basiszeit 🌅 Die Runde " +
+                        "spielen wir immer zu Ende – eine neue " +
+                        "startet heute nicht mehr.",
+                    modifier = Modifier.padding(16.dp),
+                    fontSize = 16.sp, color = INK
+                )
+            }
+        }
 
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3D6)),
@@ -582,9 +608,9 @@ fun JoinScreen(
     feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
     controls: ControlSettings = ControlSettings(),
-    /** Eltern-Modus: neue Runde nur mit Restspielzeit. */
+    /** Familienabsprache: neue Runde nur mit Restzeit. */
     canStartRound: () -> Boolean = { true },
-    /** Eltern-Timer für die Kopfzeile, falls aktiv (v0.7.4). */
+    /** Spielzeit für die Kopfzeile, falls aktiv (v0.7.4). */
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
     onRoundAwarded: (OwnRoundStats) -> List<Sticker> = { emptyList() },
@@ -686,9 +712,10 @@ fun JoinScreen(
             celebration = null
         }
     }
-    // Eltern-Modus: startet der Host eine neue Runde, obwohl die
-    // Spielzeit leer ist, verlässt das Kind freundlich das Spiel
-    // (die laufende Runde wurde immer zu Ende gespielt).
+    // Familienabsprache: startet der Host eine neue Runde,
+    // obwohl die Zeit für heute um ist, verlässt das Kind
+    // freundlich das Spiel (die laufende Runde wurde immer
+    // zu Ende gespielt).
     var previousPhase by remember { mutableStateOf<NetPhase?>(null) }
     LaunchedEffect(state.phase) {
         if (state.phase == NetPhase.RUNNING &&
@@ -790,7 +817,8 @@ fun JoinScreen(
             waitingText = if (canStartRound()) {
                 "Warte, ob der Host nochmal startet … ⏳"
             } else {
-                "Spielzeit leer ⏰ – Aufgaben warten auf dich! ⭐"
+                "Deine Spielzeit für heute ist um. Morgen " +
+                    "gibt es neue Basiszeit 🌅"
             },
             onHome = onExit,
             homeLabel = "Lobby verlassen",

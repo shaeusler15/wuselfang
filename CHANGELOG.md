@@ -1,0 +1,53 @@
+# Changelog
+
+Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
+[Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
+Ältere Versionen stehen in den
+[GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
+und in `docs/SPEC.md`.
+
+## [0.17.0] – 2026-12-26
+
+### Geändert
+
+- **Eltern-Modus V2: Familienabsprache statt Minuten-Währung**
+  (Konzept: `docs/ELTERN-MODUS-KONZEPT-V2.md`). Feste Basiszeit
+  pro Tag (Minimum 5, Default 10 Minuten), die dem Kind gehört,
+  jeden Tag neu kommt und nie als Strafe weggenommen wird;
+  Änderungen gelten ab morgen. Familienbeiträge („Unsere
+  Beiträge“) werden gefeiert und mit „Danke! 💛“ beantwortet
+  statt genehmigt; das Kind wählt Beiträge mit aus, kann eigene
+  vorschlagen und sieht die Absprache-Karte („Abgemacht 🤝“)
+  jederzeit. Zusatzzeit für Beiträge ist optional (Default aus,
+  Tagesdeckel 30 Minuten), vorhandene Zusatzzeit bleibt immer
+  erhalten. Freundliche Erinnerung höchstens einmal pro Beitrag
+  und Tag, optionaler Wochen-Review. Zeit läuft nur noch beim
+  Spielen; Session ab 2 Minuten Restzeit, laufende Runde immer
+  zu Ende; Zeit-um ist ein ruhiger Tagesabschluss, Wusel und
+  Album bleiben besuchbar. Zielalter 6–10, darunter Begleitung.
+  Migration vom alten Eltern-Modus ohne Verlust: bisherige Zeit
+  wird Zusatzzeit, Basiszeit gibt es am Umstellungstag
+  zusätzlich, PINs und Beiträge bleiben.
+- **Kinderzimmer-Hintergrund als Panorama:** Ein gemütliches
+  Kinderzimmer (Bett/Fenster, Schrank/Spiegel, Bücherregal,
+  Spielkonsole), die Tabs fahren als Parallax-Schwenk (75 % der
+  Inhalts-Strecke) durch die Bereiche desselben Raums.
+  Transparente Karten/Tab-Leiste mit Kontrast ≥ 4,5 auch über
+  der dunkelsten Bildstelle. Herkunft/Lizenz des Bildes:
+  `docs/ASSETS.md`.
+
+### Sicherheit / Datenschutz
+
+- Eltern-PIN, Kinderprofile und Familien-Erinnerungen werden
+  aus Cloud-Backup und Geräteübertragung ausgeschlossen
+  (Backup-Regeln). Klartext-HTTP ist per
+  `networkSecurityConfig` verboten; der einzige Internet-Zugriff
+  bleibt die HTTPS-Update-Prüfung, der LAN-Multiplayer nutzt
+  weiter rohe TCP/UDP-Sockets im Heim-WLAN.
+
+## [0.16.1] – 2026-12-25
+
+- Podium-„Raus“-Icon, weichere Sounds und enthusiastischere
+  Kinderstimmen, eigener Wusel als Tab-Icon, Online-Wusel-Trick
+  beim Antippen, ein gemütliches Kinderzimmer als
+  Räume-Hintergrund. Details in den GitHub Releases.

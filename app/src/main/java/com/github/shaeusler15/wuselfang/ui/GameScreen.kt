@@ -2749,9 +2749,9 @@ fun ResultScreen(
     partyTotals: List<Pair<Int, Double>> = emptyList(),
     /** Party-Mix: angekündigter nächster Modus. */
     nextMode: GameModeType? = null,
-    /** Eltern-Modus: neue Runde nur mit Restspielzeit (laufende immer zu Ende). */
+    /** Familienabsprache: neue Runde nur mit Restzeit (laufende immer zu Ende). */
     againEnabled: Boolean = true,
-    /** Eltern-Timer in der Kopfzeile, falls aktiv (v0.7.4). */
+    /** Spielzeit in der Kopfzeile, falls aktiv (v0.7.4). */
     parentTimerText: String? = null,
     /**
      * Sticker-Vergabe genau einmal beim Erscheinen (v0.8.0):
@@ -2841,7 +2841,7 @@ fun ResultScreen(
                     if (againEnabled) {
                         againLabel
                     } else {
-                        "Spielzeit leer ⏰ – Aufgaben warten! ⭐"
+                        "Zeit für heute um 🌅"
                     }
                 } else {
                     null

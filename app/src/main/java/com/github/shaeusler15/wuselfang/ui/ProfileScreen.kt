@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,7 +72,6 @@ import com.github.shaeusler15.wuselfang.core.DailyGiftResult
 import com.github.shaeusler15.wuselfang.core.KidProgress
 import com.github.shaeusler15.wuselfang.core.Personality
 import com.github.shaeusler15.wuselfang.core.PersonalityLogic
-import com.github.shaeusler15.wuselfang.core.KidSayings
 import com.github.shaeusler15.wuselfang.core.MainTab
 import com.github.shaeusler15.wuselfang.core.TabLogic
 import com.github.shaeusler15.wuselfang.core.Sticker
@@ -88,6 +86,7 @@ import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
 import com.github.shaeusler15.wuselfang.core.Mouth
 import com.github.shaeusler15.wuselfang.core.ChildProfile
+import com.github.shaeusler15.wuselfang.core.ParentModeState
 import com.github.shaeusler15.wuselfang.core.EffectPreviewLogic
 import com.github.shaeusler15.wuselfang.core.RandomWusel
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
@@ -116,6 +115,9 @@ fun ProfileScreen(
     onJoinGame: () -> Unit,
     /** Aktives Kinderprofil (Eltern-Modus), null = Normalspiel. */
     child: ChildProfile? = null,
+    /** Familienabsprache-Stand für Zeit-Anzeige/Erinnerung. */
+    parentState: ParentModeState? = null,
+    onParentStateChange: (ParentModeState) -> Unit = {},
     onOpenTasks: () -> Unit = {},
     onSwitchChild: () -> Unit = {},
     onOpenParentMode: () -> Unit = {},
@@ -174,10 +176,12 @@ fun ProfileScreen(
             }
         )
     }
-    // Panorama-Hintergrund (v0.15.0, Simon): Die vier
-    // Räume sind ein zusammenhängendes Haus, der
-    // Hintergrund wischt nahtlos mit dem Pager mit –
+    // Panorama-Hintergrund (v0.15.0, Simon): EIN
+    // Kinderzimmer, Inhalts-Position folgt dem Pager –
     // auch bei Tab-Tipp (animateScrollToPage fährt).
+    // Der Hintergrund selbst fährt per Parallax nur
+    // 75 % dieser Strecke (v0.17.0, RoomParallax in
+    // AppBackground).
     androidx.compose.runtime.LaunchedEffect(
         pagerState, gameSettingsOpen
     ) {
@@ -238,6 +242,8 @@ fun ProfileScreen(
                     onCreateGame = onCreateGame,
                     onJoinGame = onJoinGame,
                     child = child,
+                    parentState = parentState,
+                    onParentStateChange = onParentStateChange,
                     onOpenTasks = onOpenTasks,
                     onSwitchChild = onSwitchChild,
                     onOpenParentMode = onOpenParentMode,
@@ -317,6 +323,8 @@ private fun ProfileHome(
     onCreateGame: () -> Unit,
     onJoinGame: () -> Unit,
     child: ChildProfile? = null,
+    parentState: ParentModeState? = null,
+    onParentStateChange: (ParentModeState) -> Unit = {},
     onOpenTasks: () -> Unit = {},
     onSwitchChild: () -> Unit = {},
     onOpenParentMode: () -> Unit = {},
@@ -601,7 +609,10 @@ private fun ProfileHome(
             }
         }
         if (child != null) {
-            BalanceBanner(child)
+            TimeBanner(
+                child,
+                extraTimeEnabled = parentState?.extraTimeEnabled == true
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -612,7 +623,7 @@ private fun ProfileHome(
                     shape = RoundedCornerShape(26.dp)
                 ) {
                     Text(
-                        "Meine Aufgaben ⭐", fontSize = 16.sp,
+                        "Unsere Absprache 💛", fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -623,13 +634,27 @@ private fun ProfileHome(
                 ) { Text("Kind wechseln") }
                 OutlinedButton(
                     onClick = onOpenParentMode,
-                    modifier = Modifier.height(52.dp),
+                    modifier = Modifier.height(52.dp)
+                        .semantics {
+                            contentDescription = "Familienbereich"
+                        },
                     shape = RoundedCornerShape(26.dp)
                 ) { Text("🔐") }
             }
         }
     }
     val entries: @Composable () -> Unit = {
+        // Freundliche Beitrags-Erinnerung: nur auf Home,
+        // höchstens einmal pro Beitrag und Tag.
+        if (child != null && parentState != null) {
+            FamilyReminderCard(
+                state = parentState,
+                child = child,
+                todayEpochDay = todayEpochDay,
+                onStateChange = onParentStateChange,
+                onOpenAgreement = onOpenTasks
+            )
+        }
         // Hinweis-Karten (v0.12.0) oben bei den Einstiegen,
         // in beiden Layouts gleich, nie über den Spiel-Knöpfen.
         if (updateVersion != null) {
@@ -1758,8 +1783,8 @@ private fun SettingsScreen(
 
         SettingsNavRow(
             icon = "👨‍👩‍👧",
-            title = "Eltern-Modus",
-            value = "Kinderprofile, Aufgaben, Spielzeit-Minuten",
+            title = "Familienbereich",
+            value = "Kinderprofile, unsere Absprache, Basiszeit",
             onClick = onOpenParentMode
         )
 

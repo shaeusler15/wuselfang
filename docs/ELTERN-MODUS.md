@@ -1,7 +1,13 @@
 # Wuselfang Eltern-/Kinder-Modus – Konzept (MVP v0.7.0, erweitert v0.7.1)
 
-Stand: 2026-12-23 · Status: MVP + v0.7.1-Erweiterungen implementiert · Keine Monetarisierung ·
-Normalspiel ohne Eltern-Modus bleibt unverändert (opt-in)
+Stand: 2026-12-23 · Status: **Historie (V1)** – inhaltlich
+ersetzt durch die Familienabsprache V2 in
+`docs/ELTERN-MODUS-KONZEPT-V2.md`, implementiert in
+v0.17.0 (Basiszeit als Recht, Beiträge statt Aufgaben-
+Währung, Danke statt Genehmigung). Dieses Dokument
+bleibt als Begründung des alten Stands liegen.
+Keine Monetarisierung · Normalspiel ohne Eltern-Modus
+bleibt unverändert (opt-in)
 
 ## Markt-Kurzüberblick
 

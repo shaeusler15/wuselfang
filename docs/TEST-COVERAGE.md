@@ -15,7 +15,7 @@ Nutzer-Reisen durch die echte App.
 | Tab-Navigation (Home/Album/Figur/Einstellungen, Wischen) | ✅ TabLogic (Reihenfolge/Wischen) | Home-Screenshots 4 Größen | Tabs antippen + Wischen |
 | Figur-Editor, Zufalls-Wusel, Fang-Effekte | ✅ FigureBoundsTest, RandomWuselTest, CatchParticlesTest | – | Figur-Tab öffnen |
 | Stickeralbum/Tagesüberraschung/Familien-Woche | ✅ KidsTest, Nasch-Sticker in SnackCameraTest | – | Album-Tab öffnen |
-| Eltern-Modus (PIN, Profile, Aufgaben, Timer) | ✅ ParentModeTest (39 Tests) | – | ✅ Komplette Reise: PIN, 2 Kinder, Aufgabe, erledigen, genehmigen, Guthaben 10→25, Kindwechsel mit PIN (ParentJourneyTest) |
+| Eltern-Modus V2 Familienabsprache (Basiszeit/Zusatzzeit, Beiträge/Danke, Absprache, Erinnerung/Review, Migration V1→V2, PIN) | ✅ ParentModeTest (58 Tests: Invarianten, Verbrauchsreihenfolge, Deckel, pending ab morgen, Migration-Fixture, Codec V2) | – | ✅ Komplette Reise: PIN, 2 Kinder gemeinsam einrichten (Basis/Beiträge/Zusatzzeit-Frage/Absprache), Beitrag erledigen → wartet auf Danke → Eltern danken, Basis unverändert, Kindwechsel mit PIN (ParentJourneyTest) |
 | LAN-Protokoll (alt/neu, Modifier, Naschen) | ✅ ProtocolTest, ModifierProtocolTest, SnackProtocolTest | – | Lobby erstellen/verlassen |
 | LAN-Multiplayer (TCP, Join, Späteinsteiger, Party, Moduswechsel in Lobby, Reconnect nach Abbruch) | ✅ MultiplayerIntegrationTest, ModifierIntegrationTest | – | Lücke: echtes WLAN mit 2 Geräten (manuell) |
 | Bots (Stärke, Verhalten, Naschen) | ✅ BotSkillTest, SnackCameraTest | – | Training mit Bots |
@@ -23,7 +23,7 @@ Nutzer-Reisen durch die echte App.
 | Steuerung (Floating/Fixed Joystick, Dash) | ✅ ControlsTest | – | – |
 | Responsive Layout (Handy/quer/Foldable/OPA: klein + große Schrift) | ✅ ResponsiveTest | ✅ Screenshots Außendisplay/Handy/quer/aufgeklappt + Home 320×560 fontScale 1,35 | Drehen = Activity-Recreate in Persistenz-Reise |
 | Einstellungen/Persistenz | ✅ ProfileStoreTest | – | Kamera-Einstellung nach Neustart |
-| Hintergründe + Räume + Transparenz | ✅ BackgroundTest (Raum je Tab, Kontrast über dunkelstem Raum-Ton) | ✅ Raum-Screenshots alle Tabs + Home 4 Größen + OPA | – |
+| Hintergründe + Kinderzimmer-Panorama + Parallax + Transparenz | ✅ BackgroundTest (8 Tests: Raum je Tab, Parallax 0,75 inkl. Zwischenstände, Crop je Tab/Format, Kontrast ≥ 4,5 über dunkelstem/hellstem Panorama-Pixel) | ✅ Raum-Screenshots alle 4 Tabs + Parallax-Übergänge/Zwischenstände + Home 4 Größen + OPA + Optionen quer/Foldable/OPA | – (echtes Wisch-Gefühl manuell, siehe docs/V0.17.0-TESTLISTE.md) |
 | Multiplayer-Audit v0.14.0 (alle Modi, Abgang/Reconnect, Caps, Zeilenlimit) | ✅ AuditV014Test + RoleInvariantTest + MultiplayerIntegrationTest | – | Echtes WLAN manuell |
 | Live-Rang, Rundendauer | ✅ LiveRankTest, RoundTimeTest | – | – |
 | Update-Hinweis (GitHub-Check, Drosselung, Eltern-Gate) | ✅ UpdateCheckTest (Vergleich/Parsing/1×Tag/Gate) | ✅ Home-Karten-Screenshots 4 Größen | – (Netz im Emulator nicht ehrlich prüfbar) |

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Kein Klartext-HTTP: Der einzige Internet-Zugriff ist
+  die HTTPS-Update-Prüfung (GitHub API). Der
+  LAN-Multiplayer nutzt rohe TCP/UDP-Sockets im
+  vertrauten Heim-WLAN (kein HTTP, kein Internet) und
+  ist von dieser Regel nicht betroffen.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
