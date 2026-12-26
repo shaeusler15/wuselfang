@@ -13,7 +13,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -120,24 +120,28 @@ class JourneyTest {
     // das Ziel wirklich da ist, Scrollen darf scheitern
     // (Bottom-Bar hat keinen Scroll-Container), dann
     // klicken. Assertions bleiben gleich stark.
+    // ScrollTo als Semantics-Aktion statt performScrollTo():
+    // Letzteres wartet auf Idle/Scroll-Animation, die bei
+    // eingefrorener Uhr nie fertig wird (Hänger bis 180 s).
+    private fun scrollSemantics(node: SemanticsNodeInteraction) {
+        try {
+            node.performSemanticsAction(SemanticsActions.ScrollTo)
+        } catch (e: AssertionError) { }
+        idle()
+    }
+
     private fun clickTag(tag: String, scroll: Boolean = true) {
         pumpUntil(15_000, "Tag $tag") { hasTag(tag) }
-        val node = composeRule.onNodeWithTag(tag)
-        if (scroll) {
-            try { node.performScrollTo() } catch (e: AssertionError) { }
-            idle()
-        }
+        if (scroll) scrollSemantics(composeRule.onNodeWithTag(tag))
         composeRule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         idle()
     }
 
     private fun clickText(text: String) {
         pumpUntil(15_000, "Text $text") { hasText(text) }
-        try {
+        scrollSemantics(
             composeRule.onNodeWithText(text, substring = true)
-                .performScrollTo()
-        } catch (e: AssertionError) { }
-        idle()
+        )
         composeRule.onNodeWithText(text, substring = true)
             .performSemanticsAction(SemanticsActions.OnClick)
         idle()
@@ -162,12 +166,18 @@ class JourneyTest {
         // Wischen wechselt den Tab (Home -> Album -> Home).
         // Wischen auf dem Pager (nicht der Tab-Leiste,
         // die keine Geste hat): Home -> Wusel -> Home.
+        // Touch-Injektion synchronisiert auf Idle: Uhr kurz
+        // laufen lassen (Home-Loops respektieren Animations-
+        // Aus), danach wieder einfrieren.
+        composeRule.mainClock.autoAdvance = true
         composeRule.onNodeWithTag("main_pager")
             .performTouchInput { swipeLeft() }
-        idle(); idle(); idle()
+        Thread.sleep(600)
         composeRule.onNodeWithTag("main_pager")
             .performTouchInput { swipeRight() }
-        idle(); idle(); idle()
+        Thread.sleep(600)
+        composeRule.mainClock.autoAdvance = false
+        idle()
         pumpUntil(10_000, "Home nach Wischen") {
             hasTag("create_game_button")
         }
@@ -241,6 +251,9 @@ class JourneyTest {
             hasText("Spiel erstellt")
         }
         clickTag("thumb_back", scroll = false)
+        pumpUntil(15_000, "Tab-Leiste nach Lobby verlassen") {
+            hasTag("main_tab_bar")
+        }
         composeRule.onNodeWithTag("main_tab_bar").assertIsDisplayed()
     }
 

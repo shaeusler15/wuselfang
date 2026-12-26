@@ -58,7 +58,7 @@ class ModeJourneyTest {
                         mode = mode,
                         // Zeitraffer: dt-Kappe 50ms/Frame machte
                         // 9s Spielzeit auf langsamem Emulator >45s.
-                        timeScale = 12.0,
+                        timeScale = 30.0,
                         onRoundEnd = { finished = it },
                         onExit = {}
                     )
@@ -86,16 +86,16 @@ class ModeJourneyTest {
             // Spielzeit pro Frame, ~16 Frames pro Modus
             // statt Echtzeit-Warten. Hartes Limit mit
             // Modusname statt stillem Idle-Timeout.
-            val deadline = System.currentTimeMillis() + 20_000
+            val deadline = System.currentTimeMillis() + 10_000
             while (finished == null &&
                 System.currentTimeMillis() < deadline) {
                 composeRule.mainClock.advanceTimeBy(
                     100, ignoreFrameDuration = true
                 )
-                Thread.sleep(10)
+                Thread.sleep(5)
             }
             check(finished != null) {
-                "Modus $next erreicht kein Podium (20 s)"
+                "Timeout (10000ms): Modus $next erreicht kein Podium"
             }
             // Podium-Zusammensetzung einen Frame geben.
             composeRule.mainClock.advanceTimeBy(

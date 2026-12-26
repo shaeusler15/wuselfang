@@ -18,7 +18,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
@@ -84,8 +85,15 @@ class ScreenshotTest {
     )
 
     private fun save(name: String) {
-        val bitmap = composeRule.onRoot().captureToImage()
+        val full = composeRule.onRoot().captureToImage()
             .asAndroidBitmap()
+        // Halb skalieren: PNG-Kompression großer Bilder war
+        // der teuerste Teil der Screenshot-Tests im Emulator.
+        val bitmap = if (full.width > 600) {
+            Bitmap.createScaledBitmap(
+                full, full.width / 2, full.height / 2, true
+            )
+        } else full
         val instrumentation = InstrumentationRegistry
             .getInstrumentation()
         val context = instrumentation.targetContext
@@ -95,12 +103,16 @@ class ScreenshotTest {
             context.getExternalFilesDir(null), "screenshots"
         )
         dir.mkdirs()
-        FileOutputStream(File(dir, "$name.png")).use { out ->
+        val file = File(dir, "$name.png")
+        FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        check(file.length() > 0) {
+            "Screenshot $name nicht gespeichert"
         }
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun homeInVierGroessen() {
         composeRule.mainClock.autoAdvance = false
         var current by mutableStateOf(sizes.first())
@@ -122,7 +134,7 @@ class ScreenshotTest {
         }
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun homeKartenInVierGroessen() {
         // Update- + Sitzungs-Abschluss-Karte (v0.12.0).
         composeRule.mainClock.autoAdvance = false
@@ -152,7 +164,7 @@ class ScreenshotTest {
         }
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun optionenGrosseUndKleineSchrift() {
         // Echte Optionen-Seite (v0.18.1 Screenshot-
         // Prüfung): klein vs. große Schrift/Anzeige,
@@ -186,7 +198,7 @@ class ScreenshotTest {
         }
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun homeOpaAufloesungGrosseSchrift() {
         // Papas Handy (v0.12.1): schmales Display + große
         // System-Schrift. Figur darf nicht abgeschnitten
@@ -214,7 +226,7 @@ class ScreenshotTest {
         save("home-opa-grosse-schrift")
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun homeMitOnlineWuseln() {
         // Online-Wusel (v0.16.0): Fake-Wusel aus dem WLAN
         // als kleine NPCs auf der Bühne, eigener Wusel bleibt
@@ -308,7 +320,7 @@ class ScreenshotTest {
         save("home-online-wusel-opa")
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun spielSteuerungKleinUndNormal() {
         // v0.12.4: unten nur Steuerung, Kamera/Abbrechen
         // als Icons oben. Klein+große Schrift (Papas
@@ -365,7 +377,7 @@ class ScreenshotTest {
     }
 
 
-    @Test
+    @Test(timeout = 90000)
     fun raeumeAlleTabsTransparenzUndOpa() {
         // Räume-Hintergrund (Panorama v0.17.0): EIN
         // Kinderzimmer, Tabs fahren per Parallax durch
@@ -431,7 +443,7 @@ class ScreenshotTest {
         )) {
             composeRule.onNodeWithTag(
                 "tab_${tab.name.lowercase()}"
-            ).performClick()
+            ).performSemanticsAction(SemanticsActions.OnClick)
             // Zwischenstand mitten im Übergang (v0.17.0):
             // Inhalt schon weiter als der Hintergrund
             // (Parallax 75 %), Karten transparent darüber.
@@ -454,7 +466,7 @@ class ScreenshotTest {
         }
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun arenaKamerasInVierGroessen() {
         // 3D-Renderer animiert endlos (Frame-Loop): Uhr anhalten,
         // sonst wird Compose nie idle.
@@ -518,7 +530,7 @@ class ScreenshotTest {
         }
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun persoenlichkeitenUnd3dSteuerung() {
         composeRule.mainClock.autoAdvance = false
         var current by mutableStateOf<Personality?>(
@@ -574,7 +586,7 @@ class ScreenshotTest {
         save("arena-3d-zwei-daumen")
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun kinderzimmerParallaxZwischenstaende() {
         // Ein setContent pro Test (Compose-Regel):
         // früher hingen diese Gruppen an
@@ -616,7 +628,7 @@ class ScreenshotTest {
         }
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun lobbyExtrasLayoutStabil() {
         composeRule.mainClock.autoAdvance = false
         // Lobby-Extras togglen: Layout darf nicht springen.
@@ -639,7 +651,7 @@ class ScreenshotTest {
         save("lobby-extras-an")
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun podiumHostDreiAktionen() {
         composeRule.mainClock.autoAdvance = false
         // Podium Host: drei Aktionen ohne Scrollen.
@@ -668,7 +680,7 @@ class ScreenshotTest {
         save("podium-host-drei-aktionen")
     }
 
-    @Test
+    @Test(timeout = 90000)
     fun tabLeisteWuselIcon() {
         composeRule.mainClock.autoAdvance = false
         // Tab-Leiste: eigener Wusel als Icon (v0.16.1),

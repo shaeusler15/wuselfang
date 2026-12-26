@@ -6,6 +6,25 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.2] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests v0.19.1 (20 Tests, 4 rot, Namen im
+  Browser unzuverlässig), alle vier Klassen geprüft,
+  ohne Assertions zu schwächen: `performScrollTo()`
+  und Touch-/Klick-Injektion warten auf Idle bzw.
+  Scroll-Animationen, die bei eingefrorener Test-Uhr
+  nie fertig werden – Scrollen jetzt als
+  Semantics-Aktion mit begrenztem Pumpen, Tab-Klick
+  im Screenshot-Test als Semantics-Aktion, Wisch-Test
+  mit kurz laufender Uhr. Screenshot-Tests haben
+  jetzt benannte 90-s-Timeouts und speichern halb
+  skaliert (PNG-Kompression war der teuerste Teil),
+  Speicherfehler benannt. Modus-Reise Zeitraffer
+  12→30, benannter 10-s-Timeout pro Modus.
+  Eltern-Tag-Warten benannt mit Semantics-Baum.
+
 ## [0.19.1] – 2026-12-26
 
 ### Behoben
