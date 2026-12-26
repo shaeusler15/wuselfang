@@ -6,6 +6,30 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.7] – 2026-12-26
+
+### Behoben
+
+- CI-Lauf v0.18.6 (51976295069) rot im Schritt „Tests
+  und Debug-APK bauen“ der noch alten Pipeline (kein
+  Lint-/Coverage-Job aktiv, Workflow-Übernahme steht
+  aus), obwohl lokal 413 Tests grün waren: flaky
+  Socket-Integrationstests in einer gemeinsamen JVM.
+  Jetzt frische Test-JVM je Klasse (`forkEvery = 1`),
+  volle Fehler-Logs in CI, Client-/Host-Executor werden
+  bei Leave/Close wirklich gestoppt statt Threads
+  liegen zu lassen, Teardown wartet auf geschlossene
+  Sockets.
+- Dependabot: Actions-Updates aus PR #1 (checkout v7,
+  setup-java v6, setup-gradle v6, upload-artifact v7)
+  in die lokal vorbereiteten Workflow-Dateien
+  übernommen; PR #1 nicht mergen (Basis alte Pipeline,
+  Check rot auf v0.18.5-Basis), nach Workflow-Übernahme
+  schließen. PR #2 (AGP 9.5.3/Kotlin 2.5.0/Compose-BOM
+  2026.12.00 gebündelt, Check nach 39 s rot) nicht
+  mergen; Dependabot meldet Gradle-Major-Sprünge nicht
+  mehr gebündelt, Major-Upgrades einzeln von Hand.
+
 ## [0.18.6] – 2026-12-26
 
 ### Behoben
@@ -30,7 +54,7 @@ und in `docs/SPEC.md`.
   muss Simon einmalig in GitHub übernehmen): Android Lint,
   Coverage-Bericht, Trivy-Schwachstellen-/Secret-Scan mit
   SBOM, CodeQL, Dependabot, parallele Jobs, Emulator in
-  2 Shards, Least-Privilege-Rechte. Details in
+  4 Shards, Least-Privilege-Rechte. Details in
   `docs/PIPELINE.md`, lokal `scripts/local-check.sh`.
 
 - Cheats (Simon): Auf der Wusel-Seite gibt es einen

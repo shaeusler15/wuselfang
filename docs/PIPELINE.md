@@ -69,3 +69,31 @@ Lokal derselbe Check ohne Emulator: `scripts/local-check.sh`
    GitHub-Webeditor ersetzen/anlegen (Inhalt liegt lokal im
    Repo), Commit auf `main`. Dependabot/CODEOWNERS/SECURITY.md
    gehen normal mit dem nächsten Push mit.
+
+## Dependabot-PRs 2026-12-26
+
+- **PR #1 actions (4 Updates):** checkout v4->v7,
+  setup-java v4->v6, gradle/actions v4->v6,
+  upload-artifact v4->v7. Inhaltlich sinnvoll (CI warnt
+  Node 20/setup-java v4 deprecated), aber Basis ist die
+  alte Workflow-Datei und der PR-Check war rot, weil die
+  v0.18.5-Basis rot war. Nicht mergen: Versionen sind in
+  die lokal vorbereiteten `android.yml`/`codeql.yml`
+  übernommen; nach Simons Workflow-Übernahme PR #1
+  schließen.
+- **PR #2 android (5 Updates):** AGP 8.7.3->9.5.3,
+  Kotlin/Compose-Plugin 2.0.21->2.5.0, Compose-BOM
+  2024.12.01->2026.12.00, core-ktx 1.15.0->1.20.0.
+  Check nach 39 s rot, gebündelter Major-Sprung ohne
+  Gradle-Wrapper-/JDK-/compileSdk-Anpassung. Nicht
+  mergen, schließen. `dependabot.yml` meldet
+  Gradle-Major-Updates nicht mehr; Major-Upgrades
+  einzeln und bewusst (erst Wrapper, dann AGP/Kotlin/
+  Compose getrennt, je mit CI + Emulator).
+- **CI v0.18.6 Lauf 51976295069:** alte Pipeline,
+  Schritt „Tests und Debug-APK bauen“ rot, Emulator/
+  Release übersprungen. Kein Lint/Coverage (neue Jobs
+  noch nicht auf GitHub aktiv). Lokal 413 grün,
+  Multiplayer-Integration flaky/langsam in gemeinsamer
+  JVM; v0.18.7 isoliert Testklassen per `forkEvery = 1`
+  und stoppt Session-Executor bei Leave/Close.

@@ -28,7 +28,7 @@ class ModifierIntegrationTest {
         hosts.forEach { runCatching { it.close() } }
         clients.clear()
         hosts.clear()
-        Thread.sleep(100)
+        Thread.sleep(500) // Executor/Sockets wirklich zu (v0.18.7)
     }
 
     private fun waitUntil(description: String, condition: () -> Boolean) {

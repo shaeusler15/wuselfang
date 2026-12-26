@@ -214,7 +214,7 @@ class ClientSession(private val profile: PlayerProfile) {
                 // conn, damit ein Reconnect keine Pings der
                 // alten Verbindung in die neue schiebt.
                 val lastRtt = state.pingMs ?: -1
-                sendExecutor.execute {
+                if (!sendExecutor.isShutdown) sendExecutor.execute {
                     if (connection === conn) {
                         conn.send(Protocol.Message.Ping(seq, lastRtt))
                     }
@@ -258,6 +258,10 @@ class ClientSession(private val profile: PlayerProfile) {
             }
             return
         }
+        if (sendExecutor.isShutdown) {
+            pendingSends.decrementAndGet()
+            return
+        }
         sendExecutor.execute {
             try {
                 conn.send(message)
@@ -286,11 +290,20 @@ class ClientSession(private val profile: PlayerProfile) {
         leavingVoluntarily = true
         connectActive.set(false)
         val conn = connection
-        if (conn != null) {
+        connection = null
+        if (conn != null && !sendExecutor.isShutdown) {
+            // Bye + Schließen als letzte Aufgabe, danach
+            // Executor stoppen (v0.18.7): Sonst bleiben
+            // Sende-/Ping-Threads jeder Session liegen und
+            // stören in CI die nächsten Socket-Tests.
             sendExecutor.execute {
                 conn.send(Protocol.Message.Bye)
                 conn.close()
             }
+            sendExecutor.shutdown()
+        } else {
+            conn?.close()
+            sendExecutor.shutdownNow()
         }
         state = state.copy(phase = NetPhase.CLOSED)
     }

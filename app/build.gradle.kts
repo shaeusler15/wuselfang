@@ -12,8 +12,8 @@ android {
         applicationId = "com.github.shaeusler15.wuselfang"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50
-        versionName = "0.18.6"
+        versionCode = 51
+        versionName = "0.18.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -29,6 +29,24 @@ android {
                 keyAlias = "wuselfang"
                 keyPassword = System.getenv("RELEASE_STORE_PASSWORD")
                 storeType = "PKCS12"
+            }
+        }
+    }
+
+    testOptions {
+        unitTests.all {
+            // Socket-Integrationstests teilen sich sonst eine
+            // JVM mit allen anderen Klassen; liegengebliebene
+            // Threads/Sockets machten CI-Läufe flaky, obwohl
+            // jede Klasse einzeln grün war (v0.18.6-Lauf
+            // 51976295069). Frische JVM je Testklasse.
+            it.forkEvery = 1
+            it.maxParallelForks = 1
+            it.testLogging {
+                events("failed")
+                exceptionFormat =
+                    org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                showStackTraces = true
             }
         }
     }

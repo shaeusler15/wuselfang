@@ -8,6 +8,15 @@ updates:
     groups:
       android:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
+    # Major-Sprünge (AGP/Kotlin/Compose) bewusst von Hand:
+    # PR #2 (AGP 8.7.3 -> 9.5.3, Kotlin 2.0.21 -> 2.5.0,
+    # Compose-BOM 2024.12.01 -> 2026.12.00) war gebündelt
+    # und CI-rot. Erst Gradle-Wrapper/JDK/compileSdk prüfen,
+    # dann einzeln upgraden. Security-Updates bleiben möglich.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -413,15 +413,22 @@ class HostSession(
             state = state.copy(phase = NetPhase.CLOSED)
             snapshot
         }
-        broadcastExecutor.execute {
-            val byeLine = Protocol.encode(
-                Protocol.Message.HostBye
-            )
-            toClose.forEach { client ->
-                if (client.profile != null) {
-                    client.connection.sendEncoded(byeLine)
+        if (!broadcastExecutor.isShutdown) {
+            broadcastExecutor.execute {
+                val byeLine = Protocol.encode(
+                    Protocol.Message.HostBye
+                )
+                toClose.forEach { client ->
+                    if (client.profile != null) {
+                        client.connection.sendEncoded(byeLine)
+                    }
                 }
+                toClose.forEach { it.connection.close() }
             }
+            // Letzte Aufgabe oben läuft noch, danach Thread
+            // stoppen (v0.18.7, keine Thread-Leichen in CI).
+            broadcastExecutor.shutdown()
+        } else {
             toClose.forEach { it.connection.close() }
         }
         try {
@@ -1219,6 +1226,7 @@ class HostSession(
         ) {
             return
         }
+        if (broadcastExecutor.isShutdown) return
         // Einmal kodieren statt pro Client (v0.12.3).
         val line = Protocol.encode(message)
         pendingBroadcasts.incrementAndGet()
