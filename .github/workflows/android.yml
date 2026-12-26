@@ -26,16 +26,16 @@ jobs:
 
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Java 17 einrichten
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Gradle einrichten
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
 
@@ -43,7 +43,7 @@ jobs:
         run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
 
       - name: APK als Artefakt hochladen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wuselfang-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
@@ -59,16 +59,16 @@ jobs:
 
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Java 17 einrichten
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Gradle einrichten
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
 
@@ -109,7 +109,7 @@ jobs:
           sha256sum wuselfang.apk > wuselfang.apk.sha256
 
       - name: Release-APK als Artefakt sichern
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wuselfang-release-apk
           path: |
@@ -155,16 +155,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Java 17 einrichten
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Gradle einrichten
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
 
@@ -185,7 +185,7 @@ jobs:
             gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace && adb install -r app/build/outputs/apk/debug/app-debug.apk && adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk && adb shell am instrument -w -e additionalTestOutputDir /sdcard/Android/data/com.github.shaeusler15.wuselfang/files com.github.shaeusler15.wuselfang.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log; mkdir -p screenshots; adb pull /sdcard/Android/data/com.github.shaeusler15.wuselfang/files/screenshots/. screenshots/ || true; ls -la screenshots/ || true; grep -q "^OK (" instrument.log
       - name: Screenshots als Artefakt
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wuselfang-screenshots
           path: screenshots/
