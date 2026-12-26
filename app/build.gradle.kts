@@ -12,8 +12,8 @@ android {
         applicationId = "com.github.shaeusler15.wuselfang"
         minSdk = 26
         targetSdk = 35
-        versionCode = 63
-        versionName = "0.19.9"
+        versionCode = 64
+        versionName = "0.19.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

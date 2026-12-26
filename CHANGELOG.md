@@ -6,6 +6,22 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.10] – 2026-12-26
+
+### Behoben
+
+- Multiplayer-Tests (CI v0.19.9: 413 Tests, 2 rot,
+  Reconnect in Lobby + Party-Mix, Figur auf Pos. 0,0):
+  Die Wartebedingungen „Lobby/Runde läuft + Spielerzahl“
+  waren schon vor dem Verbindungsabbruch wahr, die Tests
+  liefen also mitten im Reconnect weiter – Lobby-Start
+  wurde verweigert (Host allein, Bots 0), Party-Input
+  ging an die tote Verbindung. Jetzt warten alle drei
+  Reconnect-Tests deterministisch auf die neue
+  Verbindungs-ID des Hosts (`ownId != oldId`) plus
+  eigenen Eintrag in Spielerliste/Snapshot. Spiel-
+  verhalten unverändert, nur Test-Code.
+
 ## [0.19.9] – 2026-12-26
 
 ### Behoben

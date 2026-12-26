@@ -311,10 +311,18 @@ class MultiplayerIntegrationTest {
 
         host.dropClientConnectionForTest(oldId)
 
+        // Deterministisch auf den echten Reconnect warten:
+        // Die alte Bedingung (Lobby + 2 Spieler) war schon
+        // vor dem Abbruch wahr, der Test startete dann
+        // mitten im Reconnect – Host sah nur sich selbst
+        // (Bots 0) und verweigerte den Start. Der Host
+        // vergibt je Verbindung eine neue ID, also ist
+        // ownId != oldId der sichere Reconnect-Beweis.
         waitUntil("Client ist von selbst wieder in der Lobby", 15_000) {
-            client.state.phase == NetPhase.LOBBY &&
-                client.state.players.size == 2 &&
-                host.state.players.size == 2
+            client.state.ownId != oldId &&
+                client.state.phase == NetPhase.LOBBY &&
+                client.state.players.any { it.id == client.state.ownId } &&
+                host.state.players.any { it.id == client.state.ownId }
         }
         // Und der Host kann danach normal starten.
         host.startRound()
@@ -361,9 +369,18 @@ class MultiplayerIntegrationTest {
 
         // Abbruch eines Clients mitten in der Runde:
         // Reconnect als Späteinsteiger, Runde endet nicht.
-        host.dropClientConnectionForTest(ben.state.ownId)
+        val benOldId = ben.state.ownId
+        host.dropClientConnectionForTest(benOldId)
+        // Wie in der Lobby: RUNNING + 3 Spieler war schon
+        // vor dem Abbruch wahr. Ohne Warten auf die neue
+        // Verbindungs-ID schickte der Test Input an die
+        // tote Verbindung, Figur blieb auf Startpos. 0,0.
         waitUntil("Ben ist wieder drin, Runde läuft", 15_000) {
-            ben.state.phase == NetPhase.RUNNING &&
+            ben.state.ownId != benOldId &&
+                ben.state.phase == NetPhase.RUNNING &&
+                ben.state.snapshot?.players?.any {
+                    it.id == ben.state.ownId
+                } == true &&
                 (ben.state.snapshot?.players?.size ?: 0) == 3 &&
                 host.state.phase == NetPhase.RUNNING
         }
@@ -397,9 +414,14 @@ class MultiplayerIntegrationTest {
                     (it.state.snapshot?.players?.size ?: 0) == 4
             }
         }
-        host.dropClientConnectionForTest(ben.state.ownId)
+        val benOldId = ben.state.ownId
+        host.dropClientConnectionForTest(benOldId)
         waitUntil("Ben zurueck in Versteinern-Runde", 15_000) {
-            ben.state.phase == NetPhase.RUNNING &&
+            ben.state.ownId != benOldId &&
+                ben.state.phase == NetPhase.RUNNING &&
+                ben.state.snapshot?.players?.any {
+                    it.id == ben.state.ownId
+                } == true &&
                 (ben.state.snapshot?.players?.size ?: 0) == 4 &&
                 host.state.phase == NetPhase.RUNNING
         }
