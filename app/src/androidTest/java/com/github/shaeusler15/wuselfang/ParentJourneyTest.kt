@@ -36,8 +36,9 @@ class ParentJourneyTest {
         // Endlos-Animationen (Wusel-Atmen/Hüpfen, Online-
         // Wusel) dürfen Compose in Journeys nie idle werden
         // lassen (ComposeNotIdleException in CI v0.17.1).
-        // Uhr einfrieren; waitUntil schiebt sie bei Bedarf
-        // frameweise weiter, Klicks/Wischen bleiben echt.
+        // Uhr einfrieren; waitText pumpt sie begrenzt
+        // weiter und lässt Echtzeit-Threads dazwischen
+        // laufen (CI v0.17.4: 300-s-Timeout).
         composeRule.mainClock.autoAdvance = false
     }
 
@@ -50,7 +51,11 @@ class ParentJourneyTest {
      * advanceTimeBy ist begrenzt und reicht als Settle.
      */
     private fun idle() {
-        composeRule.mainClock.advanceTimeBy(700)
+        // 350 ms reichen als Settle; 700 ms renderten pro
+        // Schritt ~42 schwere Frames – bei ~80 Schritten
+        // lief die Reise im Emulator ins 300-s-Timeout.
+        composeRule.mainClock.advanceTimeBy(350)
+        Thread.sleep(30)
     }
 
     private fun hasText(text: String): Boolean =
@@ -58,10 +63,24 @@ class ParentJourneyTest {
             text, substring = true, useUnmergedTree = true
         ).fetchSemanticsNodes().isNotEmpty()
 
-    private fun waitText(text: String, timeout: Long = 15_000) {
-        composeRule.waitUntil(timeoutMillis = timeout) {
-            hasText(text)
+    /**
+     * Begrenztes Warten: Frame-Uhr in kleinen Schritten
+     * vorpumpen, dazwischen Echtzeit für Persistenz/
+     * Verzögerungen geben. Hartes Limit pro Schritt,
+     * damit ein Hänger früh und benannt fehlschlägt
+     * statt erst am 300-s-Test-Timeout.
+     */
+    private fun waitText(text: String, timeout: Long = 10_000) {
+        val deadline = System.currentTimeMillis() + timeout
+        while (System.currentTimeMillis() < deadline) {
+            if (hasText(text)) return
+            composeRule.mainClock.advanceTimeBy(200)
+            Thread.sleep(50)
         }
+        if (hasText(text)) return
+        throw AssertionError(
+            "Timeout (${timeout}ms) beim Warten auf Text: $text"
+        )
     }
 
     private fun enterPin(pin: String = "1234") {
@@ -84,6 +103,7 @@ class ParentJourneyTest {
     }
 
     private fun clickText(text: String) {
+        waitText(text)
         composeRule.onNodeWithText(text, substring = true)
             .performScrollTo()
             .performClick()
@@ -92,6 +112,7 @@ class ParentJourneyTest {
 
     /** Exakter Knopf-Text (Absprache-Text enthält ihn auch). */
     private fun clickExact(text: String) {
+        waitText(text)
         composeRule.onNodeWithText(text)
             .performScrollTo()
             .performClick()

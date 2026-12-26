@@ -6,6 +6,18 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.17.5] – 2026-12-26
+
+### Behoben
+
+- Emulator-Journeys (Bot-Runde, Eltern-Modus) liefen in
+  Timeouts: `waitUntil` bei eingefrorener Test-Uhr pumpt
+  Frame-Zeit und Echtzeit (Host-Thread, Countdown,
+  Persistenz) nicht zuverlässig zusammen, und 700 ms
+  Settle pro Schritt renderten zu viele schwere Frames.
+  Jetzt begrenztes Vorpumpen der Frame-Uhr mit Echtzeit-
+  Pausen, 350 ms Settle und benannte Schritt-Timeouts.
+
 ## [0.17.4] – 2026-12-26
 
 ### Geändert

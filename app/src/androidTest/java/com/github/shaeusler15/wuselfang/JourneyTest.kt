@@ -35,8 +35,10 @@ class JourneyTest {
         // Endlos-Animationen (Wusel-Atmen/Hüpfen, Online-
         // Wusel) dürfen Compose in Journeys nie idle werden
         // lassen (ComposeNotIdleException in CI v0.17.1).
-        // Uhr einfrieren; waitUntil schiebt sie bei Bedarf
-        // frameweise weiter, Klicks/Wischen bleiben echt.
+        // Uhr einfrieren; pumpUntil schiebt sie begrenzt
+        // weiter und lässt Echtzeit-Threads (Host/Netz)
+        // dazwischen laufen. waitUntil allein tat das in
+        // CI v0.17.4 nicht zuverlässig (20-s-Timeout).
         composeRule.mainClock.autoAdvance = false
     }
 
@@ -49,8 +51,51 @@ class JourneyTest {
      * advanceTimeBy ist begrenzt und reicht als Settle.
      */
     private fun idle() {
-        composeRule.mainClock.advanceTimeBy(700)
+        // 350 ms reichen für Tab-/Klick-Animationen; 700 ms
+        // renderten pro Schritt ~42 schwere Frames und
+        // machten lange Journeys im Emulator zu langsam.
+        composeRule.mainClock.advanceTimeBy(350)
+        Thread.sleep(30)
     }
+
+    /**
+     * Begrenztes Warten auf Echtzeit-Ereignisse (Host-
+     * Thread, Countdown, Snapshot): Frame-Uhr in kleinen
+     * Schritten vorpumpen und dazwischen Echtzeit geben,
+     * statt waitUntil bei eingefrorener Uhr. Hartes
+     * Deadline-Limit, danach benannter Fehler mit Kontext.
+     */
+    private fun pumpUntil(
+        timeoutMillis: Long,
+        description: String,
+        condition: () -> Boolean
+    ) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return
+            composeRule.mainClock.advanceTimeBy(200)
+            Thread.sleep(50)
+        }
+        if (condition()) return
+        throw AssertionError(
+            "Timeout (${timeoutMillis}ms) beim Warten auf: " +
+                description + "\n" +
+                composeRule.onRoot(useUnmergedTree = true)
+                    .printToString()
+        )
+    }
+
+    private fun hasTag(tag: String): Boolean = try {
+        composeRule.onNodeWithTag(tag)
+            .fetchSemanticsNode() != null
+    } catch (e: AssertionError) {
+        false
+    }
+
+    private fun hasText(text: String): Boolean =
+        composeRule.onAllNodesWithText(
+            text, substring = true, useUnmergedTree = true
+        ).fetchSemanticsNodes().isNotEmpty()
 
     @Test(timeout = 180000)
     fun ersterStart_TabsUndWischen() {
@@ -93,27 +138,18 @@ class JourneyTest {
         ).assertExists()
         composeRule.onNodeWithText(
             "Los geht's!", substring = true
-        ).performClick()
-        // Bot-Runde läuft (Countdown + Spiel): Kamera-/
+        ).assertIsDisplayed().performClick()
+        // Bot-Runde läuft (Bereit-Phase + Countdown +
+        // Spiel, Host-Thread in Echtzeit): Kamera-/
         // Abbrechen-Icon oben oder schon das Podium zählt.
-        composeRule.waitUntil(timeoutMillis = 20_000) {
-            composeRule.onAllNodesWithText(
-                "Nochmal", substring = true,
-                useUnmergedTree = true
-            ).fetchSemanticsNodes().isNotEmpty() ||
-                try {
-                    composeRule.onNodeWithTag("camera_button")
-                        .fetchSemanticsNode() != null
-                } catch (e: AssertionError) {
-                    false
-                }
+        // Frame-Uhr vorpumpen, damit Countdown/HUD auch
+        // bei eingefrorener Uhr Fortschritt machen.
+        pumpUntil(30_000, "Bot-Runde (Kamera/Podium)") {
+            hasText("Nochmal") ||
+                hasTag("camera_button") ||
+                hasTag("exit_button")
         }
-        val inGame = try {
-            composeRule.onNodeWithTag("camera_button")
-                .fetchSemanticsNode() != null
-        } catch (e: AssertionError) {
-            false
-        }
+        val inGame = hasTag("camera_button")
         if (inGame) {
             composeRule.onRoot().performTouchInput {
                 swipeUp(
@@ -132,11 +168,8 @@ class JourneyTest {
                 "Lobby verlassen", substring = true
             ).performClick()
         }
-        composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText(
-                "Spiel erstellen", substring = true,
-                useUnmergedTree = true
-            ).fetchSemanticsNodes().isNotEmpty()
+        pumpUntil(15_000, "zurück auf Home") {
+            hasText("Spiel erstellen")
         }
     }
     @Test(timeout = 180000)
