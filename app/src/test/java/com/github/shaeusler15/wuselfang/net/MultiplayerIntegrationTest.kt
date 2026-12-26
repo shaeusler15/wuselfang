@@ -134,6 +134,53 @@ class MultiplayerIntegrationTest {
         }
     }
 
+    /**
+     * Eigene Figur muss sich auf Client-Input wirklich bewegen
+     * (mind. 3 Einheiten, Schwelle unverändert).
+     *
+     * v0.18.8, CI v0.18.7 rot: Der Test steuerte stur nach
+     * Osten und hörte nach 1 s auf zu senden. Rückkehrer
+     * spawnen aber am Arena-Rand (Rechteck seit v0.18.5):
+     * An der Ostwand bleiben bis zur Klemmung nur ~2
+     * Einheiten Weg – die Figur stand an der Wand, obwohl
+     * Reconnect und Input in Ordnung waren (Ben war wieder
+     * im Snapshot, nur die Bewegung fehlte). Jetzt wie ein
+     * echter Spieler: Richtung zur Arena-Mitte (da ist
+     * immer Platz) und Input durchgehend senden, bis die
+     * Bewegung im Snapshot ankommt – Eingaben verfallen
+     * hostseitig nach 1,5 s ohne neue Nachricht.
+     */
+    private fun assertOwnFigureMoves(
+        client: ClientSession,
+        description: String
+    ) {
+        fun ownPos(): Vec2 {
+            val own = client.state.snapshot!!.players
+                .first { it.id == client.state.ownId }
+            return Vec2(own.x, own.y)
+        }
+        val start = ownPos()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            val pos = ownPos()
+            if (pos.distanceTo(start) > 3.0) return
+            val toCenter = Vec2(-pos.x, -pos.y)
+            client.sendInput(
+                if (toCenter.length > 1.0) {
+                    toCenter.normalized()
+                } else {
+                    Vec2(1.0, 0.0)
+                }
+            )
+            Thread.sleep(50)
+        }
+        fail(
+            "Timeout: $description " +
+                "(Start $start, zuletzt ${ownPos()}, " +
+                "Rolle ${client.state.snapshot!!.players.first { it.id == client.state.ownId }.role})"
+        )
+    }
+
     // ---------- Tests ----------
 
     @Test
@@ -314,19 +361,7 @@ class MultiplayerIntegrationTest {
         // laufen, Clients nicht (Input vom UI-Thread wurde
         // von Android blockiert). Auch nach Reconnect muss
         // Client-Input die Figur bewegen.
-        fun benPos(): Vec2 {
-            val own = ben.state.snapshot!!.players
-                .first { it.id == ben.state.ownId }
-            return Vec2(own.x, own.y)
-        }
-        val benStart = benPos()
-        repeat(20) {
-            ben.sendInput(Vec2(1.0, 0.0))
-            Thread.sleep(50)
-        }
-        waitUntil("Ben bewegt sich nach Reconnect", 10_000) {
-            benPos().distanceTo(benStart) > 3.0
-        }
+        assertOwnFigureMoves(ben, "Ben bewegt sich nach Reconnect")
         Thread.sleep(1_000)
         assertEquals(NetPhase.RUNNING, host.state.phase)
         assertTrue(anna.state.snapshot!!.timeLeft < leftBefore)
@@ -358,16 +393,7 @@ class MultiplayerIntegrationTest {
                 (ben.state.snapshot?.players?.size ?: 0) == 4 &&
                 host.state.phase == NetPhase.RUNNING
         }
-        fun benPos(): Vec2 {
-            val own = ben.state.snapshot!!.players
-                .first { it.id == ben.state.ownId }
-            return Vec2(own.x, own.y)
-        }
-        val start = benPos()
-        repeat(20) { ben.sendInput(Vec2(1.0, 0.0)); Thread.sleep(50) }
-        waitUntil("Ben bewegt sich nach Reconnect", 10_000) {
-            benPos().distanceTo(start) > 3.0
-        }
+        assertOwnFigureMoves(ben, "Ben bewegt sich nach Reconnect")
     }
 
     @Test
@@ -405,15 +431,9 @@ class MultiplayerIntegrationTest {
         host.startRound()
         waitUntil("Snapshot da") { client.state.snapshot != null }
 
-        fun ownX(): Double = client.state.snapshot!!.players
-            .first { it.id == client.state.ownId }.x
-
-        val startX = ownX()
-        repeat(16) {
-            client.sendInput(Vec2(1.0, 0.0)) // stur nach Osten
-            Thread.sleep(50)
-        }
-        waitUntil("Eigene Figur ist nach Osten gelaufen") { ownX() > startX + 3.0 }
+        // Richtung Arena-Mitte statt stur nach Osten:
+        // Spawn kann an der Ostwand liegen (v0.18.8).
+        assertOwnFigureMoves(client, "Eigene Figur ist gelaufen")
     }
 
     @Test

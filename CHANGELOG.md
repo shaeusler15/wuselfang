@@ -6,6 +6,26 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.8] – 2026-12-26
+
+### Behoben
+
+- CI v0.18.7: 1 von 98 Tests rot –
+  `MultiplayerIntegrationTest` „Spielstart mit Countdown
+  Party-Mix und Abbruch“, Timeout „Ben bewegt sich nach
+  Reconnect“. Kein echtes Reconnect-Problem: Ben war
+  wieder in der Runde und im Snapshot, nur die Bewegung
+  fehlte. Ursache Testgeometrie: Rückkehrer spawnen am
+  Arena-Rand, der Test steuerte aber stur nach Osten und
+  hörte nach 1 s auf zu senden – an der Ostwand der
+  Rechteck-Arena (v0.18.5) bleiben bis zur Klemmung nur
+  ~2 Einheiten Weg, Schwelle war 3. Jetzt steuert der
+  Test Richtung Arena-Mitte und sendet Input
+  durchgehend, bis die Bewegung ankommt (Schwelle
+  unverändert, Fehlerfall nennt Start-/Endposition und
+  Rolle). Gleicher Fix im Versteinern-Reconnect- und
+  im Client-Bewegungstest. Spielverhalten unverändert.
+
 ## [0.18.7] – 2026-12-26
 
 ### Behoben
