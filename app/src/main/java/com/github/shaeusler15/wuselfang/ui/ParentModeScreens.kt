@@ -196,6 +196,9 @@ fun TimeBanner(child: ChildProfile, extraTimeEnabled: Boolean = false) {
             .background(GREEN_BG)
             .border(1.5.dp, Color(0xFFB8E4C0), RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp)
+            // Eindeutig fuer Tests: Teiltexte stehen auch in
+            // Absprache-Karte/Zusammenfassung (mehrere Knoten).
+            .testTag("time_banner")
             .semantics(mergeDescendants = true) {
                 contentDescription = lines.joinToString(" ")
             }
@@ -397,6 +400,9 @@ private fun PinPad(
                                 (!isOk || ParentModeLogic.isValidPin(pin)),
                             modifier = Modifier.size(
                                 width = 84.dp, height = 60.dp
+                            ).testTag(
+                                if (key == "⌫") "pin_key_back"
+                                else "pin_key_$key"
                             ),
                             shape = RoundedCornerShape(20.dp)
                         ) {
@@ -1985,7 +1991,8 @@ fun ParentAreaScreen(
                     minutesWord(child.extraMinutesCeil) +
                     " · heute gespielt: " +
                     "${child.usedTodaySeconds / 60} Min.",
-                fontSize = 14.sp, color = MUTED
+                fontSize = 14.sp, color = MUTED,
+                modifier = Modifier.testTag("parent_time_summary")
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
@@ -2358,7 +2365,10 @@ fun ParentAreaScreen(
                         containerColor = Color.White
                     ),
                     shape = RoundedCornerShape(20.dp),
+                    // Titel steht auch in der Absprache-Karte:
+                    // per Tag eindeutig (CI v0.19.7 mehrere Knoten).
                     modifier = Modifier.fillMaxWidth()
+                        .testTag("parent_task_${task.title}")
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),

@@ -171,11 +171,15 @@ class ParentJourneyTest {
     }
 
     private fun enterPin(pin: String = "1234") {
+        // Per Tag: Ziffern stehen auch im Kindnamen
+        // (KindA12345) und in Zeit-Texten -> mehrere Knoten.
+        waitTag("pin_key_OK")
         pin.forEach { digit ->
-            composeRule.onNodeWithText(digit.toString())
+            composeRule.onNodeWithTag("pin_key_$digit")
                 .performSemanticsAction(SemanticsActions.OnClick)
         }
-        composeRule.onNodeWithText("OK").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithTag("pin_key_OK")
+            .performSemanticsAction(SemanticsActions.OnClick)
         idle()
     }
 
@@ -224,6 +228,37 @@ class ParentJourneyTest {
 
     /** Fertig-Knopf per Tag statt Text (mehrdeutig). */
     private fun clickFertig() = clickTag("thumb_primary")
+
+    /** Begrenzt auf Tag warten (eindeutig, kein Text). */
+    private fun waitTag(tag: String, timeout: Long = 15_000) {
+        val deadline = System.currentTimeMillis() + timeout
+        while (System.currentTimeMillis() < deadline &&
+            !hasTag(tag)) {
+            composeRule.mainClock.advanceTimeBy(
+                100, ignoreFrameDuration = true
+            )
+            Thread.sleep(20)
+        }
+        if (!hasTag(tag)) {
+            throw AssertionError(
+                "Timeout (${timeout}ms) beim Warten auf Tag: $tag\n" +
+                    composeRule.onRoot(useUnmergedTree = true)
+                        .printToString()
+            )
+        }
+    }
+
+    /**
+     * Sichtbarkeit per eindeutigem Tag pruefen. Teiltext-
+     * Selektoren trafen mehrere Knoten (Beitragstitel auch
+     * in Absprache-Karte, Basiszeit auch in Zusammen-
+     * fassung) und checkIsDisplayed warf (CI v0.19.7).
+     */
+    private fun assertTagDisplayed(tag: String) {
+        waitTag(tag)
+        composeRule.onNodeWithTag(tag)
+            .also { scrollSemantics(it) }.assertIsDisplayed()
+    }
 
     /** Exakter Knopf-Text (Absprache-Text enthält ihn auch). */
     private fun clickExact(text: String) {
@@ -322,9 +357,14 @@ class ParentJourneyTest {
     private fun chooseChild(name: String) {
         waitText("Wer spielt?")
         clickTag("child_pick_$name")
-        waitText("Hallo $name")
-        enterPin()
+        // Begruessung steht nur auf dem PIN-Screen; nach
+        // der PIN geht es auf Home (Name oben links +
+        // Zeit-Banner), dort gibt es keinen Hallo-Text
+        // (CI v0.19.7 Begruessungs-Timeout).
         waitText("Hallo $name! 👋")
+        enterPin()
+        waitTag("home_name")
+        waitTag("time_banner")
     }
 
     // Reise in zwei Tests gesplittet (v0.18.3, gleiche
@@ -347,19 +387,16 @@ class ParentJourneyTest {
         composeRule.onNodeWithTag("parent_add_task")
             .also { scrollSemantics(it) }.performSemanticsAction(SemanticsActions.OnClick)
         idle()
-        composeRule.onNodeWithText(taskTitle, substring = true)
-            .also { scrollSemantics(it) }.assertIsDisplayed()
+        assertTagDisplayed("parent_task_$taskTitle")
         clickFertig()
         chooseChild(childA)
-        composeRule.onNodeWithText(
-            "Basiszeit heute: noch 10 Minuten", substring = true
-        ).assertIsDisplayed()
+        waitText("Basiszeit heute: noch 10 Minuten")
+        assertTagDisplayed("time_banner")
         if (hasText("Heute in unserer Absprache")) {
             clickExact("Später")
         }
         // Beitrag erledigen -> Feier + wartet auf Danke.
-        composeRule.onNodeWithText("Unsere Absprache", substring = true)
-            .also { scrollSemantics(it) }.performSemanticsAction(SemanticsActions.OnClick)
+        clickTag("open_agreement")
         waitText(taskTitle)
         waitText("Unsere Beiträge")
         val doneButtons = composeRule.onAllNodesWithTag("child_task_done")
@@ -369,8 +406,7 @@ class ParentJourneyTest {
         waitText("wartet auf Danke")
         waitText("Danke für")
         // Eltern danken (PIN-Gate dazwischen).
-        composeRule.onNodeWithText("Familienbereich", substring = true)
-            .performSemanticsAction(SemanticsActions.OnClick)
+        clickTag("thumb_primary")
         passParentGate()
         composeRule.onNodeWithTag("parent_thank")
             .also { scrollSemantics(it) }.performSemanticsAction(SemanticsActions.OnClick)
@@ -379,14 +415,14 @@ class ParentJourneyTest {
         // Basiszeit bleibt 10, Zusatzzeit 0: keine Bezahlung.
         clickTag("parent_child_chip_$childA")
         idle()
-        composeRule.onNodeWithText(
-            "Basiszeit heute noch: 10 Minuten", substring = true
-        ).also { scrollSemantics(it) }.assertIsDisplayed()
-        composeRule.onNodeWithText(
-            "Zusatzzeit: 0 Minuten", substring = true
-        ).also { scrollSemantics(it) }.assertIsDisplayed()
+        waitText("Basiszeit heute noch: 10 Minuten")
+        waitText("Zusatzzeit: 0 Minuten")
+        assertTagDisplayed("parent_time_summary")
         clickFertig()
-        chooseChild(childA)
+        // Kind war schon gewaehlt: Fertig fuehrt direkt
+        // auf Home, kein Picker (Wer spielt?) mehr.
+        waitTag("home_name")
+        waitTag("time_banner")
         closeParentMode()
     }
 
@@ -400,19 +436,18 @@ class ParentJourneyTest {
         setupChild(childB)
         clickFertig()
         chooseChild(childA)
-        composeRule.onNodeWithText(
-            "Basiszeit heute: noch 10 Minuten", substring = true
-        ).assertIsDisplayed()
+        waitText("Basiszeit heute: noch 10 Minuten")
+        assertTagDisplayed("time_banner")
         if (hasText("Heute in unserer Absprache")) {
             clickExact("Später")
         }
-        composeRule.onNodeWithText("Kind wechseln", substring = true)
-            .also { scrollSemantics(it) }.performSemanticsAction(SemanticsActions.OnClick)
+        clickTag("switch_child")
         waitText("Kind wechseln 🐾")
         clickTag("child_pick_$childB")
-        waitText("Hallo $childB")
-        enterPin()
         waitText("Hallo $childB! 👋")
+        enterPin()
+        waitTag("home_name")
+        waitTag("time_banner")
         closeParentMode()
     }
 }

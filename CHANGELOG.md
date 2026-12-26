@@ -6,6 +6,25 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.8] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests v0.19.7 (2 Eltern-Reisen rot):
+  Teiltext-Selektoren trafen mehrere Knoten
+  (Beitragstitel auch in der Absprache-Karte,
+  Basiszeit auch in der Zusammenfassung, PIN-Ziffern
+  auch im Kindnamen), `checkIsDisplayed` warf.
+  Jetzt eindeutige Tags (`parent_task_<Titel>`,
+  `time_banner`, `parent_time_summary`, `pin_key_*`,
+  `open_agreement`, `switch_child`).
+- Begrüßungs-Timeout: „Hallo <Kind>! 👋“ steht nur
+  auf dem PIN-Screen, nach der PIN geht es auf Home.
+  Test wartet dort auf `home_name`/`time_banner`;
+  nach dem Danke führt „Fertig“ direkt auf Home
+  (kein Picker mehr). Spielverhalten unverändert,
+  nur Test-Tags in der UI.
+
 ## [0.19.7] – 2026-12-26
 
 ### Behoben

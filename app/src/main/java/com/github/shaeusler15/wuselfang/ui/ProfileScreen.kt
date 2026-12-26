@@ -632,7 +632,8 @@ private fun ProfileHome(
             ) {
                 Button(
                     onClick = onOpenTasks,
-                    modifier = Modifier.height(52.dp),
+                    modifier = Modifier.height(52.dp)
+                        .testTag("open_agreement"),
                     shape = RoundedCornerShape(26.dp)
                 ) {
                     Text(
@@ -642,7 +643,8 @@ private fun ProfileHome(
                 }
                 OutlinedButton(
                     onClick = onSwitchChild,
-                    modifier = Modifier.height(52.dp),
+                    modifier = Modifier.height(52.dp)
+                        .testTag("switch_child"),
                     shape = RoundedCornerShape(26.dp)
                 ) { Text("Kind wechseln") }
                 OutlinedButton(
