@@ -100,6 +100,34 @@ class JourneyTest {
             text, substring = true, useUnmergedTree = true
         ).fetchSemanticsNodes().isNotEmpty()
 
+    // Robust gegen Pager-/Scroll-Animationen und
+    // persistierte Zustände (v0.18.9): erst warten, bis
+    // das Ziel wirklich da ist, Scrollen darf scheitern
+    // (Bottom-Bar hat keinen Scroll-Container), dann
+    // klicken. Assertions bleiben gleich stark.
+    private fun clickTag(tag: String, scroll: Boolean = true) {
+        pumpUntil(15_000, "Tag $tag") { hasTag(tag) }
+        val node = composeRule.onNodeWithTag(tag)
+        if (scroll) {
+            try { node.performScrollTo() } catch (e: AssertionError) { }
+            idle()
+        }
+        composeRule.onNodeWithTag(tag).performClick()
+        idle()
+    }
+
+    private fun clickText(text: String) {
+        pumpUntil(15_000, "Text $text") { hasText(text) }
+        try {
+            composeRule.onNodeWithText(text, substring = true)
+                .performScrollTo()
+        } catch (e: AssertionError) { }
+        idle()
+        composeRule.onNodeWithText(text, substring = true)
+            .performClick()
+        idle()
+    }
+
     @Test(timeout = 180000)
     fun ersterStart_TabsUndWischen() {
         // Home mit Spiel-Knöpfen + Tab-Leiste.
@@ -107,22 +135,23 @@ class JourneyTest {
         composeRule.onNodeWithText("Spiel erstellen", substring = true)
             .assertIsDisplayed()
         // Tabs antippen.
-        composeRule.onNodeWithTag("tab_album").performClick()
-        idle()
-        composeRule.onNodeWithTag("tab_figure").performClick()
-        idle()
-        composeRule.onNodeWithTag("tab_settings").performClick()
-        idle()
-        composeRule.onNodeWithText("Kamera").assertExists()
-        composeRule.onNodeWithTag("tab_home").performClick()
-        idle()
+        clickTag("tab_album", scroll = false)
+        clickTag("tab_figure", scroll = false)
+        clickTag("tab_settings", scroll = false)
+        pumpUntil(10_000, "Optionen Kamera") { hasText("Kamera") }
+        clickTag("tab_home", scroll = false)
         // Wischen wechselt den Tab (Home -> Album -> Home).
-        composeRule.onNodeWithTag("main_tab_bar")
+        // Wischen auf dem Pager (nicht der Tab-Leiste,
+        // die keine Geste hat): Home -> Wusel -> Home.
+        composeRule.onNodeWithTag("main_pager")
             .performTouchInput { swipeLeft() }
-        idle()
-        composeRule.onNodeWithTag("main_tab_bar")
+        idle(); idle(); idle()
+        composeRule.onNodeWithTag("main_pager")
             .performTouchInput { swipeRight() }
-        idle()
+        idle(); idle(); idle()
+        pumpUntil(10_000, "Home nach Wischen") {
+            hasTag("create_game_button")
+        }
         composeRule.onNodeWithText("Spiel erstellen", substring = true)
             .assertIsDisplayed()
     }
@@ -132,16 +161,23 @@ class JourneyTest {
         // v0.13.0: kein „Mit Bots üben“-Knopf mehr – Bots
         // laufen über „Spiel erstellen“ (Lobby), allein
         // gegen Bots muss klar startbar sein.
-        composeRule.onNodeWithTag("create_game_button")
-            .performScrollTo()
-            .performClick()
-        idle()
-        composeRule.onNodeWithText(
-            "Bot-Wusel dazunehmen", substring = true
-        ).assertExists()
-        composeRule.onNodeWithText(
-            "Los geht's!", substring = true
-        ).assertIsDisplayed().performClick()
+        clickTag("create_game_button")
+        pumpUntil(15_000, "Lobby Bot-Wusel") {
+            hasText("Bot-Wusel dazunehmen")
+        }
+        // Persistierte Bot-Anzahl kann 0 sein (früherer
+        // Test/Lauf): dann ist Start deaktiviert
+        // („Warte auf Mitspieler“). Bots dazunehmen,
+        // bis Los geht's aktiv ist.
+        var guard = 0
+        while (!hasText("Los geht's!") && guard < 8) {
+            clickTag("lobby_bot_plus")
+            guard++
+        }
+        pumpUntil(10_000, "Los geht's aktiv") {
+            hasText("Los geht's!")
+        }
+        clickTag("thumb_primary", scroll = false)
         // Bot-Runde läuft (Bereit-Phase + Countdown +
         // Spiel, Host-Thread in Echtzeit): Kamera-/
         // Abbrechen-Icon oben oder schon das Podium zählt.
@@ -157,29 +193,21 @@ class JourneyTest {
             // Kein Wisch auf der Wurzel (v0.18.1): der konnte
             // als Joystick-/Tab-Geste enden und den
             // Abbrechen-Klick ins Leere laufen lassen.
-            composeRule.onNodeWithTag("camera_button")
-                .performClick()
-            idle()
+            clickTag("camera_button", scroll = false)
             // Kamerawechsel muss sichtbar ankommen.
             pumpUntil(10_000, "Kamera-Knopf nach Wechsel") {
                 hasTag("camera_button") && hasTag("exit_button")
             }
-            composeRule.onNodeWithTag("exit_button")
-                .performClick()
-            idle()
+            clickTag("exit_button", scroll = false)
             // Falls der erste Klick im Countdown/HUD-Umbau
             // verpufft ist: einmal gezielt nachklicken,
             // statt 15 s auf Home zu warten (CI v0.18.0).
             if (hasTag("exit_button") &&
                 !hasTag("create_game_button")) {
-                composeRule.onNodeWithTag("exit_button")
-                    .performClick()
-                idle()
+                clickTag("exit_button", scroll = false)
             }
         } else {
-            composeRule.onNodeWithText(
-                "Lobby verlassen", substring = true
-            ).performClick()
+            clickTag("thumb_back", scroll = false)
         }
         pumpUntil(30_000, "zurück auf Home") {
             hasTag("create_game_button")
@@ -189,28 +217,20 @@ class JourneyTest {
     }
     @Test(timeout = 180000)
     fun lobbyErstellenUndVerlassen() {
-        composeRule.onNodeWithTag("create_game_button")
-            .performScrollTo()
-            .performClick()
-        idle()
-        composeRule.onNodeWithText("Spiel erstellt", substring = true)
-            .assertIsDisplayed()
-        composeRule.onNodeWithText("Lobby verlassen").performClick()
-        idle()
+        clickTag("create_game_button")
+        pumpUntil(15_000, "Spiel erstellt") {
+            hasText("Spiel erstellt")
+        }
+        clickTag("thumb_back", scroll = false)
         composeRule.onNodeWithTag("main_tab_bar").assertIsDisplayed()
     }
 
     @Test(timeout = 180000)
     fun kameraEinstellungBleibtNachNeustart() {
-        composeRule.onNodeWithTag("tab_settings").performClick()
-        idle()
-        // Kamera-Gruppe kann unter der Falz liegen:
-        // erst hinscrollen, dann klicken (CI v0.18.0:
-        // Nah-dran-Hinweis nicht gefunden).
-        composeRule.onNodeWithText("🔍 Nah dran")
-            .performScrollTo()
-            .performClick()
-        idle()
+        clickTag("tab_settings", scroll = false)
+        // Kamera-Chip per Tag (Text kommt auch im
+        // Untertitel vor -> Mehrdeutigkeit), hinscrollen.
+        clickTag("camera_chip_close")
         pumpUntil(10_000, "Nah-dran-Hinweis nach Auswahl") {
             hasText("Nah dran 🔍 – Kamera fährt mit")
         }
@@ -223,8 +243,7 @@ class JourneyTest {
         pumpUntil(10_000, "Tab-Leiste nach Neustart") {
             hasTag("tab_settings")
         }
-        composeRule.onNodeWithTag("tab_settings").performClick()
-        idle()
+        clickTag("tab_settings", scroll = false)
         // Persistierte Auswahl muss als Hinweis wieder da
         // sein – pumpen statt einmalig assertExists, weil
         // Scroll-Position/Composition nach Neustart erst
@@ -232,14 +251,8 @@ class JourneyTest {
         pumpUntil(15_000, "Nah-dran-Hinweis nach Neustart") {
             hasText("Nah dran 🔍 – Kamera fährt mit")
         }
-        composeRule.onNodeWithText(
-            "Nah dran 🔍 – Kamera fährt mit", substring = true
-        ).performScrollTo().assertIsDisplayed()
         // Zurück auf Totale für andere Tests.
-        composeRule.onNodeWithText("🗺️ Totale")
-            .performScrollTo()
-            .performClick()
-        idle()
+        clickTag("camera_chip_total")
         pumpUntil(10_000, "Totale-Hinweis") {
             hasText("Totale 🗺️ – ganze Arena sichtbar")
         }

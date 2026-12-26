@@ -170,10 +170,12 @@ fun SettingsNavRow(
     icon: String,
     title: String,
     value: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    tag: String? = null
 ) {
     Row(
         modifier = Modifier
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(
@@ -357,7 +359,7 @@ fun ThumbNavBar(
                         onClick = onBack,
                         enabled = backEnabled,
                         modifier = if (backIconOnly) {
-                            Modifier.width(68.dp).height(60.dp)
+                            Modifier.width(68.dp).height(60.dp).testTag("thumb_back")
                                 .semantics {
                                     contentDescription = backLabel
                                 }
@@ -365,6 +367,7 @@ fun ThumbNavBar(
                             Modifier
                                 .widthIn(min = 180.dp, max = 300.dp)
                                 .height(60.dp)
+                                .testTag("thumb_back")
                         },
                         shape = RoundedCornerShape(20.dp),
                         contentPadding = PaddingValues(2.dp)
@@ -384,7 +387,8 @@ fun ThumbNavBar(
                         enabled = secondaryEnabled,
                         modifier = Modifier
                             .widthIn(min = 160.dp, max = 260.dp)
-                            .height(60.dp),
+                            .height(60.dp)
+                            .testTag("thumb_secondary"),
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
@@ -401,7 +405,8 @@ fun ThumbNavBar(
                         enabled = primaryEnabled,
                         modifier = Modifier
                             .widthIn(min = 200.dp, max = 340.dp)
-                            .height(60.dp),
+                            .height(60.dp)
+                            .testTag("thumb_primary"),
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
@@ -435,12 +440,12 @@ fun ThumbNavBar(
                         onClick = onBack,
                         enabled = backEnabled,
                         modifier = if (backIconOnly) {
-                            Modifier.width(64.dp).height(56.dp)
+                            Modifier.width(64.dp).height(56.dp).testTag("thumb_back")
                                 .semantics {
                                     contentDescription = backLabel
                                 }
                         } else {
-                            Modifier.weight(1f).height(56.dp)
+                            Modifier.weight(1f).height(56.dp).testTag("thumb_back")
                         },
                         shape = RoundedCornerShape(20.dp),
                         contentPadding = PaddingValues(2.dp)
@@ -459,7 +464,8 @@ fun ThumbNavBar(
                         enabled = secondaryEnabled,
                         modifier = Modifier
                             .weight(1f)
-                            .height(56.dp),
+                            .height(56.dp)
+                            .testTag("thumb_secondary"),
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
@@ -475,7 +481,8 @@ fun ThumbNavBar(
                         enabled = primaryEnabled,
                         modifier = Modifier
                             .weight(1.2f)
-                            .height(56.dp),
+                            .height(56.dp)
+                            .testTag("thumb_primary"),
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(

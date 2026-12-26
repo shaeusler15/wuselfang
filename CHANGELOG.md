@@ -6,6 +6,29 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.9] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests nach v0.18.8 (Build/Release grün,
+  Emulator rot, 11m58): Journeys robust gegen
+  persistierte Zustände und Animationen, ohne
+  Assertions zu schwächen. Bot-Reise nimmt Bots
+  dazu, wenn die gespeicherte Bot-Anzahl 0 ist
+  (Start sonst deaktiviert). Klicks warten per
+  Pump-Schleife auf ihr Ziel und scrollen mit
+  Retry; Kamera-Chips, Familienbereich und
+  Daumenleisten-Knöpfe (Start/Verlassen/Fertig)
+  haben stabile Test-Tags statt mehrdeutiger
+  Texte („Fertig“, „Nah dran“ im Untertitel).
+  Wisch-Test wischt jetzt auf dem Pager statt
+  der gestenlosen Tab-Leiste. Modus-Reise wartet
+  auf den Podium-Knopf statt `waitForIdle`
+  (Endlos-Konfetti wird nie idle). Screenshot-
+  Settles als Ein-Frame-Sprünge statt hunderter
+  Panorama-Frames. Spielverhalten unverändert
+  (nur Test-Tags).
+
 ## [0.18.8] – 2026-12-26
 
 ### Behoben

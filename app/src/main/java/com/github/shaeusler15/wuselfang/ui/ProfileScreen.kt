@@ -222,7 +222,7 @@ fun ProfileScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).testTag("main_pager"),
             beyondViewportPageCount = 1
         ) { page ->
             when (TabLogic.tabAt(page)) {
@@ -1616,7 +1616,8 @@ internal fun SettingsScreen(
                             stored.copy(cameraMode = CameraMode.TOTAL)
                         )
                     },
-                    label = { Text("🗺️ Totale") }
+                    label = { Text("🗺️ Totale") },
+                    modifier = Modifier.testTag("camera_chip_total")
                 )
                 FilterChip(
                     selected = stored.cameraMode == CameraMode.CLOSE,
@@ -1625,7 +1626,8 @@ internal fun SettingsScreen(
                             stored.copy(cameraMode = CameraMode.CLOSE)
                         )
                     },
-                    label = { Text("🔍 Nah dran") }
+                    label = { Text("🔍 Nah dran") },
+                    modifier = Modifier.testTag("camera_chip_close")
                 )
                 FilterChip(
                     selected = stored.cameraMode == CameraMode.THREE_D,
@@ -1636,7 +1638,8 @@ internal fun SettingsScreen(
                             )
                         )
                     },
-                    label = { Text("🧊 3D") }
+                    label = { Text("🧊 3D") },
+                    modifier = Modifier.testTag("camera_chip_three_d")
                 )
             }
             SectionLabel("3D-Steuerung 🧊")
@@ -1927,7 +1930,8 @@ internal fun SettingsScreen(
             title = "Familienbereich",
             value = if (large) "Kinder & Basiszeit" else
                 "Kinderprofile, unsere Absprache, Basiszeit",
-            onClick = onOpenParentMode
+            onClick = onOpenParentMode,
+            tag = "settings_family"
         )
 
         if (showUpdateButton) {

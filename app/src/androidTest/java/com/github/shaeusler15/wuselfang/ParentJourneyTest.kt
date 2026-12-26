@@ -5,7 +5,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -89,7 +92,9 @@ class ParentJourneyTest {
         }
         if (hasText(text)) return
         throw AssertionError(
-            "Timeout (${timeout}ms) beim Warten auf Text: $text"
+            "Timeout (${timeout}ms) beim Warten auf Text: $text\n" +
+                composeRule.onRoot(useUnmergedTree = true)
+                    .printToString()
         )
     }
 
@@ -114,11 +119,36 @@ class ParentJourneyTest {
 
     private fun clickText(text: String) {
         waitText(text)
+        try {
+            composeRule.onNodeWithText(text, substring = true)
+                .performScrollTo()
+        } catch (e: AssertionError) { }
+        idle()
         composeRule.onNodeWithText(text, substring = true)
-            .performScrollTo()
             .performClick()
         idle()
     }
+
+    private fun clickTag(tag: String) {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < deadline &&
+            composeRule.onAllNodesWithTag(tag)
+                .fetchSemanticsNodes().isEmpty()) {
+            composeRule.mainClock.advanceTimeBy(
+                200, ignoreFrameDuration = true
+            )
+            Thread.sleep(20)
+        }
+        try {
+            composeRule.onNodeWithTag(tag).performScrollTo()
+        } catch (e: AssertionError) { }
+        idle()
+        composeRule.onNodeWithTag(tag).performClick()
+        idle()
+    }
+
+    /** Fertig-Knopf per Tag statt Text (mehrdeutig). */
+    private fun clickFertig() = clickTag("thumb_primary")
 
     /** Exakter Knopf-Text (Absprache-Text enthält ihn auch). */
     private fun clickExact(text: String) {
@@ -170,8 +200,7 @@ class ParentJourneyTest {
     private fun openParentArea() {
         composeRule.onNodeWithTag("tab_settings").performClick()
         idle()
-        composeRule.onNodeWithText("Familienbereich", substring = true)
-            .performScrollTo().performClick()
+        clickTag("settings_family")
         passParentGate()
         composeRule.onNodeWithTag("parent_mode_switch")
             .performScrollTo()
@@ -184,15 +213,14 @@ class ParentJourneyTest {
 
     /** Eltern-Modus wieder aus (andere Tests unberuehrt). */
     private fun closeParentMode() {
-        composeRule.onNodeWithText("🔐")
+        composeRule.onNodeWithContentDescription("Familienbereich")
             .performScrollTo().performClick()
+        idle()
         passParentGate()
         composeRule.onNodeWithTag("parent_mode_switch")
             .performScrollTo().performClick()
         idle()
-        composeRule.onNodeWithText("Fertig", substring = true)
-            .performClick()
-        idle()
+        clickFertig()
         composeRule.onNodeWithTag("main_tab_bar").assertIsDisplayed()
     }
 
@@ -227,8 +255,7 @@ class ParentJourneyTest {
         idle()
         composeRule.onNodeWithText(taskTitle, substring = true)
             .performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Fertig", substring = true)
-            .performClick()
+        clickFertig()
         chooseChild(childA)
         composeRule.onNodeWithText(
             "Basiszeit heute: noch 10 Minuten", substring = true
@@ -265,8 +292,7 @@ class ParentJourneyTest {
         composeRule.onNodeWithText(
             "Zusatzzeit: 0 Minuten", substring = true
         ).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Fertig", substring = true)
-            .performClick()
+        clickFertig()
         chooseChild(childA)
         closeParentMode()
     }
@@ -279,8 +305,7 @@ class ParentJourneyTest {
         openParentArea()
         setupChild(childA)
         setupChild(childB)
-        composeRule.onNodeWithText("Fertig", substring = true)
-            .performClick()
+        clickFertig()
         chooseChild(childA)
         composeRule.onNodeWithText(
             "Basiszeit heute: noch 10 Minuten", substring = true

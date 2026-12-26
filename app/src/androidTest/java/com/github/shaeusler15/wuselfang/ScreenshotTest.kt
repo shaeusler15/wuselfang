@@ -295,13 +295,13 @@ class ScreenshotTest {
                 current = Triple(entry.first, entry.second, 1.0f)
             }
             // NPCs ein paar Schritte laufen lassen.
-            composeRule.mainClock.advanceTimeBy(1_500)
+            composeRule.mainClock.advanceTimeBy(1_500, ignoreFrameDuration = true)
             save("home-online-wusel-${entry.first}")
         }
         composeRule.runOnIdle {
             current = Triple("opa", 320 to 560, 1.35f)
         }
-        composeRule.mainClock.advanceTimeBy(1_500)
+        composeRule.mainClock.advanceTimeBy(1_500, ignoreFrameDuration = true)
         save("home-online-wusel-opa")
     }
 
@@ -441,7 +441,7 @@ class ScreenshotTest {
             composeRule.mainClock.advanceTimeBy(180)
             save("raum-uebergang-${tab.name.lowercase()}-handy")
             // Pager-Animation abwarten.
-            composeRule.mainClock.advanceTimeBy(1500)
+            composeRule.mainClock.advanceTimeBy(1500, ignoreFrameDuration = true)
             save("raum-${tab.name.lowercase()}-handy")
         }
         // Optionen-Bereich (Spielkonsole) in Querformat,

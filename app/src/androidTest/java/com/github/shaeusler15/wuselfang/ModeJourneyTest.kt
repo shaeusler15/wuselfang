@@ -30,7 +30,7 @@ class ModeJourneyTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test
+    @Test(timeout = 300000)
     fun alleModiBisZumPodium() {
         var mode by mutableStateOf(GameModeType.CLASSIC)
         var finished by mutableStateOf<Game?>(null)
@@ -73,7 +73,15 @@ class ModeJourneyTest {
             composeRule.waitUntil(timeoutMillis = 45_000) {
                 finished != null
             }
-            composeRule.waitForIdle()
+            // Kein waitForIdle: Podium-Konfetti/Animationen
+            // sind endlos, Idle kommt nie (CI-Hänger).
+            // Stattdessen auf den Nochmal-Knopf warten.
+            composeRule.waitUntil(timeoutMillis = 15_000) {
+                composeRule.onAllNodesWithText(
+                    "Nochmal", substring = true,
+                    useUnmergedTree = true
+                ).fetchSemanticsNodes().isNotEmpty()
+            }
             // Podium mit Rangliste + Nochmal-Knopf.
             composeRule.onNodeWithText(
                 "Nochmal", substring = true, useUnmergedTree = true
