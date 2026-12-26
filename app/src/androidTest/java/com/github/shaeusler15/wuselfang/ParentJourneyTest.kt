@@ -144,7 +144,7 @@ class ParentJourneyTest {
         var lastTop = Float.NaN
         var lastSent = 0f
         var noProgress = 0
-        repeat(40) {
+        for (scrollAttempt in 0 until 40) {
             val target = try {
                 node.fetchSemanticsNode()
             } catch (e: AssertionError) {
@@ -167,6 +167,26 @@ class ParentJourneyTest {
                 vpBottom = rootBounds.bottom
             }
             val vpHeight = vpBottom - vpTop
+            // Knoten existiert, ist aber (noch) nicht
+            // platziert: bounds 0,0,0,0 (CI v0.19.10,
+            // parent_task). Keine LazyColumn/virtualisiert
+            // (CenteredScrollColumn = Column+verticalScroll),
+            // also Layout abwarten und blind nach unten
+            // scrollen, statt aus centerY=0 falsch nach
+            // oben zu scrollen und aufzugeben.
+            if (bounds.width <= 0f || bounds.height <= 0f) {
+                val blind = ancestor
+                    ?.config?.get(SemanticsActions.ScrollBy)
+                    ?.action
+                if (blind != null) {
+                    blind(0f, (vpHeight * 0.75f).coerceAtLeast(1f))
+                }
+                composeRule.mainClock.advanceTimeByFrame()
+                idle()
+                lastTop = Float.NaN
+                noProgress = 0
+                continue
+            }
             val vpCenter = (vpTop + vpBottom) / 2f
             val centerY = (bounds.top + bounds.bottom) / 2f
             val fullyVisible = bounds.top >= vpTop - 1f &&

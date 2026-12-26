@@ -2365,13 +2365,17 @@ fun ParentAreaScreen(
                         containerColor = Color.White
                     ),
                     shape = RoundedCornerShape(20.dp),
-                    // Titel steht auch in der Absprache-Karte:
-                    // per Tag eindeutig (CI v0.19.7 mehrere Knoten).
                     modifier = Modifier.fillMaxWidth()
-                        .testTag("parent_task_${task.title}")
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
+                        // Titel steht auch in der Absprache-Karte:
+                        // per Tag eindeutig (CI v0.19.7). Tag an der
+                        // inneren Spalte statt an der Card: der
+                        // Card-Knoten meldete im Emulator bounds
+                        // 0,0,0,0 (nicht platziert, CI v0.19.10),
+                        // die Spalte hat immer echtes Layout.
+                        modifier = Modifier.padding(14.dp)
+                            .testTag("parent_task_${task.title}"),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

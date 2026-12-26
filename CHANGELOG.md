@@ -6,6 +6,24 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.11] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests v0.19.10 (1 Eltern-Reise rot,
+  `parent_task_<Titel>` boundsInRoot=0,0,0,0): Keine
+  LazyColumn/Virtualisierung im Elternbereich
+  (`CenteredScrollColumn` = Column + verticalScroll,
+  alles komponiert), der Tag-Knoten an der Card war
+  aber nicht platziert und meldete Rect.Zero. Der
+  Scroll-Helper rechnete daraus centerY=0, scrollte
+  falsch nach oben und gab auf. Jetzt sitzt der Tag
+  an der inneren Spalte der Beitragskarte (immer
+  echtes Layout), und der Helper (Eltern- + Journey-
+  Test) behandelt Zero-Bounds gesondert: Layout per
+  Frame abwarten, blind nach unten scrollen, erst
+  dann zentrieren. Assertion unverändert.
+
 ## [0.19.10] – 2026-12-26
 
 ### Behoben
