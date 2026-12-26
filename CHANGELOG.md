@@ -6,6 +6,21 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.4] – 2026-12-26
+
+### Behoben
+
+- Unit-Test „Client-Bewegung wird vom Host simuliert“
+  (CI v0.19.3: 413 Tests, 1 rot, Start 0,0, zuletzt
+  0,0): Der Fänger spawnt in der Arena-Mitte, der
+  Test-Helfer berechnete die Laufrichtung aber bei
+  jedem Snapshot neu zur Mitte – nach dem Loslaufen
+  nach Osten zeigte sie zurück nach Westen, die Figur
+  pendelte um den Start. Richtung wird jetzt einmal
+  aus der Startposition festgelegt (Mitte = Osten)
+  und beibehalten, Schwelle unverändert. Nur Test,
+  Spielverhalten unverändert.
+
 ## [0.19.3] – 2026-12-26
 
 ### Behoben

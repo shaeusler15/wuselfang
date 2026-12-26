@@ -149,6 +149,16 @@ class MultiplayerIntegrationTest {
      * immer Platz) und Input durchgehend senden, bis die
      * Bewegung im Snapshot ankommt – Eingaben verfallen
      * hostseitig nach 1,5 s ohne neue Nachricht.
+     *
+     * v0.19.4, CI v0.19.3 rot (Start 0,0, zuletzt 0,0):
+     * Der Fänger spawnt genau in der Arena-Mitte. Die
+     * Richtung wurde bei jedem Snapshot neu zur Mitte
+     * berechnet: erst nach Osten los, nach >1 Einheit
+     * zeigte „zur Mitte“ wieder nach Westen – die Figur
+     * pendelte um den Start und kam nie über die
+     * 3-Einheiten-Schwelle. Richtung deshalb einmal aus
+     * der Startposition festlegen (Mitte = Osten) und
+     * die ganze Prüfung beibehalten.
      */
     private fun assertOwnFigureMoves(
         client: ClientSession,
@@ -160,18 +170,18 @@ class MultiplayerIntegrationTest {
             return Vec2(own.x, own.y)
         }
         val start = ownPos()
+        // Richtung einmal festlegen, nicht je Snapshot neu
+        // zur Mitte drehen (Center-Spawn pendelt sonst).
+        val direction = if (start.length > 1.0) {
+            Vec2(-start.x, -start.y).normalized()
+        } else {
+            Vec2(1.0, 0.0)
+        }
         val deadline = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < deadline) {
             val pos = ownPos()
             if (pos.distanceTo(start) > 3.0) return
-            val toCenter = Vec2(-pos.x, -pos.y)
-            client.sendInput(
-                if (toCenter.length > 1.0) {
-                    toCenter.normalized()
-                } else {
-                    Vec2(1.0, 0.0)
-                }
-            )
+            client.sendInput(direction)
             Thread.sleep(50)
         }
         fail(
