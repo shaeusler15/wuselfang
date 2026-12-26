@@ -6,6 +6,24 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.0] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests v0.18.9 (20 Tests, 4 rot: Bot-Reise
+  zurück auf Home, Modus-Reise Podium 45 s, beide
+  Eltern-Reisen 180 s), ohne Assertions zu schwächen:
+  Ursachen waren Endlos-Animationen/Frame-Schleifen
+  (Compose wird nie idle, Touch-Klicks blockieren),
+  dt-Kappe 50 ms pro Frame (9 s Spielzeit dauerten
+  auf langsamem Emulator über 45 s) und Podium nach
+  45 Frames statt Zeit. Journeys schalten System-
+  Animationen vor Activity-Start ab und klicken per
+  Semantics-Aktion; Modus-Reise nutzt Zeitraffer
+  (GameScreen `timeScale`, Standard Echtzeit,
+  Physik in Subschritten ≤ 50 ms); Podium erscheint
+  nach 0,75 s Echtzeit. Settle-Pumpen kürzer.
+
 ## [0.18.9] – 2026-12-26
 
 ### Behoben

@@ -9,7 +9,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.BeforeClass
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -25,6 +28,21 @@ import org.junit.Test
  * bei jedem Push.
  */
 class JourneyTest {
+
+    companion object {
+        // System-Animationen aus, BEVOR die Activity startet:
+        // App liest animator_duration_scale beim Start und
+        // startet dann keine Endlos-Frame-Schleifen (sonst
+        // wird Compose nie idle, jeder Klick blockiert).
+        // Workflow disable-animations allein reicht nicht,
+        // wenn alte Pipeline läuft.
+        @BeforeClass @JvmStatic
+        fun disableAnimations() {
+            val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+            listOf("animator_duration_scale","transition_animation_scale","window_animation_scale")
+                .forEach { ui.executeShellCommand("settings put global $it 0").close() }
+        }
+    }
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
@@ -56,7 +74,7 @@ class JourneyTest {
         // ~21 schwere Panorama-Frames pro Schritt – das
         // war der Hauptgrund für Journey-Timeouts.
         composeRule.mainClock.advanceTimeBy(
-            350, ignoreFrameDuration = true
+            50, ignoreFrameDuration = true
         )
         Thread.sleep(10)
     }
@@ -76,8 +94,8 @@ class JourneyTest {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             if (condition()) return
-            composeRule.mainClock.advanceTimeBy(200, ignoreFrameDuration = true)
-            Thread.sleep(50)
+            composeRule.mainClock.advanceTimeBy(100, ignoreFrameDuration = true)
+            Thread.sleep(25)
         }
         if (condition()) return
         throw AssertionError(
@@ -112,7 +130,7 @@ class JourneyTest {
             try { node.performScrollTo() } catch (e: AssertionError) { }
             idle()
         }
-        composeRule.onNodeWithTag(tag).performClick()
+        composeRule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         idle()
     }
 
@@ -124,7 +142,7 @@ class JourneyTest {
         } catch (e: AssertionError) { }
         idle()
         composeRule.onNodeWithText(text, substring = true)
-            .performClick()
+            .performSemanticsAction(SemanticsActions.OnClick)
         idle()
     }
 

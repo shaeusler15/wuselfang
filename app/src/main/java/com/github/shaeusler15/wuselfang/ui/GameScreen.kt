@@ -238,6 +238,8 @@ fun GameScreen(
     threeDControlMode: ThreeDControlMode =
         ThreeDControlMode.DEFAULT,
     onCycleThreeDControl: (() -> Unit)? = null,
+    /** Nur Tests: Spielzeit raffen (Standard 1 = Echtzeit). */
+    timeScale: Double = 1.0,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -319,13 +321,16 @@ fun GameScreen(
         feedback?.play(SoundId.COUNTDOWN_TICK)
         feedback?.vibrate(Haptics.COUNTDOWN_TICK)
         var lastFrame = 0L
-        var finishedFrames = 0
+        var finishedSinceNanos = 0L
         while (true) {
             withFrameNanos { frame ->
                 if (paused) {
                     lastFrame = 0L
                 } else if (lastFrame != 0L) {
-                    val dt = ((frame - lastFrame) / 1_000_000_000.0).coerceIn(0.0, 0.05)
+                    // dt-Kappe gegen Tunneln bei Jank; timeScale
+                    // (Tests) danach, Schritt unten subgeteilt.
+                    val dt = ((frame - lastFrame) / 1_000_000_000.0)
+                        .coerceIn(0.0, 0.05) * timeScale.coerceAtLeast(0.1)
                     if (countdownRemaining > -0.6) {
                         val oldCountdown = countdownRemaining
                         countdownRemaining =
@@ -354,7 +359,14 @@ fun GameScreen(
                         dash = dashRequested.value
                     )
                     dashRequested.value = false
-                    game.step(dt, inputs)
+                    // Subschritte <= 50 ms: Physik bleibt gleich,
+                    // auch wenn Tests die Zeit raffen.
+                    var remaining = dt
+                    while (remaining > 0.0) {
+                        val stepDt = minOf(remaining, 0.05)
+                        game.step(stepDt, inputs)
+                        remaining -= stepDt
+                    }
                     game.drainEvents().forEach { event ->
                         when (event) {
                             is GameEvent.Caught -> {
@@ -613,8 +625,13 @@ fun GameScreen(
                 tick++
             }
             if (game.phase == GamePhase.FINISHED) {
-                finishedFrames++
-                if (finishedFrames > 45) {
+                // 0,75 s Echtzeit statt 45 Frames: auf langsamem
+                // Emulator waren 45 Frames viele Sekunden pro Modus.
+                if (finishedSinceNanos == 0L) {
+                    finishedSinceNanos = System.nanoTime()
+                } else if (System.nanoTime() - finishedSinceNanos >
+                    750_000_000L / timeScale.coerceAtLeast(0.1).toLong().coerceAtLeast(1)
+                ) {
                     onRoundEnd(game)
                     break
                 }

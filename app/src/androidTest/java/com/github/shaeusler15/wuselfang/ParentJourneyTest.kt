@@ -9,9 +9,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.BeforeClass
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +33,21 @@ import org.junit.Test
  * kollidieren.
  */
 class ParentJourneyTest {
+
+    companion object {
+        // System-Animationen aus, BEVOR die Activity startet:
+        // App liest animator_duration_scale beim Start und
+        // startet dann keine Endlos-Frame-Schleifen (sonst
+        // wird Compose nie idle, jeder Klick blockiert).
+        // Workflow disable-animations allein reicht nicht,
+        // wenn alte Pipeline läuft.
+        @BeforeClass @JvmStatic
+        fun disableAnimations() {
+            val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+            listOf("animator_duration_scale","transition_animation_scale","window_animation_scale")
+                .forEach { ui.executeShellCommand("settings put global $it 0").close() }
+        }
+    }
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
@@ -61,7 +79,7 @@ class ParentJourneyTest {
         // (CI v0.18.0) kam von den Frame-Massen, nicht
         // von der Reise selbst. Reise bleibt komplett.
         composeRule.mainClock.advanceTimeBy(
-            350, ignoreFrameDuration = true
+            50, ignoreFrameDuration = true
         )
         Thread.sleep(10)
     }
@@ -86,7 +104,7 @@ class ParentJourneyTest {
             // Eltern-Screens haben keine frame-getriebene
             // Spiellogik, nur endliche Animationen.
             composeRule.mainClock.advanceTimeBy(
-                200, ignoreFrameDuration = true
+                100, ignoreFrameDuration = true
             )
             Thread.sleep(20)
         }
@@ -101,9 +119,9 @@ class ParentJourneyTest {
     private fun enterPin(pin: String = "1234") {
         pin.forEach { digit ->
             composeRule.onNodeWithText(digit.toString())
-                .performClick()
+                .performSemanticsAction(SemanticsActions.OnClick)
         }
-        composeRule.onNodeWithText("OK").performClick()
+        composeRule.onNodeWithText("OK").performSemanticsAction(SemanticsActions.OnClick)
         idle()
     }
 
@@ -125,7 +143,7 @@ class ParentJourneyTest {
         } catch (e: AssertionError) { }
         idle()
         composeRule.onNodeWithText(text, substring = true)
-            .performClick()
+            .performSemanticsAction(SemanticsActions.OnClick)
         idle()
     }
 
@@ -135,7 +153,7 @@ class ParentJourneyTest {
             composeRule.onAllNodesWithTag(tag)
                 .fetchSemanticsNodes().isEmpty()) {
             composeRule.mainClock.advanceTimeBy(
-                200, ignoreFrameDuration = true
+                100, ignoreFrameDuration = true
             )
             Thread.sleep(20)
         }
@@ -143,7 +161,7 @@ class ParentJourneyTest {
             composeRule.onNodeWithTag(tag).performScrollTo()
         } catch (e: AssertionError) { }
         idle()
-        composeRule.onNodeWithTag(tag).performClick()
+        composeRule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         idle()
     }
 
@@ -155,7 +173,7 @@ class ParentJourneyTest {
         waitText(text)
         composeRule.onNodeWithText(text)
             .performScrollTo()
-            .performClick()
+            .performSemanticsAction(SemanticsActions.OnClick)
         idle()
     }
 
@@ -167,12 +185,12 @@ class ParentJourneyTest {
     private fun setupChild(name: String) {
         composeRule.onNodeWithTag("parent_add_child")
             .performScrollTo()
-            .performClick()
+            .performSemanticsAction(SemanticsActions.OnClick)
         idle()
         waitText("Gemeinsam einrichten")
         composeRule.onNodeWithTag("parent_new_child_name")
             .performScrollTo()
-            .performTextInput(name)
+            .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(name)) }
         clickExact("Weiter ›")
         waitText("Basiszeit vereinbaren")
         // Basiszeit gehört dem Kind, wird nie weggenommen.
@@ -181,9 +199,9 @@ class ParentJourneyTest {
         waitText("Was möchtest du übernehmen?")
         // Zwei Beiträge auswählen (erste beiden Vorlagen).
         val chips = composeRule.onAllNodesWithTag("setup_contribution")
-        chips[0].performScrollTo().performClick()
+        chips[0].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         idle()
-        chips[1].performScrollTo().performClick()
+        chips[1].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         idle()
         waitText("2 von 2–4 ausgewählt")
         clickExact("Weiter ›")
@@ -198,7 +216,7 @@ class ParentJourneyTest {
 
     /** Optionen -> Familienbereich -> PIN-Gate -> Modus an. */
     private fun openParentArea() {
-        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.onNodeWithTag("tab_settings").performSemanticsAction(SemanticsActions.OnClick)
         idle()
         clickTag("settings_family")
         passParentGate()
@@ -206,7 +224,7 @@ class ParentJourneyTest {
             .performScrollTo()
         if (hasText("Wuselfang spielt sich wie immer")) {
             composeRule.onNodeWithTag("parent_mode_switch")
-                .performClick()
+                .performSemanticsAction(SemanticsActions.OnClick)
             idle()
         }
     }
@@ -214,11 +232,11 @@ class ParentJourneyTest {
     /** Eltern-Modus wieder aus (andere Tests unberuehrt). */
     private fun closeParentMode() {
         composeRule.onNodeWithContentDescription("Familienbereich")
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         idle()
         passParentGate()
         composeRule.onNodeWithTag("parent_mode_switch")
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         idle()
         clickFertig()
         composeRule.onNodeWithTag("main_tab_bar").assertIsDisplayed()
@@ -227,7 +245,7 @@ class ParentJourneyTest {
     private fun chooseChild(name: String) {
         waitText("Wer spielt?")
         composeRule.onNodeWithText(name, substring = true)
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitText("Hallo $name")
         enterPin()
         waitText("Hallo $name! 👋")
@@ -246,12 +264,13 @@ class ParentJourneyTest {
         setupChild(childA)
         // Eigenen Beitrag anlegen (Zusatzzeit Default aus).
         composeRule.onNodeWithText(childA)
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         idle()
         composeRule.onNodeWithTag("parent_new_task_title")
-            .performScrollTo().performTextInput(taskTitle)
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(taskTitle)) }
         composeRule.onNodeWithTag("parent_add_task")
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         idle()
         composeRule.onNodeWithText(taskTitle, substring = true)
             .performScrollTo().assertIsDisplayed()
@@ -265,26 +284,26 @@ class ParentJourneyTest {
         }
         // Beitrag erledigen -> Feier + wartet auf Danke.
         composeRule.onNodeWithText("Unsere Absprache", substring = true)
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitText(taskTitle)
         waitText("Unsere Beiträge")
         val doneButtons = composeRule.onAllNodesWithTag("child_task_done")
         val count = doneButtons.fetchSemanticsNodes().size
-        doneButtons[count - 1].performScrollTo().performClick()
+        doneButtons[count - 1].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         idle()
         waitText("wartet auf Danke")
         waitText("Danke für")
         // Eltern danken (PIN-Gate dazwischen).
         composeRule.onNodeWithText("Familienbereich", substring = true)
-            .performClick()
+            .performSemanticsAction(SemanticsActions.OnClick)
         passParentGate()
         composeRule.onNodeWithTag("parent_thank")
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         idle()
         waitText("Gerade wartet nichts auf Danke")
         // Basiszeit bleibt 10, Zusatzzeit 0: keine Bezahlung.
         composeRule.onNodeWithText(childA)
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         idle()
         composeRule.onNodeWithText(
             "Basiszeit heute noch: 10 Minuten", substring = true
@@ -314,10 +333,10 @@ class ParentJourneyTest {
             clickExact("Später")
         }
         composeRule.onNodeWithText("Kind wechseln", substring = true)
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitText("Kind wechseln 🐾")
         composeRule.onNodeWithText(childB, substring = true)
-            .performScrollTo().performClick()
+            .performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitText("Hallo $childB")
         enterPin()
         waitText("Hallo $childB! 👋")

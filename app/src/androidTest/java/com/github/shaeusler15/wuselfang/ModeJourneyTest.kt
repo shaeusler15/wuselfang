@@ -30,7 +30,7 @@ class ModeJourneyTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test(timeout = 300000)
+    @Test(timeout = 180000)
     fun alleModiBisZumPodium() {
         var mode by mutableStateOf(GameModeType.CLASSIC)
         var finished by mutableStateOf<Game?>(null)
@@ -44,6 +44,9 @@ class ModeJourneyTest {
                         roundSeconds = 6,
                         botCount = 3,
                         mode = mode,
+                        // Zeitraffer: dt-Kappe 50ms/Frame machte
+                        // 9s Spielzeit auf langsamem Emulator >45s.
+                        timeScale = 8.0,
                         onRoundEnd = { finished = it },
                         onExit = {}
                     )
@@ -70,7 +73,7 @@ class ModeJourneyTest {
             }
             // Countdown (3 s) + Runde (6 s) in Echtzeit;
             // Infektion/Versteinern dürfen früher enden.
-            composeRule.waitUntil(timeoutMillis = 45_000) {
+            composeRule.waitUntil(timeoutMillis = 20_000) {
                 finished != null
             }
             // Kein waitForIdle: Podium-Konfetti/Animationen
