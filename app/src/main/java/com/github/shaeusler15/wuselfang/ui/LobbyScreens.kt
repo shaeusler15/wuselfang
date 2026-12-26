@@ -45,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.BotSkill
+import com.github.shaeusler15.wuselfang.core.AccessibilityLogic
+import com.github.shaeusler15.wuselfang.core.NameHygiene
 import com.github.shaeusler15.wuselfang.core.SessionState
 import com.github.shaeusler15.wuselfang.core.preferredInput
 import com.github.shaeusler15.wuselfang.core.ControlSettings
@@ -87,6 +89,7 @@ private val SAND_BORDER = Color(0xFFE8DFCF)
 
 @Composable
 fun HostScreen(
+    showLiveRank: Boolean = true,
     profile: PlayerProfile,
     feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
@@ -221,6 +224,7 @@ fun HostScreen(
         )
 
         NetPhase.RUNNING -> NetGameView(
+            showLiveRank = showLiveRank,
             players = state.players,
             snapshot = state.snapshot,
             snapshotAtNanos = 0L,
@@ -649,6 +653,7 @@ private fun HostLobby(
 
 @Composable
 fun JoinScreen(
+    showLiveRank: Boolean = true,
     profile: PlayerProfile,
     feedback: FeedbackPlayer? = null,
     joystickSide: JoystickSide,
@@ -818,6 +823,7 @@ fun JoinScreen(
         )
 
         NetPhase.RUNNING -> NetGameView(
+            showLiveRank = showLiveRank,
             players = state.players,
             snapshot = state.snapshot,
             snapshotAtNanos = state.snapshotAtNanos,
@@ -1163,8 +1169,12 @@ private fun ClientLobby(
 
 @Composable
 private fun PlayerList(players: List<Protocol.NetPlayer>, ownId: Int) {
+    // Doppelte Namen markieren (v0.20.0): Leo, Leo 2 …
+    val displayNames = NameHygiene.displayNames(
+        players.map { it.name }
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        players.forEach { player ->
+        players.forEachIndexed { index, player ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1185,7 +1195,7 @@ private fun PlayerList(players: List<Protocol.NetPlayer>, ownId: Int) {
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = player.name +
+                        text = displayNames[index] +
                             (if (player.id == ownId) " (du)" else "") +
                             (if (player.isHost) " 👑" else "") +
                             (if (player.isBot) " 🤖" else "") +
@@ -1294,6 +1304,7 @@ private fun resultEntries(
  */
 @Composable
 private fun NetGameView(
+    showLiveRank: Boolean = true,
     players: List<Protocol.NetPlayer>,
     snapshot: Protocol.Snapshot?,
     snapshotAtNanos: Long,
@@ -1345,6 +1356,12 @@ private fun NetGameView(
     var tick by remember { mutableIntStateOf(0) }
     // Eigene Uhr für Emoji-Effekte (unabhängig von Snapshot-Zeit).
     var effectClock by remember { mutableStateOf(0.0) }
+    // TalkBack-Ansage (v0.20.0): Rolle/Fang/Zeit.
+    var announcement by remember {
+        mutableStateOf(
+            AccessibilityLogic.roundStartAnnouncement(mode)
+        )
+    }
     var effects by remember { mutableStateOf<List<ActiveCatchEffect>>(emptyList()) }
     // Laufende Modifier-Animationen (Sternchen/Schild-Abpraller).
     var modifierBursts by remember {
@@ -1378,6 +1395,27 @@ private fun NetGameView(
             event.effectOverrideIndex
                 ?: actor?.catchEffect?.emojiIndex ?: 0
         )
+        val targetName = playersState.value
+            .firstOrNull { it.id == event.targetId }?.name
+        announcement = when {
+            event.kind == NetEffectKind.CAUGHT &&
+                event.actorId == ownId && targetName != null ->
+                AccessibilityLogic.caughtAnnouncement(targetName)
+            event.kind == NetEffectKind.CAUGHT &&
+                event.targetId == ownId && actor != null ->
+                AccessibilityLogic.wasCaughtAnnouncement(
+                    actor.name
+                )
+            event.kind == NetEffectKind.FREED &&
+                event.targetId == ownId && actor != null ->
+                AccessibilityLogic.freedAnnouncement(actor.name)
+            event.kind == NetEffectKind.FREED &&
+                event.actorId == ownId && targetName != null ->
+                AccessibilityLogic.freedOtherAnnouncement(
+                    targetName
+                )
+            else -> announcement
+        }
         when (event.kind) {
             NetEffectKind.SNACK, NetEffectKind.TREAT,
             NetEffectKind.TREAT_DROP -> {
@@ -1674,6 +1712,21 @@ private fun NetGameView(
         }
         dashWasReady = dashReadyNow
     }
+    // TalkBack: eigene Rolle und feste Zeitpunkte.
+    var lastRole by remember { mutableStateOf(ownSnap?.role) }
+    LaunchedEffect(ownSnap?.role) {
+        val role = ownSnap?.role
+        if (role != null && lastRole != null && role != lastRole) {
+            announcement =
+                AccessibilityLogic.roleAnnouncement(role)
+        }
+        if (role != null) lastRole = role
+    }
+    val secondsLeft = kotlin.math.ceil(timeLeft).toInt()
+    LaunchedEffect(secondsLeft) {
+        AccessibilityLogic.timeAnnouncement(secondsLeft)
+            ?.let { announcement = it }
+    }
     GameLayout(
         roundKey = partyRound to mode,
         exitLabel = "Verlassen",
@@ -1708,7 +1761,7 @@ private fun NetGameView(
             )
             val roundScores = snap?.players
                 ?.associate { it.id to it.score } ?: emptyMap()
-            RankPill(
+            if (showLiveRank) RankPill(
                 rank = liveRank(roundScores, ownId),
                 totalRank = if (partyRound > 0) {
                     partyLiveRank(
@@ -1798,6 +1851,7 @@ private fun NetGameView(
         remainingSeconds = countdownRemaining,
         modifier = Modifier.fillMaxSize()
     )
+    TalkBackAnnouncement(announcement)
         }
     )
 }

@@ -429,7 +429,7 @@ private fun GameHeader(
         // Rollen-Hinweis dezent als schmale Zeile.
         Text(
             hintText,
-            fontSize = if (compact) 12.sp else 13.sp,
+            fontSize = if (compact) 13.sp else 15.sp,
             fontWeight = FontWeight.Bold,
             color = if (hintAlert) {
                 Color(0xFFB3261E)
@@ -471,7 +471,7 @@ private fun HeaderIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(52.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = WarmPalette.BUTTON_ALPHA))
             .border(1.5.dp, Color(0xFFB8E4C0), CircleShape)
@@ -480,7 +480,7 @@ private fun HeaderIconButton(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Text(text = text, fontSize = 20.sp)
+        Text(text = text, fontSize = 24.sp)
     }
 }
 

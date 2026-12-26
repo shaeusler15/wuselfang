@@ -1927,6 +1927,55 @@ internal fun SettingsScreen(
             )
         }
 
+        // Barrierefreiheit (QA-Quick-Wins v0.20.0):
+        // Live-Rang ausblendbar, weniger Bewegung.
+        SettingsGroup(
+            icon = "♿", title = "Barrierefreiheit",
+            subtitle = if (large) {
+                "Rang & Bewegung"
+            } else {
+                "Live-Rang und ruhigere Anzeige"
+            }
+        ) {
+            SettingsToggleRow(
+                title = "Live-Rang zeigen",
+                subtitle = if (stored.showLiveRank) {
+                    "Platz während der Runde sichtbar"
+                } else {
+                    "Aus – Platz erst auf dem Podium"
+                },
+                checked = stored.showLiveRank,
+                onCheckedChange = { enabled ->
+                    onChange(stored.copy(showLiveRank = enabled))
+                },
+                switchTag = "live_rank_switch"
+            )
+            SettingsToggleRow(
+                title = "Weniger Bewegung",
+                subtitle = if (stored.reducedMotion) {
+                    "An – Partikel & Konfetti ruhen"
+                } else {
+                    "Aus – alles wuselt wie gewohnt"
+                },
+                checked = stored.reducedMotion,
+                onCheckedChange = { enabled ->
+                    onChange(stored.copy(reducedMotion = enabled))
+                },
+                switchTag = "reduced_motion_switch"
+            )
+            InfoText(
+                "TalkBack sagt Rolle, Fang und Zeit an",
+                "Mit TalkBack liest die App im Spiel vor, " +
+                    "wenn du Fänger wirst, die Bombe hast, " +
+                    "gefangen oder befreit wirst, und meldet " +
+                    "30 und 10 Sekunden Restzeit sowie das " +
+                    "Rundenende mit deinem Platz.",
+                "Barrierefreiheit"
+            )
+        }
+
+        HelpPrivacySection()
+
         SettingsNavRow(
             icon = "👨‍👩‍👧",
             title = "Familienbereich",

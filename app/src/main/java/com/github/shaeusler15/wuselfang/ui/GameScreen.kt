@@ -63,6 +63,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.PodiumGuard
+import com.github.shaeusler15.wuselfang.core.AccessibilityLogic
+import com.github.shaeusler15.wuselfang.core.NameHygiene
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.CameraLogic
 import com.github.shaeusler15.wuselfang.core.CameraMode
@@ -240,6 +242,8 @@ fun GameScreen(
     onCycleThreeDControl: (() -> Unit)? = null,
     /** Nur Tests: Spielzeit raffen (Standard 1 = Echtzeit). */
     timeScale: Double = 1.0,
+    /** Live-Rang zeigen (v0.20.0, ausblendbar)? */
+    showLiveRank: Boolean = true,
     onRoundEnd: (Game) -> Unit,
     onExit: () -> Unit
 ) {
@@ -288,6 +292,10 @@ fun GameScreen(
     // Punkte-Popups vom Naschen.
     var scorePopups by remember {
         mutableStateOf<List<ScorePopup>>(emptyList())
+    }
+    // TalkBack-Ansage (v0.20.0): Rolle/Fang/Zeit.
+    var announcement by remember {
+        mutableStateOf(AccessibilityLogic.roundStartAnnouncement(mode))
     }
     // Zustandsübergänge für Freimal-/Schrumpf-Sounds (nur eigene
     // Figur, dosiert): null = noch nicht beobachtet.
@@ -386,6 +394,24 @@ fun GameScreen(
                                     event, HUMAN_ID,
                                     catcher?.catchEffect?.emojiIndex ?: 0
                                 )
+                                if (event.catcherId == HUMAN_ID &&
+                                    caught != null
+                                ) {
+                                    announcement =
+                                        AccessibilityLogic
+                                            .caughtAnnouncement(
+                                                caught.name
+                                            )
+                                } else if (
+                                    event.caughtId == HUMAN_ID &&
+                                    catcher != null
+                                ) {
+                                    announcement =
+                                        AccessibilityLogic
+                                            .wasCaughtAnnouncement(
+                                                catcher.name
+                                            )
+                                }
                             }
 
                             is GameEvent.Freed -> {
@@ -405,6 +431,24 @@ fun GameScreen(
                                     event, HUMAN_ID,
                                     rescuer?.catchEffect?.emojiIndex ?: 0
                                 )
+                                if (event.freedId == HUMAN_ID &&
+                                    rescuer != null
+                                ) {
+                                    announcement =
+                                        AccessibilityLogic
+                                            .freedAnnouncement(
+                                                rescuer.name
+                                            )
+                                } else if (
+                                    event.rescuerId == HUMAN_ID &&
+                                    freed != null
+                                ) {
+                                    announcement =
+                                        AccessibilityLogic
+                                            .freedOtherAnnouncement(
+                                                freed.name
+                                            )
+                                }
                             }
 
                             is GameEvent.CrownStolen -> {
@@ -660,6 +704,20 @@ fun GameScreen(
         }
         dashWasReady = dashReadyNow
     }
+    // TalkBack: eigene Rolle und feste Zeitpunkte.
+    var lastRole by remember { mutableStateOf(human.role) }
+    LaunchedEffect(human.role) {
+        if (human.role != lastRole) {
+            lastRole = human.role
+            announcement =
+                AccessibilityLogic.roleAnnouncement(human.role)
+        }
+    }
+    val secondsLeft = ceil(game.timeLeft).toInt()
+    LaunchedEffect(secondsLeft) {
+        AccessibilityLogic.timeAnnouncement(secondsLeft)
+            ?.let { announcement = it }
+    }
     GameLayout(
         roundKey = System.identityHashCode(game),
         exitLabel = "Abbrechen",
@@ -697,7 +755,7 @@ fun GameScreen(
             )
             val roundScores =
                 game.players.associate { it.id to it.score }
-            RankPill(
+            if (showLiveRank) RankPill(
                 rank = liveRank(roundScores, HUMAN_ID),
                 totalRank = if (partyRound > 0) {
                     partyLiveRank(
@@ -801,6 +859,7 @@ fun GameScreen(
         remainingSeconds = countdownRemaining,
         modifier = Modifier.fillMaxSize()
     )
+    TalkBackAnnouncement(announcement)
         }
     )
 }
@@ -837,7 +896,7 @@ fun DashButton(
         }
         Text(
             text = if (ready) "💨" else ceil(remaining).toInt().toString(),
-            fontSize = if (ready) 26.sp else 22.sp,
+            fontSize = if (ready) 30.sp else 24.sp,
             fontWeight = FontWeight.ExtraBold,
             color = Color(0xFF3B2F2F)
         )
@@ -860,7 +919,7 @@ fun ModePill(mode: GameModeType, partyRound: Int = 0) {
             } else {
                 mode.displayName
             },
-            fontSize = 13.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold
         )
     }
@@ -889,7 +948,7 @@ fun PingPill(pingMs: Int?, pingAtNanos: Long) {
     ) {
         Text(
             PingLogic.label(pingMs, ageMs),
-            fontSize = 13.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF3B2F2F)
         )
@@ -2862,8 +2921,23 @@ fun ResultScreen(
     onSessionRound: (List<ResultEntry>) -> SessionState? =
         { null }
 ) {
-    val ranking = entries
+    // Doppelte Namen markieren (v0.20.0): Leo, Leo 2 …
+    val displayNames = NameHygiene.displayNames(
+        entries.map { it.name }
+    )
+    val ranking = entries.mapIndexed { index, entry ->
+        entry.copy(name = displayNames[index])
+    }
     val humanRank = ranking.indexOfFirst { it.isOwn } + 1
+    TalkBackAnnouncement(
+        if (humanRank > 0) {
+            AccessibilityLogic.roundEndAnnouncement(
+                humanRank, ranking.size
+            )
+        } else {
+            ""
+        }
+    )
     val headline = when (humanRank) {
         1 -> "Du hast gewonnen! 🎉"
         2 -> "Knapp daneben – Platz 2! 🌟"
@@ -3071,7 +3145,13 @@ fun ResultScreen(
                 color = Color(0xFF2E7D4F)
             )
             RankingRows(
-                totalEntries,
+                totalEntries.mapIndexed { index, entry ->
+                    entry.copy(
+                        name = NameHygiene.displayNames(
+                            totalEntries.map { it.name }
+                        )[index]
+                    )
+                },
                 assignTitles(
                     totalEntries.map {
                         PlayerRoundStats(it.name, it.score)

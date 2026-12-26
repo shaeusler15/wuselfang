@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,6 +72,7 @@ import com.github.shaeusler15.wuselfang.data.ParentModeStore
 import com.github.shaeusler15.wuselfang.data.ProfileStore
 import com.github.shaeusler15.wuselfang.net.PresenceService
 import com.github.shaeusler15.wuselfang.ui.AppBackground
+import com.github.shaeusler15.wuselfang.ui.LocalReducedMotion
 import com.github.shaeusler15.wuselfang.ui.ChangeParentPinScreen
 import com.github.shaeusler15.wuselfang.ui.ChildPickerScreen
 import com.github.shaeusler15.wuselfang.ui.ChildTasksScreen
@@ -573,6 +575,9 @@ private fun WuselfangApp() {
     )
 
     MaterialTheme(colorScheme = colors) {
+      CompositionLocalProvider(
+        LocalReducedMotion provides stored.reducedMotion
+      ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
@@ -826,6 +831,7 @@ private fun WuselfangApp() {
                 )
 
                 screen == Screen.HOST -> HostScreen(
+                    showLiveRank = stored.showLiveRank,
                     profile = stored.effectiveProfile,
                     feedback = feedback,
                     joystickSide = stored.joystickSide,
@@ -890,6 +896,7 @@ private fun WuselfangApp() {
                 )
 
                 screen == Screen.JOIN -> JoinScreen(
+                    showLiveRank = stored.showLiveRank,
                     profile = stored.effectiveProfile,
                     feedback = feedback,
                     joystickSide = stored.joystickSide,
@@ -924,6 +931,7 @@ private fun WuselfangApp() {
 
                 screen == Screen.GAME -> key(gameKey) {
                     GameScreen(
+                        showLiveRank = stored.showLiveRank,
                         profile = stored.effectiveProfile,
                         feedback = feedback,
                         joystickSide = stored.joystickSide,
@@ -1130,5 +1138,6 @@ private fun WuselfangApp() {
             }
             }
         }
+      }
     }
 }

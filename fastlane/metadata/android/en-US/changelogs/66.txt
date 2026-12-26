@@ -1,0 +1,1 @@
+QA quick wins: help and privacy pages in settings, mode picture cards before a round, duplicate names are marked (Leo, Leo 2), name filter, hideable live rank, reduced-motion switch, larger game icons and TalkBack announcements for role, catches, bomb, time and round end.

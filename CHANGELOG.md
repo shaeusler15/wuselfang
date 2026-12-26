@@ -6,6 +6,47 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.20.0] – 2026-12-26
+
+### Hinzugefügt
+
+- QA-Quick-Wins (Simons Auswahl): Hilfe-Seite in den
+  Optionen (drei Bildschritte Gleiches WLAN –
+  Erstellen – Beitreten, Hotspot, Gäste-WLAN, „kein
+  Spiel gefunden“) und Datenschutz-Seite (lokal,
+  WLAN-Broadcast, Update-Check, Backup,
+  Berechtigungen, Daten löschen).
+- Modus-Bildkarten vor Rundenstart: großes Bild-Emoji,
+  ein Kindersatz und volle Regel-Erklärung in der
+  Modus-Auswahl (Lobby + Spiel-Einstellungen).
+- Doppelte Namen werden sichtbar markiert („Leo“,
+  „Leo 2“, …) in Lobby und Podium/Gesamtrangliste.
+- Namensfilter lokal: Steuerzeichen/Zeilenumbrüche
+  raus, offensichtliche Beleidigungen (auch mit
+  Trennern/Leetspeak) werden durch „Wusel“ ersetzt –
+  beim Speichern, in der Presence und hostseitig für
+  alle Clients.
+- Live-Rang ausblendbar (Optionen → Barrierefreiheit,
+  Standard an wie bisher, Punkteformel unverändert).
+- Weniger-Bewegung-Schalter (Standard aus): Partikel,
+  Konfetti, Blinken und Hintergrund-Animation ruhen;
+  System-Animationsskala gilt weiter.
+- Größere Spiel-Icons: Rang-/Modus-/Ping-Pillen,
+  Rollen-Hinweis, Kamera-/Abbrechen-Knöpfe (52 dp)
+  und Flitz-Knopf.
+- TalkBack-Ansagen im Spiel (Training + LAN): Rolle,
+  Fang/Befreiung, Bombe, 30/10 s Restzeit, Rundenstart
+  mit Modus und Rundenende mit Platz, als Live-Region.
+- F-Droid-Metadaten vorbereitet
+  (`fastlane/metadata/android/`, de-DE/en-US, Icon,
+  Changelog 66; Screenshots noch offen, siehe
+  `docs/FDROID.md`), Geräte-Testmatrix
+  (`docs/GERAETE-TESTMATRIX.md`) und PR-Ablauf mit
+  Entscheidung zu Dependabot-PR #1/#2
+  (`docs/PULL-REQUESTS.md`: beide nicht mergen,
+  schließen – #1 ist in der neuen Pipeline enthalten,
+  #2 wird einzeln von Hand gemacht).
+
 ## [0.19.11] – 2026-12-26
 
 ### Behoben

@@ -213,17 +213,12 @@ object PresenceProtocol {
     }
 
     /**
-     * Namen für die Anzeige säubern: Steuerzeichen raus,
-     * kürzen, leer = „Wusel“ (wie sonst in der App).
+     * Namen für die Anzeige säubern (v0.20.0 über
+     * [NameHygiene]): Steuerzeichen/Zeilenumbrüche raus,
+     * Beleidigungen ersetzt, kürzen, leer = „Wusel“.
      */
-    fun sanitizeName(raw: String): String {
-        val cleaned = raw
-            .filter { !it.isISOControl() }
-            .trim()
-            .take(16)
-            .trim()
-        return cleaned.ifBlank { "Wusel" }
-    }
+    fun sanitizeName(raw: String): String =
+        NameHygiene.clean(raw)
 
     /**
      * Sichtbarkeit 0..1 für sanftes Ein-/Ausblenden: frisch

@@ -1,0 +1,1 @@
+QA-Quick-Wins: Hilfe- und Datenschutz-Seite in den Optionen, Modus-Bildkarten vor Rundenstart, doppelte Namen werden markiert (Leo, Leo 2), Namensfilter, Live-Rang ausblendbar, Weniger-Bewegung-Schalter, größere Spiel-Icons und TalkBack-Ansagen für Rolle, Fang, Bombe, Zeit und Rundenende.

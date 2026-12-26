@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -284,9 +289,29 @@ fun RankPill(
                 } else {
                     ""
                 },
-            fontSize = 14.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF3B2F2F)
         )
+    }
+}
+
+/**
+ * TalkBack-Ansage (QA-Quick-Win v0.20.0): unsichtbare
+ * Live-Region, Textwechsel wird vorgelesen. Für Rolle,
+ * Fang, Bombe, Zeit und Rundenende in der Canvas-Arena.
+ */
+@Composable
+fun TalkBackAnnouncement(text: String) {
+    if (text.isBlank()) return
+    Box(
+        modifier = Modifier
+            .size(1.dp)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = text
+            }
+    ) {
+        Text(text, fontSize = 1.sp, color = Color.Transparent)
     }
 }

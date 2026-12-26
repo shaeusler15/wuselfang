@@ -74,7 +74,8 @@ fun AppBackground(
         )
     }
     var timeSec by remember { mutableFloatStateOf(0f) }
-    val animate = settings.animated && !reduced && systemScale > 0f
+    val animate = settings.animated && !reduced &&
+        systemScale > 0f && !LocalReducedMotion.current
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
         var startMs = -1L

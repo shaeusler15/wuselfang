@@ -23,6 +23,7 @@ import com.github.shaeusler15.wuselfang.core.SoundPack
 import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.RandomWusel
+import com.github.shaeusler15.wuselfang.core.NameHygiene
 
 enum class JoystickSide { LEFT, RIGHT }
 
@@ -89,7 +90,20 @@ data class StoredProfile(
      */
     val onlineWuselEnabled: Boolean = true,
     /** Host: Cheats erlaubt? Standard an (v0.18.5). */
-    val cheatsEnabled: Boolean = true
+    val cheatsEnabled: Boolean = true,
+    /**
+     * Live-Rang im Spiel zeigen (QA-Quick-Win v0.20.0)?
+     * Standard an wie bisher, ausblendbar für Kinder,
+     * die der ständige Platz frustriert. Nur Anzeige,
+     * Punkteformel unverändert.
+     */
+    val showLiveRank: Boolean = true,
+    /**
+     * Weniger Bewegung (QA-Quick-Win v0.20.0): Partikel,
+     * Konfetti, Blinken und Hintergrund-Animation ruhen.
+     * Standard aus; System-Animationsskala gilt weiter.
+     */
+    val reducedMotion: Boolean = false
 ) {
     val activeCheats: Set<Cheat> get() = profile.cheats
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
@@ -181,14 +195,16 @@ class ProfileStore(context: Context) {
         onlineWuselEnabled = prefs.getBoolean(
             KEY_ONLINE_WUSEL_ENABLED, true
         ),
-        cheatsEnabled = prefs.getBoolean(KEY_CHEATS_ENABLED, true)
+        cheatsEnabled = prefs.getBoolean(KEY_CHEATS_ENABLED, true),
+        showLiveRank = prefs.getBoolean(KEY_SHOW_LIVE_RANK, true),
+        reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, false)
         )
     }
 
     fun save(stored: StoredProfile) {
         prefs.edit()
             // Eigene Figur bleibt erhalten (v0.8.0).
-            .putString(KEY_NAME, stored.profile.name)
+            .putString(KEY_NAME, NameHygiene.clean(stored.profile.name))
             .putLong(KEY_COLOR, stored.profile.figure.bodyColorArgb)
             .putString(KEY_SHAPE, stored.profile.figure.bodyShape.name)
             .putString(KEY_EARS, stored.profile.figure.ears.name)
@@ -241,6 +257,8 @@ class ProfileStore(context: Context) {
             )
             .putInt(KEY_CHEATS_MASK, stored.profile.cheats.toCheatMask())
             .putBoolean(KEY_CHEATS_ENABLED, stored.cheatsEnabled)
+            .putBoolean(KEY_SHOW_LIVE_RANK, stored.showLiveRank)
+            .putBoolean(KEY_REDUCED_MOTION, stored.reducedMotion)
             .apply()
     }
 
@@ -282,7 +300,7 @@ class ProfileStore(context: Context) {
                 }
             }.toSet()
         return PlayerProfile(
-            name = name.take(16),
+            name = NameHygiene.clean(name),
             figure = FigureConfig(
                 bodyColorArgb = prefs.getLong(
                     KEY_COLOR, FigureConfig().bodyColorArgb
@@ -342,5 +360,7 @@ class ProfileStore(context: Context) {
         const val KEY_ONLINE_WUSEL_ENABLED = "online_wusel_enabled"
         const val KEY_CHEATS_MASK = "cheats_mask"
         const val KEY_CHEATS_ENABLED = "cheats_enabled"
+        const val KEY_SHOW_LIVE_RANK = "show_live_rank"
+        const val KEY_REDUCED_MOTION = "reduced_motion"
     }
 }

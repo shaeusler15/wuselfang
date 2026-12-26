@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.shaeusler15.wuselfang.core.BotController
+import com.github.shaeusler15.wuselfang.core.NameHygiene
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.Game
@@ -543,7 +544,7 @@ class HostSession(
                 return false
             }
             client.profile = PlayerProfile(
-                name = hello.name.ifBlank { "Wusel" }.take(16),
+                name = NameHygiene.clean(hello.name),
                 figure = hello.figure,
                 catchEffect = hello.catchEffect,
                 personality = hello.personality,
@@ -1252,7 +1253,7 @@ class HostSession(
     }
 
     private fun displayName(playerProfile: PlayerProfile): String =
-        playerProfile.name.ifBlank { "Wusel" }.take(16)
+        NameHygiene.clean(playerProfile.name)
 
     companion object {
         /** Effekt-Index der 💣-Signatur (Explosion). */
