@@ -61,12 +61,17 @@ enum class GameModeType(
 
     val displayName: String get() = "$label $emoji"
 
-    fun create(): GameMode = when (this) {
+    /**
+     * Modus erzeugen. [random] steuert nur die Bomben-
+     * Zündschnur/Explosion (Tests seeden ihn für
+     * deterministische Läufe, Spiel = Zufall).
+     */
+    fun create(random: Random = Random.Default): GameMode = when (this) {
         CLASSIC -> ClassicMode()
         INFECTION -> InfectionMode()
         FREEZE -> FreezeMode()
         CROWN -> CrownMode()
-        BOMB -> BombMode()
+        BOMB -> BombMode(random)
         // Party-Mix wählt pro Runde einen echten Modus
         // (PartySession); Fallback nur für Sicherheit.
         PARTY -> ClassicMode()

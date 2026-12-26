@@ -877,7 +877,10 @@ class ModifierTest {
     fun `Alle Modifier mit allen Modi Bot Simulation bleibt gueltig`() {
         GameModeType.playableModes.forEach { modeType ->
             val game = game(
-                mode = modeType.create(),
+                // Bomben-Zündschnur seeden: ungesät entschied
+                // sie zufällig über Punkte/Letzten-Cheat und
+                // machte den Lauf flaky (CI v0.19.6).
+                mode = modeType.create(Random(29)),
                 count = 8,
                 modifiers = ModifierSettings.ALL,
                 seed = 13,
@@ -894,10 +897,18 @@ class ModifierTest {
                 game.players.forEach { player ->
                     assertTrue(player.pos.x.isFinite())
                     assertTrue(player.pos.y.isFinite())
+                    // Randabstand = echte Figurengröße:
+                    // Mini-Letzten-Cheat klemmt mit halbem
+                    // Radius an den Rand, Riese mit doppeltem.
                     assertTrue(
+                        "$modeType ${player.name} ${player.pos} " +
+                            "Cheats ${game.activeCheats(player)}",
                         ArenaShape.contains(
                             player.pos, game.fieldRadius,
-                            Balance.PLAYER_RADIUS
+                            Balance.PLAYER_RADIUS *
+                                CheatLogic.sizeFactor(
+                                    game.activeCheats(player)
+                                )
                         )
                     )
                     game.obstacles.forEach { obstacle ->

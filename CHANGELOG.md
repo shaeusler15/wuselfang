@@ -6,6 +6,22 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.7] – 2026-12-26
+
+### Behoben
+
+- Unit-Test „Alle Modifier mit allen Modi Bot
+  Simulation bleibt gueltig“ (CI v0.19.6: 413 Tests,
+  1 rot, lokal reproduziert): Die Bomben-Zündschnur
+  lief ungesät (`BombMode` mit `Random.Default`),
+  entschied zufällig über Explosion/Punkte und damit
+  über den Letzten-Cheat. Wurde Mini vergeben, klemmt
+  die Figur mit halbem Radius an den Arena-Rand, der
+  Test forderte aber den vollen Radius. Modus jetzt
+  mit Seed erzeugbar (`create(random)`), Test seedet
+  die Zündschnur und prüft den Randabstand mit der
+  echten Figurengröße. Spielverhalten unverändert.
+
 ## [0.19.6] – 2026-12-26
 
 ### Behoben
