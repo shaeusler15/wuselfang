@@ -35,8 +35,8 @@ import com.github.shaeusler15.wuselfang.core.Vec2
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val MODIFIER_INK = Color(0xFF3B2F2F)
-private val MODIFIER_MUTED = Color(0xFF5D5348)
+private val MODIFIER_INK = Color(0xFF2A1D16)
+private val MODIFIER_MUTED = Color(0xFF3D2B1E)
 private val MODIFIER_GREEN = Color(0xFF2E7D4F)
 private val MODIFIER_GREEN_BG = Color(0xFFEAF7E3)
 private val MODIFIER_BORDER = Color(0xFFE8DFCF)

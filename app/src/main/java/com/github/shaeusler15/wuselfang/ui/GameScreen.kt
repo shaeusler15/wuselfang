@@ -798,7 +798,7 @@ fun DashButton(
             text = if (ready) "💨" else ceil(remaining).toInt().toString(),
             fontSize = if (ready) 26.sp else 22.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFF3B2F2F)
+            color = Color(0xFF2A1D16)
         )
     }
 }
@@ -1311,7 +1311,7 @@ fun ArenaCanvas(
         val nameStyle = TextStyle(
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF3B2F2F)
+            color = Color(0xFF2A1D16)
         )
         val bangStyle = TextStyle(
             fontSize = 26.sp,
@@ -1688,7 +1688,7 @@ fun ArenaCanvas(
                 val badgeStyle = TextStyle(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF3B2F2F)
+                    color = Color(0xFF2A1D16)
                 )
                 val layouts = badges.map { (text, _) ->
                     measureCached(text, badgeStyle)
@@ -2249,21 +2249,21 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawObstacle(
             )
             // Kleines Gesicht, damit der Stein niedlich wirkt.
             drawCircle(
-                Color(0xFF3B2F2F), radiusPx * 0.055f,
+                Color(0xFF2A1D16), radiusPx * 0.055f,
                 Offset(
                     center.x - radiusPx * 0.18f,
                     center.y + radiusPx * 0.10f
                 )
             )
             drawCircle(
-                Color(0xFF3B2F2F), radiusPx * 0.055f,
+                Color(0xFF2A1D16), radiusPx * 0.055f,
                 Offset(
                     center.x + radiusPx * 0.18f,
                     center.y + radiusPx * 0.10f
                 )
             )
             drawArc(
-                color = Color(0xFF3B2F2F),
+                color = Color(0xFF2A1D16),
                 startAngle = 25f,
                 sweepAngle = 130f,
                 useCenter = false,
@@ -2977,7 +2977,7 @@ fun ResultScreen(
                 "Nächste Runde: ${nextMode.displayName}",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF5D5348)
+                color = Color(0xFF3D2B1E)
             )
         }
 
@@ -2988,7 +2988,7 @@ fun ResultScreen(
                 waitingText,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF5D5348)
+                color = Color(0xFF3D2B1E)
             )
         }
     }
@@ -3051,7 +3051,7 @@ private fun RankingRows(
                         Text(
                             text = player.detail,
                             fontSize = 14.sp,
-                            color = Color(0xFF5D5348)
+                            color = Color(0xFF3D2B1E)
                         )
                     }
                 }
@@ -3166,7 +3166,7 @@ fun LifetimeCelebration(
                 text = LifetimeLogic.format(shown),
                 fontSize = 40.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF3B2F2F)
+                color = Color(0xFF2A1D16)
             )
             Text(
                 text = if (earned > 0) {
@@ -3206,7 +3206,7 @@ fun SessionCard(session: SessionState) {
                 if (session.rounds == 1) "Runde" else "Runden",
             fontSize = 17.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFF3B2F2F)
+            color = Color(0xFF2A1D16)
         )
         session.ranking().take(6).forEachIndexed { index, totals ->
             Text(

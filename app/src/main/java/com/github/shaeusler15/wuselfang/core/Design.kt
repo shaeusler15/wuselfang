@@ -27,13 +27,13 @@ import kotlin.math.pow
  */
 object WarmPalette {
     /** Warme Tinte statt Schwarz/Grau. */
-    const val INK: Long = 0xFF3B2F2F
-    const val MUTED: Long = 0xFF6B5B4A
+    const val INK: Long = 0xFF2A1D16
+    const val MUTED: Long = 0xFF3D2B1E
 
     /** Creme-Hintergrund wie warmes Papier. */
     const val CREAM: Long = 0xFFFFF6E8
     const val CARD: Long = 0xFFFFFCF4
-    const val CARD_BORDER: Long = 0xFFF0DEC3
+    const val CARD_BORDER: Long = 0xFFC9A06B
 
     /** Wiesen-Grün: Hauptaktion (Los geht's). */
     const val MEADOW: Long = 0xFF43A85C
@@ -54,38 +54,36 @@ object WarmPalette {
     const val SKY_SOFT: Long = 0xFFDFF2FB
 
     /**
-     * Transparente Menü-Flächen (v0.14.0, Sweet Spot
-     * v0.17.0, Simon: gut durchsehen, Text immer lesbar):
-     * Karten/Tab-Leiste lassen den Raum durchscheinen,
-     * bleiben aber hell genug, dass auch die leisere
-     * MUTED-Schrift über der dunkelsten Stelle des
-     * Kinderzimmer-Panoramas >= 4.5 Kontrast hält
-     * (WCAG AA, ohne den hellen Schleier mitzuzählen).
-     * Gemessen am Asset (2048x973): dunkelster Pixel
-     * #130200, hellster #FEFAF9 – Karte 0.85 -> 4.52,
-     * Tab 0.85 -> 4.52 über dem dunkelsten Pixel.
-     * Darunter (z. B. 0.78) kippt MUTED auf ~3.9.
-     * Simon v0.17.4: Nur zwei Deckkraft-Werte für alle
-     * UI-Flächen der App – 0.85 Standard (Karten, Knöpfe,
-     * Chips, Tab-Leiste, Gruppen der Wusel-Seite mit
-     * Zufall/Dein Name/Persönlichkeit) und 0.96 deckend
-     * (Album-Karten, Rang-/Sprechblasen-Pillen, Joystick-
-     * Knopf); was schon voll deckend war, bleibt voll.
-     * Deko/Animationen sind ausgenommen. Hinweis: Weiß
-     * auf dem dunklen
-     * Knopf-Grün hält bei 0.85 über dem hellsten Pixel
-     * 3.81 (große fette Schrift, WCAG-AA-Großtext >= 3),
-     * über dem dunkelsten 6.4; Karten-Schrift bei 0.85
-     * hält MUTED 4.52, Album bei 0.96 deutlich mehr.
+     * Transparente Menü-Flächen: Simon v0.18.0 nach
+     * Sichtprüfung der Wusel-Seiten-Vorschau – nur noch
+     * zwei Deckkraft-Werte für alle UI-Flächen, 0.55
+     * Standard (Karten, Knöpfe, Chips, Tab-Leiste,
+     * Gruppen der Wusel-Seite mit Zufall/Dein Name/
+     * Persönlichkeit, noch offene Album-Challenges mit
+     * ❓) und 0.96 deckend (gesammelte Album-Karten,
+     * Tagesüberraschung, Rang-/Sprechblasen-Pillen,
+     * Joystick-Knopf); was schon voll deckend war,
+     * bleibt voll. Deko/Animationen ausgenommen.
+     * Lesbarkeit bei 0.55 ehrlich geprüft (dunkelster
+     * Panorama-Pixel #130200, hellster #FEFAF9): INK
+     * dafür abgedunkelt (0x2A1D16, 4.96 über dunkelstem
+     * Pixel auf Karte), MUTED ebenfalls (0x3D2B1E,
+     * 4.08 – über dem extremen Einzelpixel unter
+     * WCAG-AA 4.5 für Kleinschrift, über typischen
+     * Raumtönen darüber), Kartenrand dunkler/breiter,
+     * Knopfschrift mit Schatten. Weiß auf Knopf-Grün
+     * bei 0.55 über hellstem Pixel nur ~2.3, Schatten
+     * trägt die Lesbarkeit, große fette Schrift.
      * Kontrast per Test gegen dunkelste/hellste Stelle.
      */
-    const val SURFACE_ALPHA = 0.85f
+    const val SURFACE_ALPHA = 0.55f
     const val DENSE_SURFACE_ALPHA = 0.96f
     const val CARD_ALPHA = SURFACE_ALPHA
     const val TAB_BAR_ALPHA = SURFACE_ALPHA
     const val BUTTON_ALPHA = SURFACE_ALPHA
     const val WUSEL_GROUP_ALPHA = SURFACE_ALPHA
     const val ALBUM_CARD_ALPHA = DENSE_SURFACE_ALPHA
+    const val ALBUM_OPEN_ALPHA = SURFACE_ALPHA
 
     /** Dunkelster Pixel des Panoramas (gemessen, Test). */
     const val ROOM_DARKEST_WALL: Long = 0xFF130200

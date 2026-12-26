@@ -356,7 +356,7 @@ private fun ProfileHome(
                     text = "v${AppVersion.NAME}",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF5D5348)
+                    color = Color(0xFF3D2B1E)
                 )
             }
         )
@@ -470,7 +470,7 @@ private fun ProfileHome(
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF3B2F2F)
+                color = Color(0xFF2A1D16)
             )
         }
         Box(
@@ -613,7 +613,7 @@ private fun ProfileHome(
                     profile.name,
                     fontSize = if (compactHome) 15.sp else 17.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF3B2F2F),
+                    color = Color(0xFF2A1D16),
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -942,7 +942,7 @@ private fun FigureEditorScreen(
                     profile.name,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF3B2F2F)
+                    color = Color(0xFF2A1D16)
                 )
             } else {
                 OutlinedTextField(
@@ -1015,7 +1015,8 @@ SettingsGroup(
             )
         }
     }
-    Text(
+    InfoText(
+        "Nur Sprüche & Trick, nicht das Aussehen",
         "Die Persönlichkeit ändert nur Sprüche, " +
             "Lieblingstrick und Verhalten – dein " +
             "Aussehen unten bleibt genau so, wie du " +
@@ -1023,8 +1024,7 @@ SettingsGroup(
             "${profile.personality.trickName} – " +
             "lange streicheln oder hier antippen. " +
             "Drehen geht mit dem Finger auf der Vorschau.",
-        fontSize = 14.sp,
-        color = Color(0xFF5D5348)
+        "Persönlichkeit"
     )
 }
 SettingsGroup(
@@ -1267,7 +1267,7 @@ private fun GameSettingsScreen(
                 "Startwert für deine Lobby. Bots nimmst du dort dazu –\n" +
                     "auch allein gegen Bots kannst du losspielen.",
                 fontSize = 15.sp,
-                color = Color(0xFF5D5348)
+                color = Color(0xFF3D2B1E)
             )
 
             SettingsGroup(
@@ -1331,7 +1331,7 @@ private fun GameSettingsScreen(
                         "dazunehmen und losspielen.",
                     modifier = Modifier.padding(16.dp),
                     fontSize = 15.sp,
-                    color = Color(0xFF5D5348)
+                    color = Color(0xFF3D2B1E)
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -1434,7 +1434,7 @@ private fun SettingsScreen(
                 "Empfindlichkeit",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF3B2F2F)
+                color = Color(0xFF2A1D16)
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1574,17 +1574,17 @@ private fun SettingsScreen(
                     " – im Spiel über den Knopf oben " +
                     "neben der Kamera wechselbar.",
                 fontSize = 14.sp,
-                color = Color(0xFF5D5348)
+                color = Color(0xFF3D2B1E)
             )
-            Text(
+            InfoText(
+                "Kamera erklärt",
                 "Nah dran zoomt auf deinen Wusel wie bei " +
                     "slither.io – mit Minimap und Rand-Pfeilen. " +
                     "Schräg kippt die Arena wie eine Wiese: " +
                     "hinten kleiner, vorne größer. " +
                     "Jeder Spieler stellt es für sich ein, auch " +
                     "mitten im Spiel über den Kamera-Knopf unten.",
-                fontSize = 14.sp,
-                color = Color(0xFF5D5348)
+                "Kamera"
             )
         }
 
@@ -1599,7 +1599,7 @@ private fun SettingsScreen(
                 "Soundpaket",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF3B2F2F)
+                color = Color(0xFF2A1D16)
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1625,14 +1625,14 @@ private fun SettingsScreen(
                     )
                 }
             }
-            Text(
+            InfoText(
+                "Soundpakete erklärt",
                 "Echte Kinderstimmen: kurze echte Aufnahmen " +
                     "(hui, wow, hihihi) wie beim echten Fangen " +
                     "im Raum. Hui & Wow: synthetisierte " +
                     "Kinderstimmen. Klassisch: die alten Sounds. " +
                     "Tierisch: Miau, Wuff und Zwitschern.",
-                fontSize = 14.sp,
-                color = Color(0xFF5D5348)
+                "Soundpaket"
             )
             SettingsToggleRow(
                 title = "Sounds",
@@ -1759,7 +1759,7 @@ private fun SettingsScreen(
                             } else {
                                 FontWeight.Normal
                             },
-                            color = Color(0xFF3B2F2F),
+                            color = Color(0xFF2A1D16),
                             maxLines = 2
                         )
                     }
@@ -1811,7 +1811,8 @@ private fun SettingsScreen(
                 },
                 switchTag = "online_wusel_switch"
             )
-            Text(
+            InfoText(
+                "Nur dein WLAN, keine Daten nach außen",
                 "„Online“ heißt hier nur: App geöffnet im " +
                     "gleichen WLAN. Andere Wusel laufen dann " +
                     "klein auf deiner Home-Bühne herum – und " +
@@ -1822,8 +1823,7 @@ private fun SettingsScreen(
                     "kein Konto, keine Daten nach außen – " +
                     "nur dein WLAN. In Gäste-WLANs kann das " +
                     "blockiert sein, dann bleibt die Bühne leer.",
-                fontSize = 14.sp,
-                color = Color(0xFF5D5348)
+                "Online-Wusel"
             )
         }
 
@@ -1860,8 +1860,9 @@ private fun SettingsScreen(
                         .UPDATE_AVAILABLE
                 ) {
                     WarmButton(
-                        text = "Neue Version v$latest – " +
-                            "jetzt installieren ⬇️",
+                        text = com.github.shaeusler15.wuselfang
+                            .core.CompactLabels.install(
+                                rememberLargeText(), latest),
                         onClick = {
                             feedback?.play(SoundId.CLICK)
                             onOpenUpdate()
@@ -1871,9 +1872,13 @@ private fun SettingsScreen(
                 } else {
                     WarmButton(
                         text = if (checking) {
-                            "Ich schaue kurz nach … 🔍"
+                            com.github.shaeusler15.wuselfang.core
+                                .CompactLabels.checking(
+                                    rememberLargeText())
                         } else {
-                            "Auf neueste Version prüfen 🔄"
+                            com.github.shaeusler15.wuselfang.core
+                                .CompactLabels.update(
+                                    rememberLargeText())
                         },
                         onClick = {
                             if (!checking) {
@@ -1902,7 +1907,7 @@ private fun SettingsScreen(
                             .wuselfang.core.UpdateLogic
                             .manualMessage(state, latest),
                         fontSize = 15.sp,
-                        color = Color(0xFF3B2F2F)
+                        color = Color(0xFF2A1D16)
                     )
                 }
             }
@@ -1912,7 +1917,7 @@ private fun SettingsScreen(
         Text(
             "Wuselfang v${AppVersion.NAME} 🐾",
             fontSize = 14.sp,
-            color = Color(0xFF5D5348)
+            color = Color(0xFF3D2B1E)
         )
         }
     }
@@ -1939,7 +1944,7 @@ private fun BotCountStepper(count: Int, onCount: (Int) -> Unit) {
             count.toString(),
             fontSize = 26.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFF3B2F2F)
+            color = Color(0xFF2A1D16)
         )
         OutlinedButton(
             onClick = { onCount(Balance.clampTrainingBots(count + 1)) },
@@ -1954,7 +1959,7 @@ private fun BotCountStepper(count: Int, onCount: (Int) -> Unit) {
                 else -> "im Bot-Training"
             },
             fontSize = 15.sp,
-            color = Color(0xFF5D5348)
+            color = Color(0xFF3D2B1E)
         )
     }
 }

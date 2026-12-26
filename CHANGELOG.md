@@ -6,6 +6,26 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.0] – 2026-12-26
+
+### Geändert
+
+- Große Schrift/Anzeigegröße: lange Erklärtexte (Kamera,
+  Soundpakete, Online-Wusel, Persönlichkeit, lange
+  Gruppen-/Schalter-Beschreibungen) hinter ⓘ-Info-Icon
+  (48 dp, Dialog) statt Scrollwand; Texte bleiben erhalten.
+- Bei großer Schrift (fontScale > 1,15) oder schmaler
+  Anzeige (< 370 dp): gekürztes Wording, z. B. „Update“
+  statt „Auf neueste Version prüfen“, kompaktere Karten,
+  einzeilige Titel/Tab-Labels, Touch-Ziele ≥ 48 dp.
+- Deckkraft nach Simons Sichtprüfung: 85 % → 55 %
+  appweit (Karten, Knöpfe, Tab-Leiste, Wusel-Seite),
+  96 % bleibt (gesammelte Album-Karten, Pillen,
+  Joystick-Knopf), voll bleibt voll; noch offene
+  Album-Challenges (❓) wieder 55 % statt 96 %.
+  Textfarben abgedunkelt, Kartenrand dunkler/breiter,
+  Knopfschrift mit Schatten für Lesbarkeit bei 55 %.
+
 ## [0.17.5] – 2026-12-26
 
 ### Behoben

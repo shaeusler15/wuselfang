@@ -70,7 +70,7 @@ fun CountdownOverlay(remainingSeconds: Double, modifier: Modifier = Modifier) {
                 text = label,
                 fontSize = (if (step == 0) 54 else 72).sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (step == 0) Color(0xFF2E7D4F) else Color(0xFF3B2F2F),
+                color = if (step == 0) Color(0xFF2E7D4F) else Color(0xFF2A1D16),
                 modifier = Modifier.graphicsLayer {
                     scaleX = pop.toFloat()
                     scaleY = pop.toFloat()
@@ -279,7 +279,7 @@ fun RankPill(
                 },
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF3B2F2F)
+            color = Color(0xFF2A1D16)
         )
     }
 }

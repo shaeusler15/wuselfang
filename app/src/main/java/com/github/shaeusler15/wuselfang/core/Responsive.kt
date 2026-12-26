@@ -48,6 +48,10 @@ object ResponsiveLogic {
      * in der Kopfzeile, kleiner Flitz/Hinweis, Joystick-Fläche
      * unten maximal frei statt gestapelter Pillen.
      */
+    /** Große Schrift/Anzeige (v0.18.0): gekürztes Wording. */
+    fun largeText(widthDp: Int, fontScale: Float): Boolean =
+        widthDp < 370 || fontScale > 1.15f
+
     fun compactGameHud(
         widthDp: Int,
         heightDp: Int,
@@ -119,4 +123,14 @@ object ResponsiveLogic {
         }
         return minOf(byWidth, byHeight).coerceAtLeast(0)
     }
+}
+
+/** Gekürztes Wording bei großer Schrift (v0.18.0). */
+object CompactLabels {
+    fun update(large: Boolean) = if (large) "Update 🔄" else "Auf neueste Version prüfen 🔄"
+    fun checking(large: Boolean) = if (large) "Prüfe … 🔍" else "Ich schaue kurz nach … 🔍"
+    fun install(large: Boolean, latest: String?) =
+        if (large) "Installieren ⬇️" else "Neue Version v$latest – jetzt installieren ⬇️"
+    /** Lange Erklärtexte hinter ⓘ statt Scrollwand. */
+    fun needsInfo(text: String) = text.length > 90
 }

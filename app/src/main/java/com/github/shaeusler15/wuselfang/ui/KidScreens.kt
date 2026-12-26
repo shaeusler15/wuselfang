@@ -124,7 +124,7 @@ fun StickerAlbumScreen(
                                 "🎁 Tagesüberraschung",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF3B2F2F)
+                                color = Color(0xFF2A1D16)
                             )
                             val result = giftResult
                             when {
@@ -147,7 +147,7 @@ fun StickerAlbumScreen(
                                         "Heute wartet ein kleines " +
                                             "Geschenk auf dich!",
                                         fontSize = 15.sp,
-                                        color = Color(0xFF5D5348),
+                                        color = Color(0xFF3D2B1E),
                                         textAlign = TextAlign.Center
                                     )
                                     Button(
@@ -176,7 +176,7 @@ fun StickerAlbumScreen(
                                     "Heute schon geöffnet – morgen " +
                                         "wartet die nächste! 🌈",
                                     fontSize = 15.sp,
-                                    color = Color(0xFF5D5348),
+                                    color = Color(0xFF3D2B1E),
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -197,15 +197,19 @@ fun StickerAlbumScreen(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(18.dp))
                                         .background(
-                                            // Simon v0.17.4: Album-
-                                            // Karten 0.96 deckend,
-                                            // gesammelt wie offen;
-                                            // offen bleibt am ❓,
-                                            // Rand und Hinweis
-                                            // erkennbar.
+                                            // Simon v0.18.0:
+                                            // gesammelt 0.96,
+                                            // noch offen (❓)
+                                            // wieder niedrig
+                                            // 0.55 wie vorher.
                                             Color.White.copy(
-                                                alpha = WarmPalette
-                                                    .ALBUM_CARD_ALPHA
+                                                alpha = if (collected) {
+                                                    WarmPalette
+                                                        .ALBUM_CARD_ALPHA
+                                                } else {
+                                                    WarmPalette
+                                                        .ALBUM_OPEN_ALPHA
+                                                }
                                             )
                                         )
                                         .border(
@@ -241,7 +245,7 @@ fun StickerAlbumScreen(
                                         text = sticker.label,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF3B2F2F),
+                                        color = Color(0xFF2A1D16),
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
@@ -251,7 +255,7 @@ fun StickerAlbumScreen(
                                             sticker.hint
                                         },
                                         fontSize = 11.sp,
-                                        color = Color(0xFF5D5348),
+                                        color = Color(0xFF3D2B1E),
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -288,12 +292,12 @@ fun StickerAlbumScreen(
                                                 .ifBlank { "Wusel" },
                                             fontSize = 17.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF3B2F2F)
+                                            color = Color(0xFF2A1D16)
                                         )
                                         Text(
                                             text = weekLine(member),
                                             fontSize = 14.sp,
-                                            color = Color(0xFF5D5348)
+                                            color = Color(0xFF3D2B1E)
                                         )
                                     }
                                     Text(
@@ -308,7 +312,7 @@ fun StickerAlbumScreen(
                                 "Jede Runde und jeder Beitrag zählt – " +
                                     "ihr seid ein tolles Team! 💛",
                                 fontSize = 14.sp,
-                                color = Color(0xFF5D5348)
+                                color = Color(0xFF3D2B1E)
                             )
                         }
                     }

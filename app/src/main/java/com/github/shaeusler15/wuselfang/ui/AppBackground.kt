@@ -1117,7 +1117,7 @@ private fun DrawScope.drawPlayControlCorner(timeSec: Float) {
         val leverX = deskX + w * (0.13f + i * 0.20f)
         val tilt = sin(timeSec * 1.8f + i * 2f) * w * 0.02f
         drawLine(
-            color = Color(0xFF5D5348),
+            color = Color(0xFF3D2B1E),
             start = Offset(leverX, deskY + h * 0.20f),
             end = Offset(leverX + tilt, deskY + h * 0.10f),
             strokeWidth = 7f,

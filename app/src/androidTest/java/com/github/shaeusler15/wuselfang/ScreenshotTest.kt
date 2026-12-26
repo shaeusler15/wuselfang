@@ -47,6 +47,9 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import com.github.shaeusler15.wuselfang.ui.AppBackground
 import com.github.shaeusler15.wuselfang.ui.ProfileScreen
+import com.github.shaeusler15.wuselfang.ui.InfoText
+import com.github.shaeusler15.wuselfang.ui.SettingsGroup
+import com.github.shaeusler15.wuselfang.core.CompactLabels
 import com.github.shaeusler15.wuselfang.ui.RenderPlayer
 import com.github.shaeusler15.wuselfang.ui.RenderSnack
 import org.junit.Rule
@@ -138,6 +141,41 @@ class ScreenshotTest {
             composeRule.runOnIdle { current = entry }
             composeRule.mainClock.advanceTimeBy(600)
             save("home-karten-${entry.first}")
+        }
+    }
+
+    @Test
+    fun optionenGrosseUndKleineSchrift() {
+        // v0.18.0: Info-Icon statt Scrollwand, gekürztes
+        // Wording bei großer Schrift/Anzeige.
+        composeRule.mainClock.autoAdvance = false
+        var current by mutableStateOf(Triple("klein", 400 to 800, 1.0f))
+        composeRule.setContent {
+            val (_, size, fontScale) = current
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale)
+            ) {
+                Box(Modifier.size(size.first.dp, size.second.dp)) {
+                    Column {
+                        SettingsGroup(icon = "🔄", title = "Update",
+                            subtitle = "Installiert: v0.18.0") {
+                            Text(CompactLabels.update(fontScale > 1.15f))
+                            InfoText("Nur dein WLAN",
+                                "Langer Erklärtext hinter dem Info-Icon.",
+                                "Online-Wusel")
+                        }
+                    }
+                }
+            }
+        }
+        for (entry in listOf(
+            Triple("klein", 400 to 800, 1.0f),
+            Triple("gross", 320 to 560, 1.35f)
+        )) {
+            composeRule.runOnIdle { current = entry }
+            composeRule.mainClock.advanceTimeBy(600)
+            save("optionen-schrift-${entry.first}")
         }
     }
 
@@ -329,7 +367,9 @@ class ScreenshotTest {
         // Räume-Hintergrund (Panorama v0.17.0): EIN
         // Kinderzimmer, Tabs fahren per Parallax durch
         // die Bereiche Bett/Schrank/Regal/Konsole,
-        // transparente Karten/Tab-Leiste darüber. Alle
+        // transparente Karten/Tab-Leiste darüber (v0.18.0:
+        // 55 % Standard, Album gesammelt 96 %, offen 55 %;
+        // raum-figure/raum-album zeigen das). Alle
         // 4 Tabs + Übergänge in Handy-Größe, Home in
         // 4 Größen + OPA, Optionen quer/Foldable/OPA.
         composeRule.mainClock.autoAdvance = false

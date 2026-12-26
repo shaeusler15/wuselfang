@@ -559,15 +559,15 @@ private fun WuselfangApp() {
         primaryContainer = Color(0xFFE3F4DC),
         onPrimaryContainer = Color(0xFF2E7D4F),
         secondary = Color(0xFFFFB84D),
-        onSecondary = Color(0xFF3B2F2F),
+        onSecondary = Color(0xFF2A1D16),
         secondaryContainer = Color(0xFFFFE3C2),
         onSecondaryContainer = Color(0xFF6B5B4A),
         tertiary = Color(0xFFFF8FA3),
         background = Color(0xFFFFF6E8),
         surface = Color(0xFFFFFCF4),
         surfaceVariant = Color(0xFFFFF0DC),
-        onBackground = Color(0xFF3B2F2F),
-        onSurface = Color(0xFF3B2F2F),
+        onBackground = Color(0xFF2A1D16),
+        onSurface = Color(0xFF2A1D16),
         onSurfaceVariant = Color(0xFF6B5B4A),
         outline = Color(0xFFF0DEC3)
     )
@@ -1099,7 +1099,7 @@ private fun WuselfangApp() {
                     Text(
                         text = kidCelebration, fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF3B2F2F)
+                        color = Color(0xFF2A1D16)
                     )
                 }
             }
@@ -1112,7 +1112,7 @@ private fun WuselfangApp() {
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 136.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF3B2F2F))
+                        .background(Color(0xFF2A1D16))
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     Text(

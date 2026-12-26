@@ -23,7 +23,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,6 +127,15 @@ fun WarmButton(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = contentColor,
+                // 55%-Knopf (v0.18.0): Schatten trägt die
+                // Lesbarkeit über hellen Raumstellen.
+                style = TextStyle(
+                    shadow = Shadow(
+                        color = Color(0xFF1E3A28),
+                        offset = Offset(0f, 2f),
+                        blurRadius = 4f
+                    )
+                ),
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 softWrap = false,
@@ -149,7 +161,7 @@ fun WarmCardBox(
                 WarmCard.copy(alpha = WarmPalette.CARD_ALPHA)
             )
             .border(
-                1.5.dp, WarmBorder.copy(alpha = WarmPalette.SURFACE_ALPHA),
+                2.dp, WarmBorder.copy(alpha = WarmPalette.SURFACE_ALPHA),
                 RoundedCornerShape(28.dp)
             )
             .padding(18.dp)

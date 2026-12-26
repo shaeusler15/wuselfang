@@ -389,7 +389,7 @@ private fun GameHeader(
                         parentTimerText,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF3B2F2F)
+                        color = Color(0xFF2A1D16)
                     )
                 }
             }

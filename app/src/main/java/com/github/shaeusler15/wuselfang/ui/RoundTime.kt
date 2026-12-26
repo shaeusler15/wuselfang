@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Balance
 import kotlin.math.ceil
 
-private val INK = Color(0xFF3B2F2F)
+private val INK = Color(0xFF2A1D16)
 private val GREEN_DARK = Color(0xFF2E7D4F)
 private val GREEN_BG = Color(0xFFEAF7E3)
 private val RED = Color(0xFFE63946)
@@ -82,7 +82,7 @@ fun RoundDurationPicker(
             Text(
                 "oder frei:",
                 fontSize = 15.sp,
-                color = Color(0xFF5D5348)
+                color = Color(0xFF3D2B1E)
             )
             Text(
                 formatRoundDuration(roundSeconds),
@@ -103,13 +103,13 @@ fun RoundDurationPicker(
             Text(
                 formatRoundDuration(Balance.MIN_ROUND_SECONDS),
                 fontSize = 13.sp,
-                color = Color(0xFF5D5348)
+                color = Color(0xFF3D2B1E)
             )
             Box(modifier = Modifier.weight(1f))
             Text(
                 formatRoundDuration(Balance.MAX_ROUND_SECONDS),
                 fontSize = 13.sp,
-                color = Color(0xFF5D5348)
+                color = Color(0xFF3D2B1E)
             )
         }
     }

@@ -166,6 +166,17 @@ class ResponsiveTest {
     }
 
     @Test
+    fun `Grosse Schrift oder Anzeige kuerzt Wording`() {
+        assertTrue(ResponsiveLogic.largeText(320, 1.0f))
+        assertTrue(ResponsiveLogic.largeText(400, 1.35f))
+        assertFalse(ResponsiveLogic.largeText(400, 1.0f))
+        assertEquals("Update 🔄", CompactLabels.update(true))
+        assertTrue(CompactLabels.update(false).contains("Version"))
+        assertTrue(CompactLabels.needsInfo("x".repeat(91)))
+        assertFalse(CompactLabels.needsInfo("kurz"))
+    }
+
+    @Test
     fun `Arena bleibt bei niedrigen Fenstern spielbar`() {
         // Niedriges Hochformat: Kopfzeile + Daumenzone
         // bleiben frei, Arena schrumpft statt zu überlappen.

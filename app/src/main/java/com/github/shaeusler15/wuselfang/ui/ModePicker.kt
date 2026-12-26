@@ -36,7 +36,7 @@ fun ModePicker(
         Text(
             text = selected.description,
             fontSize = 14.sp,
-            color = Color(0xFF5D5348)
+            color = Color(0xFF3D2B1E)
         )
     }
 }

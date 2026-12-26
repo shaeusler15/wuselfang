@@ -184,7 +184,7 @@ fun OnlineWuselLayer(
                             text = spoken.second,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF3B2F2F),
+                            color = Color(0xFF2A1D16),
                             maxLines = 2,
                             modifier = Modifier.widthIn(max = 150.dp)
                         )
@@ -239,7 +239,7 @@ fun OnlineWuselLayer(
                             text = npc.name,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF3B2F2F),
+                            color = Color(0xFF2A1D16),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -268,7 +268,7 @@ fun OnlineWuselLayer(
                     text = "+$overflow 🐾",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF3B2F2F)
+                    color = Color(0xFF2A1D16)
                 )
             }
         }
@@ -303,7 +303,7 @@ fun OnlineWuselStatusPill(
             },
             fontSize = if (compact) 11.sp else 12.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF5D5348),
+            color = Color(0xFF3D2B1E),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis

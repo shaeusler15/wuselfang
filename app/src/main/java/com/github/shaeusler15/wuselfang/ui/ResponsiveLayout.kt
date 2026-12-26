@@ -63,7 +63,7 @@ fun AppHeader(
                 Text(
                     subtitle,
                     fontSize = 14.sp,
-                    color = Color(0xFF5D5348),
+                    color = Color(0xFF3D2B1E),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

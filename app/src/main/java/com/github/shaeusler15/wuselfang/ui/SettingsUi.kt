@@ -23,6 +23,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.CompactLabels
 import com.github.shaeusler15.wuselfang.core.ResponsiveLogic
 import com.github.shaeusler15.wuselfang.core.WarmPalette
 
@@ -67,6 +77,43 @@ private fun iconBackground(icon: String): Color = when (icon) {
     else -> WarmPeachSoft
 }
 
+/** Großer-Text-Modus der aktuellen Anzeige (v0.18.0). */
+@Composable
+fun rememberLargeText(): Boolean = ResponsiveLogic.largeText(
+    LocalConfiguration.current.screenWidthDp,
+    LocalDensity.current.fontScale
+)
+
+/** ⓘ-Knopf (48 dp): langer Text erst auf Tap (v0.18.0). */
+@Composable
+fun InfoIconButton(title: String, text: String) {
+    var open by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier.size(48.dp).clip(CircleShape)
+            .clickable { open = true }
+            .semantics { contentDescription = "Info: $title" },
+        contentAlignment = Alignment.Center
+    ) { Text("ⓘ", fontSize = 24.sp, color = GREEN_DARK) }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = { open = false }) { Text("OK") }
+        }
+    )
+}
+
+/** Kurzer Text + ⓘ mit vollem Text, statt Scrollwand. */
+@Composable
+fun InfoText(short: String, full: String, title: String = "Info") {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(short, fontSize = 14.sp, color = MUTED,
+            modifier = Modifier.weight(1f))
+        InfoIconButton(title, full)
+    }
+}
+
 /** Gruppen-Karte mit Icon + Titel, Inhalt darunter. */
 @Composable
 fun SettingsGroup(
@@ -82,8 +129,8 @@ fun SettingsGroup(
             .clip(RoundedCornerShape(28.dp))
             .background(WarmCard.copy(alpha = alpha))
             .border(1.5.dp, CARD_BORDER, RoundedCornerShape(28.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(if (rememberLargeText()) 12.dp else 18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (rememberLargeText()) 8.dp else 14.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -100,12 +147,17 @@ fun SettingsGroup(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    title, fontSize = 19.sp,
+                    title, fontSize = 19.sp, maxLines = 1,
                     fontWeight = FontWeight.ExtraBold, color = INK
                 )
-                if (subtitle != null) {
+                if (subtitle != null &&
+                    !CompactLabels.needsInfo(subtitle)) {
                     Text(subtitle, fontSize = 14.sp, color = MUTED)
                 }
+            }
+            if (subtitle != null &&
+                CompactLabels.needsInfo(subtitle)) {
+                InfoIconButton(title, subtitle)
             }
         }
         content()
@@ -147,7 +199,7 @@ fun SettingsNavRow(
                 title, fontSize = 18.sp,
                 fontWeight = FontWeight.Bold, color = INK
             )
-            Text(value, fontSize = 14.sp, color = MUTED)
+            Text(value, fontSize = 14.sp, color = MUTED, maxLines = 1)
         }
         Text(
             "›", fontSize = 28.sp, fontWeight = FontWeight.Bold,
@@ -175,7 +227,12 @@ fun SettingsToggleRow(
                 title, fontSize = 17.sp,
                 fontWeight = FontWeight.Bold, color = INK
             )
-            Text(subtitle, fontSize = 14.sp, color = MUTED)
+            if (!CompactLabels.needsInfo(subtitle)) {
+                Text(subtitle, fontSize = 14.sp, color = MUTED)
+            }
+        }
+        if (CompactLabels.needsInfo(subtitle)) {
+            InfoIconButton(title, subtitle)
         }
         Switch(
             checked = checked,
