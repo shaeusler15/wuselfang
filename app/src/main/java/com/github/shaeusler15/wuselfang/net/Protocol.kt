@@ -40,9 +40,15 @@ import java.util.Locale
  * fehlende/kaputte Werte. Unbekannte EVENT-Arten werden
  * ignoriert (null).
  *
- * Client -> Host: HELLO, INPUT, BYE
+ * Client -> Host: HELLO, INPUT, BYE, PING
  * Host -> Client: WELCOME, LOBBY, START, SNAP, EVENT, END, TOLOBBY,
- *                 ERROR, HOSTBYE
+ *                 ERROR, HOSTBYE, PONG
+ *
+ * Ping (v0.18.4): Client sendet 1x/s PING mit laufender
+ * Nummer und seiner zuletzt gemessenen Laufzeit, Host
+ * antwortet sofort PONG mit gleicher Nummer. Alter Host
+ * ignoriert PING (unbekannte Zeile), alter Client sendet
+ * nie PING – Anzeige bleibt dann „⚪ – ms“.
  */
 object Protocol {
     const val VERSION = 1
@@ -159,7 +165,9 @@ object Protocol {
          */
         val name: String? = null,
         val figure: FigureConfig? = null,
-        val isBot: Boolean = false
+        val isBot: Boolean = false,
+        /** Versteinert-Zähler (v0.18.4, alter Host: 0). */
+        val freezes: Int = 0
     )
 
     sealed interface Message {
@@ -171,6 +179,17 @@ object Protocol {
         ) : Message
         data class Input(val x: Double, val y: Double, val dash: Boolean) : Message
         data object Bye : Message
+
+        /**
+         * Ping-Messung Client -> Host (v0.18.4): [seq] laufende
+         * Nummer, [lastRttMs] zuletzt gemessene Laufzeit des
+         * Clients (-1 = noch keine), damit der Host den
+         * langsamsten Client anzeigen kann.
+         */
+        data class Ping(val seq: Long, val lastRttMs: Int = -1) : Message
+
+        /** Host antwortet sofort mit gleicher [seq]. */
+        data class Pong(val seq: Long) : Message
 
         data class Welcome(val playerId: Int, val roomCode: String) : Message
         data class Lobby(
@@ -216,7 +235,12 @@ object Protocol {
         data class Snap(val snapshot: Snapshot) : Message
 
         /** Fang/Infektion/Versteinern; Effekt kommt aus den Spielerdaten. */
-        data class Caught(val catcherId: Int, val caughtId: Int) : Message
+        data class Caught(
+            val catcherId: Int,
+            val caughtId: Int,
+            /** Versteinern (v0.18.4, optional ans Ende). */
+            val frozen: Boolean = false
+        ) : Message
 
         /** Versteinerter befreit (alter Client ignoriert die Zeile). */
         data class Freed(val rescuerId: Int, val freedId: Int) : Message
@@ -293,6 +317,11 @@ object Protocol {
 
         Message.Bye -> "BYE"
 
+        is Message.Ping ->
+            "PING|${message.seq}|${message.lastRttMs.coerceIn(-1, 9999)}"
+
+        is Message.Pong -> "PONG|${message.seq}"
+
         is Message.Welcome -> "WELCOME|${message.playerId}|${b64(message.roomCode)}"
 
         is Message.Lobby -> buildString {
@@ -350,7 +379,9 @@ object Protocol {
             append('|').append(encodeSnacks(s.snacks))
         }
 
-        is Message.Caught -> "EVENT|CAUGHT|${message.catcherId}|${message.caughtId}"
+        is Message.Caught -> "EVENT|CAUGHT|${message.catcherId}|" +
+            "${message.caughtId}" +
+            if (message.frozen) "|FROZEN" else ""
 
         is Message.Freed -> "EVENT|FREED|${message.rescuerId}|${message.freedId}"
 
@@ -427,6 +458,21 @@ object Protocol {
                 }
 
                 "BYE" -> Message.Bye
+
+                "PING" -> {
+                    if (parts.size < 2) return null
+                    Message.Ping(
+                        seq = parts[1].toLongOrNull() ?: return null,
+                        // Feld 2 optional: alter Client ohne Wert.
+                        lastRttMs = parts.getOrNull(2)?.toIntOrNull()
+                            ?.coerceIn(-1, 9999) ?: -1
+                    )
+                }
+
+                "PONG" -> {
+                    if (parts.size < 2) return null
+                    Message.Pong(parts[1].toLongOrNull() ?: return null)
+                }
 
                 "WELCOME" -> {
                     if (parts.size < 3) return null
@@ -584,7 +630,10 @@ object Protocol {
                 "EVENT" -> {
                     if (parts.size < 4) return null
                     when (parts[1]) {
-                        "CAUGHT" -> Message.Caught(parts[2].toInt(), parts[3].toInt())
+                        "CAUGHT" -> Message.Caught(
+                            parts[2].toInt(), parts[3].toInt(),
+                            frozen = parts.getOrNull(4) == "FROZEN"
+                        )
                         "FREED" -> Message.Freed(parts[2].toInt(), parts[3].toInt())
                         "CROWN" -> Message.CrownStolen(parts[2].toInt(), parts[3].toInt())
                         "BOMB" -> Message.BombPassed(parts[2].toInt(), parts[3].toInt())
@@ -813,7 +862,9 @@ object Protocol {
         // Identität hinten dran: alter Client ignoriert sie.
         entry.name?.let { b64(it) } ?: "-",
         entry.figure?.let { encodeFigure(it) } ?: "-",
-        if (entry.isBot) "1" else "0"
+        if (entry.isBot) "1" else "0",
+        // Hinten dran: alter Client ignoriert das Feld.
+        entry.freezes.toString()
     ).joinToString(",")
 
     private fun decodeRanking(text: String): List<RankEntry>? {
@@ -841,7 +892,9 @@ object Protocol {
                 figure = f.getOrNull(14)
                     ?.takeIf { it != "-" }
                     ?.let { decodeFigure(it) },
-                isBot = f.getOrNull(15) == "1"
+                isBot = f.getOrNull(15) == "1",
+                freezes = f.getOrNull(16)?.toIntOrNull()
+                    ?.coerceAtLeast(0) ?: 0
             )
         }
     }

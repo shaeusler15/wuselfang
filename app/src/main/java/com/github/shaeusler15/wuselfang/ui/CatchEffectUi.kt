@@ -33,7 +33,9 @@ import com.github.shaeusler15.wuselfang.core.EffectParticle
 import com.github.shaeusler15.wuselfang.core.ParticleShape
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.core.catchEffectDurationSeconds
+import com.github.shaeusler15.wuselfang.core.STONE_FREEZE_DURATION_SECONDS
 import com.github.shaeusler15.wuselfang.core.catchEffectFrame
+import com.github.shaeusler15.wuselfang.core.stoneFreezeFrame
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -49,10 +51,16 @@ data class ActiveCatchEffect(
     /** Startzeit auf der Effekt-Uhr der jeweiligen Ansicht. */
     val startSeconds: Double,
     val particleCount: Int = CATCH_EFFECT_PARTICLES,
-    val targetId: Int = -1
+    val targetId: Int = -1,
+    /** Versteinern: Stein-Animation statt Fang-Effekt. */
+    val stoneFreeze: Boolean = false
 ) {
     val durationSeconds: Double
-        get() = catchEffectDurationSeconds(effect.emojiIndex)
+        get() = if (stoneFreeze) {
+            STONE_FREEZE_DURATION_SECONDS
+        } else {
+            catchEffectDurationSeconds(effect.emojiIndex)
+        }
 
     fun progress(nowSeconds: Double): Double =
         (nowSeconds - startSeconds) / durationSeconds
@@ -60,7 +68,13 @@ data class ActiveCatchEffect(
     fun isDone(nowSeconds: Double): Boolean = progress(nowSeconds) >= 1.0
 
     fun frame(nowSeconds: Double): EffectFrame =
-        catchEffectFrame(effect.emojiIndex, progress(nowSeconds), particleCount)
+        if (stoneFreeze) {
+            stoneFreezeFrame(progress(nowSeconds))
+        } else {
+            catchEffectFrame(
+                effect.emojiIndex, progress(nowSeconds), particleCount
+            )
+        }
 }
 
 /** Alle laufenden Effekte (Emojis + Formen) über die Arena zeichnen. */

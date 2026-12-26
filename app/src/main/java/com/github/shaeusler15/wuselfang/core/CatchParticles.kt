@@ -525,6 +525,86 @@ private fun powFrame(t: Double): EffectFrame {
     return EffectFrame(particles, squash = squash)
 }
 
+/** Dauer der Versteinern-Animation (Zucken + Steinwerdung). */
+const val STONE_FREEZE_DURATION_SECONDS = 1.5
+
+/**
+ * Versteinern (Simon, v0.18.4): emotionaler statt nur grau
+ * werden. Die Figur zuckt erst zusammen (Squash + kurzes
+ * seitliches Zucken, abklingend), ein grauer Stein-Schleier
+ * legt sich darüber und bleibt bis zum Ende, Steinbrocken/
+ * Staub fallen zu Boden, Riss-Linien wachsen, 🗿 poppt über
+ * der Figur. Reine Funktion, per Unit-Test prüfbar.
+ */
+fun stoneFreezeFrame(progress: Double): EffectFrame {
+    if (progress < 0.0 || progress >= 1.0) return EffectFrame()
+    val t = progress
+    val alpha = fade(t)
+    val particles = mutableListOf<EffectParticle>()
+    // 🗿 poppt über der Figur und bleibt als Zeichen stehen.
+    particles += text(
+        "🗿", 0.0, -1.65,
+        alpha, 0.7 + pop((t / 0.35).coerceAtMost(1.0)) * 0.55,
+        sin(t * 9.0) * (1.0 - t) * 6.0
+    )
+    // Stein-Ring schließt sich um die Figur (Erstarrung).
+    val close = easeOut((t / 0.55).coerceAtMost(1.0))
+    particles += EffectParticle(
+        shape = ParticleShape.RING,
+        offset = Vec2.ZERO, alpha = alpha * 0.75,
+        scale = 2.0 - close * 0.75, colorArgb = 0xFF8D8D8D,
+        strokeFactor = 0.14
+    )
+    // Riss-Linien wachsen von der Mitte nach außen.
+    for (i in 0 until 5) {
+        val angle = i * GOLDEN_ANGLE + 0.5
+        val len = (0.45 + close * 0.95) * (0.8 + (i % 3) * 0.18)
+        particles += EffectParticle(
+            shape = ParticleShape.LINE,
+            offset = Vec2(cos(angle) * 0.35, sin(angle) * 0.35),
+            endOffset = Vec2(cos(angle) * len, sin(angle) * len),
+            alpha = alpha * 0.85, colorArgb = 0xFF616161,
+            strokeFactor = 0.07
+        )
+    }
+    // Steinbrocken + Staub fallen herunter und bleiben liegen.
+    for (i in 0 until 9) {
+        val local = (t * 1.5 + i * 0.06).coerceAtMost(1.0)
+        val x = (i % 5 - 2) * 0.55 + sin(i * 2.7) * 0.22
+        val y = -1.1 + local * local * 2.05
+        particles += EffectParticle(
+            shape = if (i % 3 == 0) {
+                ParticleShape.RECT
+            } else {
+                ParticleShape.CIRCLE
+            },
+            offset = Vec2(x, y),
+            alpha = alpha * (1.0 - local * 0.35),
+            scale = 0.13 + (i % 3) * 0.05,
+            rotationDeg = local * 220.0 + i * 40.0,
+            colorArgb = if (i % 2 == 0) 0xFF9E9E9E else 0xFFBDBDBD
+        )
+    }
+    // Staubwölkchen am Sockel.
+    for (i in 0 until 3) {
+        particles += text(
+            "💨", (i - 1) * 0.95, 0.92,
+            alpha * (0.35 + close * 0.45), 0.62 + close * 0.3
+        )
+    }
+    // Zusammenzucken: erst stark gedrückt, dann abklingendes
+    // Zittern, am Ende starr (Squash zurück auf 1, kein Wackeln).
+    val flinch = sin((t.coerceAtMost(0.42) / 0.42) * PI)
+    val tremble = sin(t * 46.0) * (1.0 - t) * (1.0 - t) * 0.09
+    return EffectFrame(
+        particles,
+        squash = 1.0 - flinch * 0.16,
+        shakeX = tremble,
+        overlayArgb = 0xFF9E9E9E,
+        overlayAlpha = close * 0.42 * (1.0 - t * 0.35)
+    )
+}
+
 /**
  * 💣 Bombe: fällt auf die Figur, Zündschnur funkt, dann Explosion
  * mit Lichtblitz, Druckwelle, Feuer/Rauch und wackelnder Figur.

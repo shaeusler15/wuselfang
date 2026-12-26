@@ -354,10 +354,26 @@ class FeedbackPlayer(private val context: Context) {
         when (event) {
             is GameEvent.Caught -> {
                 val own = event.catcherId == ownId || event.caughtId == ownId
-                playCatchEffect(actorEffectIndex, if (own) 1.0 else 0.35)
-                when {
-                    event.caughtId == ownId -> vibrate(Haptics.CAUGHT_SELF)
-                    event.catcherId == ownId -> vibrate(Haptics.CAUGHT_OTHER)
+                if (event.frozen) {
+                    // Versteinern: eigener weicher Stein-Sound
+                    // statt Fang-Effekt (Simon, v0.18.4).
+                    play(SoundId.FROZEN, if (own) 1.0 else 0.4)
+                    when {
+                        event.caughtId == ownId ->
+                            vibrate(Haptics.FROZEN)
+                        event.catcherId == ownId ->
+                            vibrate(Haptics.CAUGHT_OTHER)
+                    }
+                } else {
+                    playCatchEffect(
+                        actorEffectIndex, if (own) 1.0 else 0.35
+                    )
+                    when {
+                        event.caughtId == ownId ->
+                            vibrate(Haptics.CAUGHT_SELF)
+                        event.catcherId == ownId ->
+                            vibrate(Haptics.CAUGHT_OTHER)
+                    }
                 }
             }
 

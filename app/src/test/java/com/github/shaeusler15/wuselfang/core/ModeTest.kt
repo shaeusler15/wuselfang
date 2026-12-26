@@ -142,6 +142,13 @@ class ModeTest {
         touch(game, catcher, runner)
 
         assertEquals(Role.FROZEN, runner.role)
+        // Eigenes Ereignis für Stein-Animation/Sound.
+        assertTrue(game.drainEvents().any {
+            it is GameEvent.Caught && it.frozen &&
+                it.caughtId == runner.id
+        })
+        // Statistik (Simon, v0.18.4): eigener Zähler.
+        assertEquals(1, catcher.freezes)
         assertTrue(catcher.score >= 15.0)
         assertTrue("Fänger-Schrecksekunde", catcher.isSlowed(game.time))
 
@@ -199,6 +206,7 @@ class ModeTest {
         }
         assertEquals(GamePhase.FINISHED, game.phase)
         assertEquals(EndReason.ALL_FROZEN, game.endReason)
+        assertEquals(2, catcher.freezes)
         // 2x Versteinern (30) + Bonus (30).
         assertTrue(catcher.score >= 60.0)
     }

@@ -35,6 +35,7 @@ import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Obstacle
 import com.github.shaeusler15.wuselfang.core.ObstacleKind
+import com.github.shaeusler15.wuselfang.core.OwnWuselVisibility
 import com.github.shaeusler15.wuselfang.core.Role
 import com.github.shaeusler15.wuselfang.core.SafeIsland
 import com.github.shaeusler15.wuselfang.core.ThreeDCamera
@@ -330,13 +331,14 @@ private fun DrawScope.drawGroundRing(
 private fun DrawScope.shadowAt(
     camera: ThreeDCamera,
     pos: Vec2,
-    radiusWorld: Double
+    radiusWorld: Double,
+    alpha: Float = 1f
 ) {
     val center = camera.project(Vec3(pos.x, pos.y, 0.0))
     if (!center.visible) return
     val rx = (radiusWorld * center.scale).toFloat()
     drawOval(
-        color = Color.Black.copy(alpha = 0.20f),
+        color = Color.Black.copy(alpha = 0.20f * alpha),
         topLeft = Offset(
             center.screen.x.toFloat() - rx,
             center.screen.y.toFloat() - rx * 0.28f
@@ -544,7 +546,14 @@ private fun DrawScope.drawPlayer3D(
     density: Float,
     textMeasurer: TextMeasurer
 ) {
-    shadowAt(camera, player.pos, Balance.PLAYER_RADIUS * 1.05)
+    // Eigener Wusel normal deckend, andere etwas
+    // durchscheinender (Simon, 2026-12-26); Name und
+    // Rollen-Zeichen unten bleiben voll deckend.
+    val figureAlpha = OwnWuselVisibility.alphaFor(isOwn)
+    shadowAt(
+        camera, player.pos, Balance.PLAYER_RADIUS * 1.05,
+        alpha = figureAlpha
+    )
     val hop = if (player.vel.length > 1.0) {
         kotlin.math.abs(sin(time * 10.0 + player.id)) * 0.7
     } else {
@@ -564,11 +573,11 @@ private fun DrawScope.drawPlayer3D(
     )
     val r = (Balance.PLAYER_RADIUS * scale).toFloat()
         .coerceAtLeast(4f)
-    val bodyColor = if (player.role == Role.FROZEN) {
+    val bodyColor = (if (player.role == Role.FROZEN) {
         Color(0xFFB0BEC5)
     } else {
         Color(player.figure.bodyColorArgb)
-    }
+    }).copy(alpha = figureAlpha)
 
     // Füßchen (v0.15.0): zwei kleine Ovale am Boden.
     for (side in listOf(-1f, 1f)) {
@@ -618,7 +627,10 @@ private fun DrawScope.drawPlayer3D(
                     Offset(center.x + side * r * 0.3f, center.y - r * 0.9f),
                     tip, strokeWidth = r * 0.09f
                 )
-                drawCircle(Color(0xFFFFD93D), r * 0.16f, tip)
+                drawCircle(
+                    Color(0xFFFFD93D).copy(alpha = figureAlpha),
+                    r * 0.16f, tip
+                )
             }
         }
         Ears.NONE -> Unit
@@ -627,24 +639,24 @@ private fun DrawScope.drawPlayer3D(
     // Körper als schattierte Kugel + Bauch + Glanz.
     drawCircle(bodyColor, r, center)
     drawCircle(
-        Color.White.copy(alpha = 0.35f), r * 0.62f,
+        Color.White.copy(alpha = 0.35f * figureAlpha), r * 0.62f,
         Offset(center.x, center.y + r * 0.28f)
     )
     drawCircle(
-        Color.White.copy(alpha = 0.55f), r * 0.30f,
+        Color.White.copy(alpha = 0.55f * figureAlpha), r * 0.30f,
         Offset(center.x - r * 0.35f, center.y - r * 0.42f)
     )
     // Wangen (v0.15.0).
     for (side in listOf(-1f, 1f)) {
         drawCircle(
-            Color(0xFFFF9E9E).copy(alpha = 0.75f), r * 0.16f,
+            Color(0xFFFF9E9E).copy(alpha = 0.75f * figureAlpha), r * 0.16f,
             Offset(center.x + side * r * 0.58f, center.y + r * 0.08f)
         )
     }
     // Fänger-Schal.
     if (player.role == Role.CATCHER) {
         drawArc(
-            color = Color(0xFFE63946),
+            color = Color(0xFFE63946).copy(alpha = figureAlpha),
             startAngle = 15f, sweepAngle = 150f,
             useCenter = false,
             topLeft = Offset(center.x - r, center.y - r * 0.55f),
@@ -655,11 +667,11 @@ private fun DrawScope.drawPlayer3D(
     // Augen + Mund (Billboard-Gesicht zur Kamera).
     for (side in listOf(-1f, 1f)) {
         drawCircle(
-            Color(0xFF3B2F2F), r * 0.145f,
+            Color(0xFF3B2F2F).copy(alpha = figureAlpha), r * 0.145f,
             Offset(center.x + side * r * 0.34f, center.y - r * 0.12f)
         )
         drawCircle(
-            Color.White, r * 0.055f,
+            Color.White.copy(alpha = figureAlpha), r * 0.055f,
             Offset(
                 center.x + side * r * 0.34f - r * 0.03f,
                 center.y - r * 0.17f
@@ -667,7 +679,7 @@ private fun DrawScope.drawPlayer3D(
         )
     }
     drawArc(
-        color = Color(0xFF3B2F2F),
+        color = Color(0xFF3B2F2F).copy(alpha = figureAlpha),
         startAngle = 25f, sweepAngle = 130f,
         useCenter = false,
         topLeft = Offset(center.x - r * 0.34f, center.y - r * 0.05f),
@@ -731,7 +743,7 @@ private fun DrawScope.drawPlayer3D(
     }
     val nameLayout = textMeasurer.measure(
         AnnotatedString(
-            if (isOwn) "⭐ ${player.name}" else player.name
+            player.name
         ),
         TextStyle(
             fontSize = 13.sp, fontWeight = FontWeight.Bold,

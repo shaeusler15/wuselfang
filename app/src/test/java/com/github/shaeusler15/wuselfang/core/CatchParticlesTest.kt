@@ -241,4 +241,33 @@ class CatchParticlesTest {
         }
         assertTrue(roster.map { it.catchEffect }.toSet().size >= 6)
     }
+
+    @Test
+    fun `Versteinern zuckt zusammen und wird Stein`() {
+        assertTrue(stoneFreezeFrame(-0.1).particles.isEmpty())
+        assertTrue(stoneFreezeFrame(1.0).particles.isEmpty())
+        // Zucken früh: gedrückt + seitliches Zittern.
+        val flinch = stoneFreezeFrame(0.21)
+        assertTrue("Squash beim Zucken", flinch.squash < 0.9)
+        val shakes = listOf(0.08, 0.14, 0.2, 0.27, 0.34)
+            .map { abs(stoneFreezeFrame(it).shakeX) }
+        assertTrue("Zittern vorhanden", shakes.max() > 0.02)
+        // Spät starr: kein Wackeln mehr, Squash zurück.
+        val stiff = stoneFreezeFrame(0.95)
+        assertTrue(abs(stiff.shakeX) < 0.01)
+        assertTrue(stiff.squash > 0.98)
+        // Stein-Schleier wächst, 🗿 + Staub sichtbar.
+        assertTrue(
+            stoneFreezeFrame(0.6).overlayAlpha >
+                stoneFreezeFrame(0.1).overlayAlpha
+        )
+        val mid = stoneFreezeFrame(0.5)
+        assertTrue(mid.particles.any { it.text == "🗿" })
+        assertTrue(mid.particles.any { it.text == "💨" })
+        assertTrue(mid.particles.any {
+            it.shape == ParticleShape.RING
+        })
+        assertTrue(mid.particles.all { it.alpha in 0.0..1.0 })
+        assertTrue(STONE_FREEZE_DURATION_SECONDS in 1.2..1.8)
+    }
 }

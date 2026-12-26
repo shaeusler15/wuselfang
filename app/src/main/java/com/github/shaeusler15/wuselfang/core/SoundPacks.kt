@@ -109,6 +109,17 @@ private fun habDich(base: Double = 500.0) = listOf(
  * Geräten nicht nervt.
  */
 val KIDS_VOICE_EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
+    // Versteinern: erschrockenes „Oh!“ sackt ab + weiches
+    // Stein-Knocken darunter (nicht schrill, Simon v0.18.4).
+    SoundId.FROZEN to SoundDef(
+        "Oh! Versteinert (Stimme)",
+        listOf(
+            voice(620.0, 0.0, 0.34, Vowel.O, 0.56, 380.0),
+            noise(380.0, 0.08, 0.30, 0.18, 160.0),
+            voice(420.0, 0.30, 0.30, Vowel.U, 0.42, 300.0)
+        ),
+        minIntervalSeconds = 0.35
+    ),
     SoundId.FREED to SoundDef("Frei! (Stimme)", juhu(480.0)),
     SoundId.CROWN to SoundDef("Krone! (Stimme)", wow(560.0) +
         voice(760.0, 0.42, 0.30, Vowel.A, 0.60, 920.0)),
@@ -286,6 +297,11 @@ private fun quak(base: Double = 220.0) = listOf(
 )
 
 val ANIMAL_EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
+    SoundId.FROZEN to SoundDef(
+        "Miau-oh Stein",
+        miau(520.0) + listOf(noise(340.0, 0.10, 0.28, 0.16, 150.0)),
+        minIntervalSeconds = 0.35
+    ),
     SoundId.FREED to SoundDef("Miau frei", miau()),
     SoundId.CROWN to SoundDef("Wuff-Wuff Krone", wuff(340.0)),
     SoundId.BOMB_PASS to SoundDef(

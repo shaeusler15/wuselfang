@@ -333,6 +333,44 @@ class MultiplayerIntegrationTest {
     }
 
     @Test
+    fun `Versteinern Abbruch Client kommt zurueck und bewegt sich`() {
+        // Simon 2026-12-26, Pixel 7, zu viert Versteinern:
+        // Screen wie eingefroren, kein Verbindungshinweis.
+        // Halboffene TCP-Verbindung + kein Read-Timeout.
+        val (host, port) = startHost()
+        host.setBotCount(0)
+        host.setRoundSeconds(120)
+        host.setMode(GameModeType.FREEZE)
+        val anna = connectClient(port, "Anna")
+        val ben = connectClient(port, "Ben", 0xFFFF8FA3)
+        val cara = connectClient(port, "Cara", 0xFF8FA3FF)
+        waitUntil("Lobby zu viert") { host.state.players.size == 4 }
+        host.startRound()
+        waitUntil("Alle laufen") {
+            listOf(anna, ben, cara).all {
+                it.state.phase == NetPhase.RUNNING &&
+                    (it.state.snapshot?.players?.size ?: 0) == 4
+            }
+        }
+        host.dropClientConnectionForTest(ben.state.ownId)
+        waitUntil("Ben zurueck in Versteinern-Runde", 15_000) {
+            ben.state.phase == NetPhase.RUNNING &&
+                (ben.state.snapshot?.players?.size ?: 0) == 4 &&
+                host.state.phase == NetPhase.RUNNING
+        }
+        fun benPos(): Vec2 {
+            val own = ben.state.snapshot!!.players
+                .first { it.id == ben.state.ownId }
+            return Vec2(own.x, own.y)
+        }
+        val start = benPos()
+        repeat(20) { ben.sendInput(Vec2(1.0, 0.0)); Thread.sleep(50) }
+        waitUntil("Ben bewegt sich nach Reconnect", 10_000) {
+            benPos().distanceTo(start) > 3.0
+        }
+    }
+
+    @Test
     fun `Rundenstart uebertraegt Dauer Bots und Snapshots mit sinkender Restzeit`() {
         val (host, port) = startHost()
         host.setRoundSeconds(105)
@@ -810,6 +848,23 @@ class MultiplayerIntegrationTest {
         waitUntil("Simulation laeuft nach Countdown", timeoutMs = 9_000) {
             host.state.countdownSeconds <= 0.0 &&
                 (host.state.snapshot?.time ?: 0.0) > 0.1
+        }
+    }
+
+    @Test
+    fun `Ping misst Laufzeit Client und Host zeigt langsamsten`() {
+        val (host, port) = startHost()
+        val client = connectClient(port, "Gast")
+        // Client pingt 1x/s, Host antwortet PONG: Messwert
+        // kommt an (localhost = klein, aber > 0).
+        waitUntil("Client hat Ping-Messung", timeoutMs = 6_000) {
+            (client.state.pingMs ?: 0) > 0 &&
+                client.state.pingAtNanos != 0L
+        }
+        // Client meldet seinen Wert im nächsten Ping, Host
+        // zeigt ihn als langsamsten (einziger) Client.
+        waitUntil("Host zeigt Client-Ping", timeoutMs = 6_000) {
+            (host.state.pingMs ?: 0) > 0
         }
     }
 }

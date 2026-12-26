@@ -6,6 +6,67 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.4] – 2026-12-26
+
+### Hinzugefügt
+
+- Eigener Wusel besser erkennbar (Simon): Andere
+  Wusel sind in der Arena etwas durchscheinender
+  (78 % Deckkraft), der eigene bleibt normal deckend
+  – in allen Kameras (Totale, Nah dran, Schräg, 3D),
+  nur auf dem eigenen Handy. Kein weißer Ring mehr
+  um die eigene Figur und kein „Das bist du“-Moment
+  (beides von Simon abgelehnt); Namen und
+  Rollen-Zeichen bleiben voll deckend lesbar.
+- Ping-Anzeige im Spiel-HUD (Simon): Ampel + ms in
+  der Kopfzeile (🟢 bis 60 ms, 🟡 bis 150 ms, 🔴
+  darüber oder bei Stille), gemessen 1x/s über die
+  Spielverbindung. Client zeigt seine Laufzeit zum
+  Host, Host den langsamsten Client – so sieht man
+  bei Lag weit weg vom WLAN-Repeater, ob es am Netz
+  liegt. Alte Versionen ohne Ping zeigen „⚪ – ms“.
+- Statistik: Wie oft man jemanden versteinert hat,
+  fehlte (Simon). Eigener Versteinern-Zähler 🗿
+  statt nur unsichtbar als Fang mitzuzählen: auf dem
+  Podium in Versteinern („🗿 X× versteinert ·
+  Y× befreit“, auch per LAN vom Host), dauerhaft im
+  Album unter „Deine Statistik“ (gesamt + diese
+  Woche, auch in der Familien-Wochenübersicht).
+  Alte gespeicherte Stände starten den Zähler bei 0.
+- Versteinern emotionaler (Simon): Wer versteinert
+  wird, zuckt erst zusammen (Squash + abklingendes
+  Zittern), dann legt sich ein grauer Stein-Schleier
+  darüber, Stein-Ring/Risse/Steinbrocken/Staub und
+  🗿 über der Figur – statt nur sofort grau zu werden
+  und den Fang-Effekt des Fängers zu zeigen. Dazu
+  eigener weicher Stein-Sound (Knocken + absackender
+  Ton, in allen Soundpaketen: Kinderstimmen „Oh!“,
+  Tierisch Miau-oh, Klassisch Stein-Knock; echte
+  Kinderstimmen als Synth-Stimme darunter) und
+  Zuck-Haptik beim Versteinerten. Lokal und per LAN
+  (Protokoll-Flag optional, alte Versionen ignorieren
+  es und zeigen wie bisher den Fang-Effekt).
+
+### Behoben
+
+- Versteinern zu viert (Pixel 7): Screen wie
+  eingefroren, kein Verbindungshinweis, Figur bewegt
+  sich nicht. Ursache: halboffene TCP-Verbindung
+  (WLAN weg ohne FIN) blockierte das Lesen endlos,
+  Reconnect sprang nie an, alter Snapshot blieb
+  stehen. Jetzt Read-Timeout 3 s in der Runde
+  (Snapshots kommen 30x/s), Keepalive, und ab 2 s
+  altem Snapshot Hinweis „Verbindung wackelt – ich
+  komme zurück …“ statt Versteinert-Hinweis.
+  Rückkehrer steigt als Läufer wieder ein.
+- Podium-Klicksperre: „Nochmal“, „Zur Lobby“ und
+  „Raus“ sind die ersten 1,2 s nach Rundenende
+  deaktiviert, damit ein noch gehaltener
+  Joystick-Daumen (untere Bildschirmhälfte, genau
+  dort erscheinen die Knöpfe) nicht versehentlich
+  das Spiel beendet oder neu startet. Danach zählt
+  nur ein neuer, bewusster Touch.
+
 ## [0.18.3] – 2026-12-26
 
 ### Behoben

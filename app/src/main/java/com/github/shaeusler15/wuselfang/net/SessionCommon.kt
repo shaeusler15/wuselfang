@@ -22,7 +22,7 @@ enum class NetPhase {
 
 /** Art eines Netz-Ereignisses (für Animation, Sound, Haptik). */
 enum class NetEffectKind {
-    CAUGHT, FREED, CROWN, BOMB_PASS, BOOM,
+    CAUGHT, FROZEN, FREED, CROWN, BOMB_PASS, BOOM,
     /** Power-up eingesammelt ([NetEffectEvent.powerUpKind]). */
     POWERUP,
     /** Schutzschild hat einen Fang o. ä. abgeprallt. */
@@ -80,6 +80,8 @@ class LineConnection(private val socket: Socket) {
         OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8)
     )
     private val writeLock = Any()
+
+    fun setReadTimeoutMs(ms: Int) { socket.soTimeout = ms }
 
     @Volatile
     var open: Boolean = true

@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.PodiumGuard
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.CameraLogic
 import com.github.shaeusler15.wuselfang.core.CameraMode
@@ -99,6 +101,8 @@ import com.github.shaeusler15.wuselfang.core.KidSayings
 import com.github.shaeusler15.wuselfang.core.LifetimeLogic
 import com.github.shaeusler15.wuselfang.core.SessionState
 import com.github.shaeusler15.wuselfang.core.OwnRoundStats
+import com.github.shaeusler15.wuselfang.core.OwnWuselVisibility
+import com.github.shaeusler15.wuselfang.core.PingLogic
 import com.github.shaeusler15.wuselfang.core.PlayerRoundStats
 import com.github.shaeusler15.wuselfang.core.Sticker
 import com.github.shaeusler15.wuselfang.core.assignTitles
@@ -354,7 +358,8 @@ fun GameScreen(
                                         pos = caught.pos,
                                         effect = catcher.catchEffect,
                                         startSeconds = game.time,
-                                        targetId = caught.id
+                                        targetId = caught.id,
+                                        stoneFreeze = event.frozen
                                     )
                                 }
                                 feedback?.onGameEvent(
@@ -821,6 +826,36 @@ fun ModePill(mode: GameModeType, partyRound: Int = 0) {
             },
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+/**
+ * Ping-Pille im HUD (v0.18.4, Simon): Ampel + ms in der
+ * Kopfzeile, damit man bei Lag weit weg vom Repeater
+ * sieht, wie stabil/schnell die Verbindung ist. Client:
+ * eigene Laufzeit zum Host; Host: langsamster Client.
+ * Kein Wert (allein/Bots/alter Peer) = „⚪ – ms“.
+ */
+@Composable
+fun PingPill(pingMs: Int?, pingAtNanos: Long) {
+    val ageMs = if (pingAtNanos == 0L) {
+        Long.MAX_VALUE
+    } else {
+        (System.nanoTime() - pingAtNanos) / 1_000_000L
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFFFF3D6))
+            .border(1.5.dp, Color(0xFFE8DFCF), RoundedCornerShape(14.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    ) {
+        Text(
+            PingLogic.label(pingMs, ageMs),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF3B2F2F)
         )
     }
 }
@@ -1410,22 +1445,17 @@ fun ArenaCanvas(
             }
             val figurePx = playerPx * squash
 
-            // Schatten
+            // Schatten (bei anderen Wuseln mit ihrer
+            // Deckkraft, eigener Wusel normal – Simon
+            // 2026-12-26, kein weißer Ring mehr).
+            val figureAlpha = OwnWuselVisibility.alphaFor(
+                player.id == ownId
+            )
             drawOval(
-                color = Color.Black.copy(alpha = 0.16f),
+                color = Color.Black.copy(alpha = 0.16f * figureAlpha),
                 topLeft = Offset(px.x - playerPx * 0.85f, px.y + playerPx * 0.68f),
                 size = Size(playerPx * 1.7f, playerPx * 0.45f)
             )
-
-            // Eigene Figur markieren
-            if (player.id == ownId) {
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.9f),
-                    radius = playerPx * 1.22f,
-                    center = px,
-                    style = Stroke(width = 3.5f)
-                )
-            }
 
             // Schutzblase bei Immunität
             if (player.immune) {
@@ -1605,7 +1635,10 @@ fun ArenaCanvas(
 
             val speedRatio = (player.vel.length / Balance.BASE_SPEED).coerceIn(0.0, 1.5)
             val wobble = (sin(time * 15.0 + player.id * 1.7) * speedRatio).toFloat()
-            drawFigure(player.figure, px, figurePx, player.role, wobble)
+            drawFigure(
+                player.figure, px, figurePx, player.role, wobble,
+                alpha = figureAlpha
+            )
 
             // Doppelpunkte ✨: goldene Funkel kreisen um die Figur.
             if (player.doublePointsLeft > 0.0) {
@@ -2670,7 +2703,9 @@ data class ResultEntry(
     val treatsCollected: Int = 0,
     val treatsStolen: Int = 0,
     /** Bot? (Sitzung zählt nur echte Menschen) */
-    val isBot: Boolean = false
+    val isBot: Boolean = false,
+    /** Wie oft versteinert (v0.18.4). */
+    val freezes: Int = 0
 )
 
 @Composable
@@ -2693,6 +2728,10 @@ fun ResultScreen(
                 player.name, player.figure, player.score,
                 player.id == HUMAN_ID,
                 detail = listOfNotNull(
+                    freezeDetail(
+                        game.modeType, player.freezes,
+                        player.frees
+                    ),
                     crownDetail(
                         game.modeType, player.crownSeconds,
                         player.crownSteals
@@ -2713,7 +2752,8 @@ fun ResultScreen(
                 snackPoints = player.snackPoints,
                 treatsCollected = player.treatsCollected,
                 treatsStolen = player.treatsStolen,
-                isBot = player.isBot
+                isBot = player.isBot,
+                freezes = player.freezes
             )
         },
         mode = game.modeType,
@@ -2779,7 +2819,8 @@ fun ResultScreen(
             ranking.map {
                 PlayerRoundStats(
                     name = it.name, score = it.score,
-                    catches = it.catches, frees = it.frees,
+                    catches = it.catches, freezes = it.freezes,
+                    frees = it.frees,
                     crownSeconds = it.crownSeconds,
                     crownSteals = it.crownSteals,
                     bombPasses = it.bombPasses,
@@ -2793,6 +2834,13 @@ fun ResultScreen(
         )
     }
     var newStickers by remember { mutableStateOf<List<Sticker>>(emptyList()) }
+    // Klicksperre (v0.18.4): gehaltener Joystick-Daumen
+    // darf beim Rundenende kein Podium-Knopf auslösen.
+    var actionsUnlocked by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(PodiumGuard.LOCK_MS)
+        actionsUnlocked = true
+    }
     var session by remember { mutableStateOf<SessionState?>(null) }
 
     // Podium-Jingle + Haptik + Sticker genau einmal.
@@ -2807,6 +2855,7 @@ fun ResultScreen(
                 OwnRoundStats(
                     mode = mode,
                     catches = own.catches,
+                    freezes = own.freezes,
                     frees = own.frees,
                     crownSteals = own.crownSteals,
                     crownSeconds = own.crownSeconds,
@@ -2836,6 +2885,8 @@ fun ResultScreen(
             // Nochmal unten rechts, Zum Start unten links.
             ThumbNavBar(
                 onBack = onHome,
+                backEnabled = actionsUnlocked,
+                secondaryEnabled = actionsUnlocked,
                 backLabel = homeLabel,
                 primaryLabel = if (onAgain != null) {
                     if (againEnabled) {
@@ -2847,7 +2898,7 @@ fun ResultScreen(
                     null
                 },
                 onPrimary = onAgain,
-                primaryEnabled = againEnabled,
+                primaryEnabled = againEnabled && actionsUnlocked,
                 // Alle drei Aktionen ohne Scrollen in der
                 // Daumenzone (v0.15.0, Simon): Lobby verlassen
                 // als schlankes Icon, Zur Lobby daneben.
@@ -3063,6 +3114,17 @@ private fun RankingRows(
             }
         }
     }
+}
+
+/** Versteinern-Statistik fürs Podium (Simon, v0.18.4). */
+fun freezeDetail(
+    mode: GameModeType,
+    freezes: Int,
+    frees: Int
+): String? = if (mode == GameModeType.FREEZE) {
+    "🗿 ${freezes}× versteinert · ${frees}× befreit"
+} else {
+    null
 }
 
 /** Kronenklau-Statistik fürs Podium (nur in diesem Modus). */

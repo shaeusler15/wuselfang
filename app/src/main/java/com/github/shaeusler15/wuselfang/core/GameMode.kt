@@ -322,7 +322,12 @@ class FreezeMode : GameMode {
             b.role = Role.FROZEN
             b.vel = Vec2.ZERO
             a.catches++
-            game.emit(GameEvent.Caught(catcherId = a.id, caughtId = b.id))
+            a.freezes++
+            game.emit(
+                GameEvent.Caught(
+                    catcherId = a.id, caughtId = b.id, frozen = true
+                )
+            )
             return true
         }
         // Läufer befreit Versteinerten durch Berührung.

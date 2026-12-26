@@ -56,6 +56,8 @@ enum class Sticker(
 data class OwnRoundStats(
     val mode: GameModeType,
     val catches: Int = 0,
+    /** Versteinerte Mitspieler dieser Runde (v0.18.4). */
+    val freezes: Int = 0,
     val frees: Int = 0,
     val crownSteals: Int = 0,
     val crownSeconds: Double = 0.0,
@@ -81,6 +83,8 @@ data class KidProgress(
     val stickers: Set<Sticker> = emptySet(),
     val totalRounds: Int = 0,
     val totalCatches: Int = 0,
+    /** Insgesamt versteinert (v0.18.4, alte Daten: 0). */
+    val totalFreezes: Int = 0,
     val totalTasks: Int = 0,
     val totalSnacks: Int = 0,
     val modesPlayed: Set<GameModeType> = emptySet(),
@@ -93,6 +97,7 @@ data class KidProgress(
     val weekStartEpochDay: Long = -1,
     val weekRounds: Int = 0,
     val weekCatches: Int = 0,
+    val weekFreezes: Int = 0,
     val weekTasks: Int = 0,
     /** Lebenszeit-Konto: alle je verdienten Punkte. */
     val lifetimePoints: Long = 0
@@ -106,6 +111,7 @@ data class KidProgress(
         "stickers=" + stickers.joinToString(",") { it.name },
         "rounds=$totalRounds",
         "catches=$totalCatches",
+        "freezes=$totalFreezes",
         "tasks=$totalTasks",
         "snacks=$totalSnacks",
         "modes=" + modesPlayed.joinToString(",") { it.name },
@@ -115,6 +121,7 @@ data class KidProgress(
         "weekStart=$weekStartEpochDay",
         "weekRounds=$weekRounds",
         "weekCatches=$weekCatches",
+        "weekFreezes=$weekFreezes",
         "weekTasks=$weekTasks",
         "lifetime=$lifetimePoints"
     ).joinToString(";")
@@ -140,6 +147,9 @@ data class KidProgress(
                     }.toSet(),
                 totalRounds = int("rounds").coerceAtLeast(0),
                 totalCatches = int("catches").coerceAtLeast(0),
+                // Migration: alte Stände kennen den
+                // Versteinern-Zähler noch nicht -> 0.
+                totalFreezes = int("freezes").coerceAtLeast(0),
                 totalTasks = int("tasks").coerceAtLeast(0),
                 totalSnacks = int("snacks").coerceAtLeast(0),
                 modesPlayed = (map["modes"] ?: "")
@@ -154,6 +164,7 @@ data class KidProgress(
                 weekStartEpochDay = long("weekStart", -1),
                 weekRounds = int("weekRounds").coerceAtLeast(0),
                 weekCatches = int("weekCatches").coerceAtLeast(0),
+                weekFreezes = int("weekFreezes").coerceAtLeast(0),
                 weekTasks = int("weekTasks").coerceAtLeast(0),
                 lifetimePoints = long("lifetime", 0)
                     .coerceAtLeast(0)
@@ -197,6 +208,7 @@ object KidLogic {
                 weekStartEpochDay = start,
                 weekRounds = 0,
                 weekCatches = 0,
+                weekFreezes = 0,
                 weekTasks = 0
             )
         }
@@ -232,10 +244,14 @@ object KidLogic {
             lifetimePoints = lifetimeAfter,
             totalRounds = base.totalRounds + 1,
             totalCatches = totalCatches,
+            totalFreezes = base.totalFreezes +
+                stats.freezes.coerceAtLeast(0),
             totalSnacks = totalSnacks,
             modesPlayed = base.modesPlayed + stats.mode,
             weekRounds = base.weekRounds + 1,
-            weekCatches = base.weekCatches + stats.catches
+            weekCatches = base.weekCatches + stats.catches,
+            weekFreezes = base.weekFreezes +
+                stats.freezes.coerceAtLeast(0)
         )
         val earned = mutableListOf<Sticker>()
         if (stats.catches > 0) earned += Sticker.FIRST_CATCH
@@ -354,6 +370,7 @@ data class PlayerRoundStats(
     val name: String,
     val score: Double = 0.0,
     val catches: Int = 0,
+    val freezes: Int = 0,
     val frees: Int = 0,
     val crownSeconds: Double = 0.0,
     val crownSteals: Int = 0,
@@ -388,6 +405,7 @@ fun assignTitles(
         return if (value(players[best]) > 0.0) best else null
     }
     give(0, "🏆 Runden-Star")
+    bestBy { it.freezes.toDouble() }?.let { give(it, "🗿 Stein-Profi") }
     bestBy { it.catches.toDouble() }?.let { give(it, "🎯 Fang-Profi") }
     bestBy { it.frees.toDouble() }?.let { give(it, "🦸 Mutigster Retter") }
     bestBy { it.crownSeconds }?.let { give(it, "👑 Kronen-Star") }

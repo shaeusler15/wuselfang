@@ -132,4 +132,25 @@ class SoundPackTest {
         }
     }
 
+    @Test
+    fun `Versteinern Sound in allen Paketen weich`() {
+        SoundPack.entries.forEach { pack ->
+            val def = eventSound(SoundId.FROZEN, pack)
+            assertTrue("$pack Noten", def.notes.isNotEmpty())
+            assertTrue(
+                "$pack nicht aggressiv",
+                def.notes.all { it.volume <= 0.6 }
+            )
+            assertTrue(
+                "$pack Rate-Limit",
+                def.minIntervalSeconds >= 0.3
+            )
+            assertTrue(
+                "$pack Dauer",
+                def.durationSeconds in 0.3..1.0
+            )
+        }
+        // Kein echter Clip nötig: Synth-Stimme darunter.
+        assertEquals(null, realKidClipFor(SoundId.FROZEN))
+    }
 }

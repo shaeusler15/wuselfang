@@ -82,6 +82,41 @@ class KidsTest {
     }
 
     @Test
+    fun `Versteinern Zaehler gesamt Woche und Migration`() {
+        // Simon, v0.18.4: Statistik zeigt, wie oft man
+        // jemanden versteinert hat.
+        val played = KidLogic.awardRound(
+            KidProgress(),
+            OwnRoundStats(
+                mode = GameModeType.FREEZE,
+                catches = 3, freezes = 3, frees = 1
+            ),
+            thursday
+        ).progress
+        assertEquals(3, played.totalFreezes)
+        assertEquals(3, played.weekFreezes)
+        // Persistenz-Roundtrip.
+        assertEquals(
+            played, KidProgress.decode(played.encode())
+        )
+        // Alte Daten ohne freezes-Feld: Migration auf 0,
+        // Rest bleibt.
+        val old = KidProgress.decode(
+            "rounds=5;catches=9;weekCatches=2"
+        )
+        assertEquals(0, old.totalFreezes)
+        assertEquals(0, old.weekFreezes)
+        assertEquals(5, old.totalRounds)
+        assertEquals(9, old.totalCatches)
+        // Wochenwechsel setzt nur die Woche zurück.
+        val nextWeek = KidLogic.rolloverWeek(
+            played, KidLogic.weekStart(thursday) + 7
+        )
+        assertEquals(0, nextWeek.weekFreezes)
+        assertEquals(3, nextWeek.totalFreezes)
+    }
+
+    @Test
     fun `Beitraege geben Sticker und Wochenzahlen`() {
         val one = KidLogic.awardTasks(KidProgress(), 1, thursday)
         assertTrue(Sticker.TASK_FIRST in one.newStickers)
@@ -178,6 +213,7 @@ class KidsTest {
             stickers = setOf(Sticker.FIRST_CATCH, Sticker.PARTY),
             totalRounds = 7,
             totalCatches = 12,
+            totalFreezes = 4,
             totalTasks = 3,
             modesPlayed = setOf(
                 GameModeType.CLASSIC, GameModeType.BOMB
@@ -188,6 +224,7 @@ class KidsTest {
             weekStartEpochDay = KidLogic.weekStart(thursday),
             weekRounds = 2,
             weekCatches = 5,
+            weekFreezes = 2,
             weekTasks = 1
         )
         assertEquals(progress, KidProgress.decode(progress.encode()))

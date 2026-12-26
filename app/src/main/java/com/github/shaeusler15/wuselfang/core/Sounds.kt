@@ -53,6 +53,7 @@ data class SoundDef(
 
 /** Ereignisse mit eigenem Sound (Fang-Sounds hängen am Effekt). */
 enum class SoundId {
+    FROZEN,         // Versteinert worden (Stein-Knock, weich)
     FREED,          // Versteinerten befreit
     CROWN,          // Krone geklaut (Fanfare)
     BOMB_PASS,      // Bombe weitergegeben (Piep)
@@ -233,6 +234,20 @@ fun catchEffectSound(emojiIndex: Int): SoundDef =
 
 /** Ereignis-Sounds (alles außer Fang-Effekten). */
 val EVENT_SOUNDS: Map<SoundId, SoundDef> = mapOf(
+    // Versteinern (Simon, v0.18.4): weiches Stein-Knocken,
+    // Ton sackt ab wie erstarrend, Staub-Rauschen darunter.
+    // Bewusst leise/tief statt aggressiv (Raum mit Handys).
+    SoundId.FROZEN to SoundDef(
+        "Versteinert",
+        listOf(
+            note(392.0, 0.00, 0.30, 0.42, Waveform.TRIANGLE, 261.63),
+            note(261.63, 0.10, 0.38, 0.40, Waveform.TRIANGLE, 196.0),
+            note(196.0, 0.24, 0.42, 0.34, endFreq = 146.83),
+            note(420.0, 0.02, 0.34, 0.16, Waveform.NOISE, 180.0),
+            note(130.81, 0.26, 0.30, 0.28, Waveform.TRIANGLE, 98.0)
+        ),
+        minIntervalSeconds = 0.35
+    ),
     SoundId.FREED to SoundDef(
         "Befreit",
         listOf(
@@ -540,6 +555,12 @@ object Haptics {
         "Selbst gefangen", longArrayOf(0, 130, 70, 130), strength = 1.0
     )
 
+    /** Versteinert: kurzes Zucken, dann starr (abklingend). */
+    val FROZEN = HapticPattern(
+        "Versteinert", longArrayOf(0, 70, 45, 45, 60, 28),
+        strength = 0.8
+    )
+
     /** Befreit/Befreier: sanft doppelt. */
     val FREED = HapticPattern(
         "Befreit", longArrayOf(0, 40, 50, 70), strength = 0.6
@@ -609,7 +630,7 @@ object Haptics {
     )
 
     val ALL: List<HapticPattern> = listOf(
-        CAUGHT_OTHER, CAUGHT_SELF, FREED, CROWN, BOMB, EXPLOSION,
+        CAUGHT_OTHER, CAUGHT_SELF, FROZEN, FREED, CROWN, BOMB, EXPLOSION,
         DASH, DASH_READY, COUNTDOWN_TICK, COUNTDOWN_GO, ROUND_END,
         POWERUP, SHIELD_BLOCK, SAFE_ISLAND, SNACK, TREAT
     )

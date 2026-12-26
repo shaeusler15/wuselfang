@@ -183,6 +183,40 @@ fun StickerAlbumScreen(
                         }
                     }
 
+                    // Eigene Statistik (Simon, v0.18.4):
+                    // inkl. wie oft versteinert.
+                    SettingsGroup(
+                        icon = "📊",
+                        title = "Deine Statistik",
+                        subtitle = "🎮 ${progress.totalRounds} " +
+                            if (progress.totalRounds == 1) {
+                                "Runde"
+                            } else {
+                                "Runden"
+                            } + " · 🎯 ${progress.totalCatches} " +
+                            if (progress.totalCatches == 1) {
+                                "Fang"
+                            } else {
+                                "Fänge"
+                            } + " · 🗿 ${progress.totalFreezes}× " +
+                            "versteinert · 🍓 " +
+                            "${progress.totalSnacks} genascht"
+                    ) {
+                        Text(
+                            "Diese Woche: 🗿 " +
+                                "${progress.weekFreezes}× " +
+                                "versteinert · 🎯 " +
+                                "${progress.weekCatches} " +
+                                if (progress.weekCatches == 1) {
+                                    "Fang"
+                                } else {
+                                    "Fänge"
+                                },
+                            fontSize = 14.sp,
+                            color = Color(0xFF6B5B4A)
+                        )
+                    }
+
                     // Sticker-Raster: 3 pro Reihe.
                     Sticker.entries.chunked(3).forEach { row ->
                         Row(
@@ -335,6 +369,9 @@ private fun weekLine(member: KidProgress): String {
     if (member.weekCatches > 0) {
         parts += "${member.weekCatches} " +
             if (member.weekCatches == 1) "Fang" else "Fänge"
+    }
+    if (member.weekFreezes > 0) {
+        parts += "🗿 ${member.weekFreezes}× versteinert"
     }
     if (member.weekTasks > 0) {
         parts += "${member.weekTasks} " +

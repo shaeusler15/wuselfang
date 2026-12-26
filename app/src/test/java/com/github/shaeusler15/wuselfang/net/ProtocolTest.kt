@@ -120,6 +120,19 @@ class ProtocolTest {
             Protocol.Message.Caught(0, 2),
             Protocol.decode(Protocol.encode(Protocol.Message.Caught(0, 2)))
         )
+        // Versteinern-Flag (v0.18.4) + alter Host ohne Flag.
+        assertEquals(
+            Protocol.Message.Caught(0, 2, frozen = true),
+            Protocol.decode(
+                Protocol.encode(
+                    Protocol.Message.Caught(0, 2, frozen = true)
+                )
+            )
+        )
+        assertEquals(
+            Protocol.Message.Caught(0, 2, frozen = false),
+            Protocol.decode("EVENT|CAUGHT|0|2")
+        )
         assertEquals(
             Protocol.Message.Error("Spiel ist voll!"),
             Protocol.decode(Protocol.encode(Protocol.Message.Error("Spiel ist voll!")))
@@ -397,7 +410,10 @@ class ProtocolTest {
 
         val end = Protocol.Message.End(
             ranking = listOf(
-                Protocol.RankEntry(1, 99.0, crownSeconds = 12.5, crownSteals = 3),
+                Protocol.RankEntry(
+                    1, 99.0, crownSeconds = 12.5,
+                    crownSteals = 3, freezes = 4
+                ),
                 Protocol.RankEntry(0, 50.0)
             ),
             endReason = EndReason.TIME_UP,
@@ -466,6 +482,8 @@ class ProtocolTest {
         // Alte Ranking-Einträge ohne Kronen-Statistik.
         assertEquals(0.0, end.ranking[0].crownSeconds, 0.001)
         assertEquals(0, end.ranking[0].crownSteals)
+        // Alter Host ohne Versteinern-Zähler: 0.
+        assertEquals(0, end.ranking[0].freezes)
     }
 
     @Test
@@ -490,5 +508,29 @@ class ProtocolTest {
         val huge = Protocol.decode("START|90|55.000|0|0|0|999.000")
             as Protocol.Message.Start
         assertEquals(10.0, huge.countdownSeconds, 0.001)
+    }
+
+    @Test
+    fun `Ping Pong Roundtrip und alte Formate`() {
+        val ping = Protocol.Message.Ping(seq = 42, lastRttMs = 87)
+        assertEquals(ping, Protocol.decode(Protocol.encode(ping)))
+        val pong = Protocol.Message.Pong(seq = 42)
+        assertEquals(pong, Protocol.decode(Protocol.encode(pong)))
+        // Ohne gemeldete Laufzeit / kaputt: -1 statt Crash.
+        assertEquals(
+            -1,
+            (Protocol.decode("PING|7") as Protocol.Message.Ping)
+                .lastRttMs
+        )
+        assertEquals(
+            -1,
+            (Protocol.decode("PING|7|kaputt")
+                as Protocol.Message.Ping).lastRttMs
+        )
+        assertNull(Protocol.decode("PING|kaputt"))
+        assertNull(Protocol.decode("PONG"))
+        // Alter Peer kennt PING/PONG nicht: unbekannte
+        // Zeilen werden ignoriert (null), kein Crash.
+        assertNull(Protocol.decode("PINGX|1|2"))
     }
 }

@@ -106,6 +106,9 @@ fun FeedbackPlayer.onNetEffect(
 ) {
     val gameEvent: GameEvent = when (event.kind) {
         NetEffectKind.CAUGHT -> GameEvent.Caught(event.actorId, event.targetId)
+        NetEffectKind.FROZEN -> GameEvent.Caught(
+            event.actorId, event.targetId, frozen = true
+        )
         NetEffectKind.FREED -> GameEvent.Freed(event.actorId, event.targetId)
         NetEffectKind.CROWN -> GameEvent.CrownStolen(event.actorId, event.targetId)
         NetEffectKind.BOMB_PASS -> GameEvent.BombPassed(event.actorId, event.targetId)

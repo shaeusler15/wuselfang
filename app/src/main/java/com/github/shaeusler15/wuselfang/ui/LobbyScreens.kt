@@ -217,6 +217,8 @@ fun HostScreen(
             players = state.players,
             snapshot = state.snapshot,
             snapshotAtNanos = 0L,
+            pingMs = state.pingMs,
+            pingAtNanos = state.pingAtNanos,
             ownId = session.ownId,
             roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
@@ -776,6 +778,8 @@ fun JoinScreen(
             players = state.players,
             snapshot = state.snapshot,
             snapshotAtNanos = state.snapshotAtNanos,
+            pingMs = state.pingMs,
+            pingAtNanos = state.pingAtNanos,
             ownId = state.ownId,
             roundSeconds = state.roundSeconds,
             catchCounter = state.catchCounter,
@@ -1201,6 +1205,7 @@ private fun resultEntries(
         score = entry.score,
         isOwn = entry.id == ownId,
         detail = listOfNotNull(
+            freezeDetail(mode, entry.freezes, entry.frees),
             crownDetail(mode, entry.crownSeconds, entry.crownSteals),
             snackDetail(
                 entry.snacksEaten, entry.snackPoints,
@@ -1218,7 +1223,8 @@ private fun resultEntries(
         snackPoints = entry.snackPoints,
         treatsCollected = entry.treatsCollected,
         treatsStolen = entry.treatsStolen,
-        isBot = entry.isBot || (player?.isBot ?: false)
+        isBot = entry.isBot || (player?.isBot ?: false),
+        freezes = entry.freezes
     )
 }
 
@@ -1231,6 +1237,9 @@ private fun NetGameView(
     players: List<Protocol.NetPlayer>,
     snapshot: Protocol.Snapshot?,
     snapshotAtNanos: Long,
+    /** Ping-Anzeige (v0.18.4): Client eigen, Host langsamster. */
+    pingMs: Int? = null,
+    pingAtNanos: Long = 0L,
     ownId: Int,
     roundSeconds: Int,
     catchCounter: Int,
@@ -1365,7 +1374,9 @@ private fun NetGameView(
                             com.github.shaeusler15.wuselfang.core
                                 .CATCH_EFFECT_PARTICLES
                         },
-                        targetId = event.targetId
+                        targetId = event.targetId,
+                        stoneFreeze =
+                            event.kind == NetEffectKind.FROZEN
                     )
                 }
             }
@@ -1538,7 +1549,10 @@ private fun NetGameView(
     val timeLeft = ((snap?.timeLeft ?: roundSeconds.toDouble()) - ageSeconds)
         .coerceAtLeast(0.0)
 
+    val snapshotStale = snapshotAtNanos != 0L &&
+        (System.nanoTime() - snapshotAtNanos) > 2_000_000_000L
     val hint = when {
+        snapshotStale -> "Verbindung wackelt – ich komme zurück … 📡"
         snap == null -> "Verbinde … 📡"
         ownSnap == null -> "Du schaust zu 👀"
         else -> modeHint(
@@ -1647,6 +1661,7 @@ private fun NetGameView(
         pills = {
             ModePill(mode, partyRound)
             ModifierPill(snap?.modifiers ?: modifiers)
+            PingPill(pingMs, pingAtNanos)
         },
         hintText = if (message != null) "$hint · $message" else hint,
         hintAlert = ownSnap?.role == Role.CATCHER ||

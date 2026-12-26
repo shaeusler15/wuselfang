@@ -239,6 +239,8 @@ class PlayerState(
 
     /** Rundenstatistik für Sticker/Titel (v0.8.0). */
     var catches: Int = 0
+    /** Wie oft dieser Spieler jemanden versteinert hat (v0.18.4). */
+    var freezes: Int = 0
     var frees: Int = 0
     var bombExplosions: Int = 0
     var dashes: Int = 0
@@ -312,8 +314,16 @@ data class PlayerInput(
 
 /** Ereignisse, auf die die UI reagieren kann (Haptik, Sound, Hinweise). */
 sealed interface GameEvent {
-    /** Fang (Klassisch), Infektion oder Versteinern. */
-    data class Caught(val catcherId: Int, val caughtId: Int) : GameEvent
+    /**
+     * Fang (Klassisch), Infektion oder Versteinern.
+     * [frozen] = Versteinern (eigene Stein-Animation +
+     * eigener Sound statt Fang-Effekt, Simon v0.18.4).
+     */
+    data class Caught(
+        val catcherId: Int,
+        val caughtId: Int,
+        val frozen: Boolean = false
+    ) : GameEvent
 
     /** Versteinerter wurde durch Berührung befreit. */
     data class Freed(val rescuerId: Int, val freedId: Int) : GameEvent

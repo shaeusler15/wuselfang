@@ -7,10 +7,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.geometry.Rect
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.Ears
@@ -79,8 +82,35 @@ fun DrawScope.drawFigure(
     center: Offset,
     radius: Float,
     role: Role = Role.RUNNER,
-    wobble: Float = 0f
+    wobble: Float = 0f,
+    /**
+     * Gesamt-Deckkraft der Figur (Simon, 2026-12-26):
+     * Andere Wusel in der Arena etwas durchscheinender
+     * (OwnWuselVisibility.OTHER_ALPHA), eigener normal.
+     * Namen/Rollen-Zeichen zeichnet die Arena getrennt
+     * und bleiben voll deckend.
+     */
+    alpha: Float = 1f
 ) {
+    if (alpha < 1f) {
+        // Ganze Figur als eine Ebene blenden, damit sich
+        // überlappende Teile (Bauch, Wangen, Schal) nicht
+        // gegenseitig durchscheinen und das Aussehen bleibt.
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(
+                Rect(
+                    center.x - radius * 2.2f,
+                    center.y - radius * 2.4f,
+                    center.x + radius * 2.2f,
+                    center.y + radius * 1.6f
+                ),
+                Paint().apply { this.alpha = alpha.coerceIn(0f, 1f) }
+            )
+            drawFigure(figure, center, radius, role, wobble, alpha = 1f)
+            canvas.restore()
+        }
+        return
+    }
     // Versteinert = grau wie eine Statue (dazu 🗿 + Sockel in der Arena).
     val body = if (role == Role.FROZEN) {
         Color(0xFF9E9E9E)

@@ -336,7 +336,9 @@ fun ThumbNavBar(
     secondaryLabel: String? = null,
     onSecondary: (() -> Unit)? = null,
     /** Zurück nur als schlankes Icon (Platz für drei Aktionen). */
-    backIconOnly: Boolean = false
+    backIconOnly: Boolean = false,
+    backEnabled: Boolean = true,
+    secondaryEnabled: Boolean = true
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         // Die Leiste spannt die volle Fensterbreite: ab
@@ -353,6 +355,7 @@ fun ThumbNavBar(
                 if (onBack != null) {
                     OutlinedButton(
                         onClick = onBack,
+                        enabled = backEnabled,
                         modifier = if (backIconOnly) {
                             Modifier.width(68.dp).height(60.dp)
                                 .semantics {
@@ -378,6 +381,7 @@ fun ThumbNavBar(
                     Spacer(modifier = Modifier.width(10.dp))
                     OutlinedButton(
                         onClick = onSecondary,
+                        enabled = secondaryEnabled,
                         modifier = Modifier
                             .widthIn(min = 160.dp, max = 260.dp)
                             .height(60.dp),
@@ -429,6 +433,7 @@ fun ThumbNavBar(
                 if (onBack != null) {
                     OutlinedButton(
                         onClick = onBack,
+                        enabled = backEnabled,
                         modifier = if (backIconOnly) {
                             Modifier.width(64.dp).height(56.dp)
                                 .semantics {
@@ -451,6 +456,7 @@ fun ThumbNavBar(
                 if (secondaryLabel != null && onSecondary != null) {
                     OutlinedButton(
                         onClick = onSecondary,
+                        enabled = secondaryEnabled,
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp),

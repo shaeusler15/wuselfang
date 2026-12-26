@@ -16,6 +16,7 @@ import com.github.shaeusler15.wuselfang.core.SafeIsland
 import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.PartySession
+import com.github.shaeusler15.wuselfang.core.PingLogic
 import com.github.shaeusler15.wuselfang.core.PlayerState
 import com.github.shaeusler15.wuselfang.core.RoundCountdown
 import com.github.shaeusler15.wuselfang.core.Vec2
@@ -89,7 +90,15 @@ class HostSession(
         /** Hindernisse der laufenden Runde (leer = keine). */
         val obstacles: List<Obstacle> = emptyList(),
         /** Basis-Feldradius ohne Schrumpfen (0 = keine Runde). */
-        val baseFieldRadius: Double = 0.0
+        val baseFieldRadius: Double = 0.0,
+        /**
+         * Ping des langsamsten Clients in ms (v0.18.4),
+         * null = allein mit Bots/alte Clients ohne Ping.
+         * Der Host selbst hat keine Laufzeit (lokal).
+         */
+        val pingMs: Int? = null,
+        /** Letzte frische Ping-Meldung (System.nanoTime). */
+        val pingAtNanos: Long = 0L
     )
 
     var state: State by mutableStateOf(
@@ -158,7 +167,10 @@ class HostSession(
         /** Letzte Eingabe (Audit: veraltete Eingabe verfällt). */
         @Volatile var lastInputAtNanos: Long =
             System.nanoTime(),
-        val dashPending: AtomicBoolean = AtomicBoolean(false)
+        val dashPending: AtomicBoolean = AtomicBoolean(false),
+        /** Vom Client gemeldete Laufzeit (v0.18.4, -1 = keine). */
+        @Volatile var pingMs: Int = -1,
+        @Volatile var pingAtNanos: Long = 0L
     )
 
     fun start() {
@@ -469,6 +481,20 @@ class HostSession(
                     if (message.dash) client.dashPending.set(true)
                 }
 
+                is Protocol.Message.Ping -> {
+                    // Sofort antworten (dieser Thread liest nur
+                    // diesen Client), gemeldete Laufzeit für die
+                    // Host-Anzeige merken (langsamster Client).
+                    client.connection.send(
+                        Protocol.Message.Pong(message.seq)
+                    )
+                    if (message.lastRttMs >= 0) {
+                        client.pingMs = message.lastRttMs
+                        client.pingAtNanos = System.nanoTime()
+                        synchronized(lock) { refreshPingLocked() }
+                    }
+                }
+
                 Protocol.Message.Bye -> break
                 else -> Unit
             }
@@ -612,6 +638,7 @@ class HostSession(
                     lobbyMessage()
                 )
             }
+            refreshPingLocked()
         }
     }
 
@@ -629,6 +656,9 @@ class HostSession(
             if (frameDt > 0.25) frameDt = 0.25
 
             synchronized(lock) {
+                // Ping-Anzeige veralten lassen, wenn Clients
+                // still werden (sonst bliebe Grün stehen).
+                if (state.pingMs != null) refreshPingLocked()
                 val currentGame = game
                 if (state.phase != NetPhase.RUNNING || currentGame == null) {
                     accumulator = 0.0
@@ -704,7 +734,10 @@ class HostSession(
             when (event) {
                 is GameEvent.Caught -> {
                     broadcastLocked(
-                        Protocol.Message.Caught(event.catcherId, event.caughtId)
+                        Protocol.Message.Caught(
+                            event.catcherId, event.caughtId,
+                            frozen = event.frozen
+                        )
                     )
                     state = state.copy(
                         catchCounter = if (
@@ -719,7 +752,11 @@ class HostSession(
                             actorId = event.catcherId,
                             targetId = event.caughtId,
                             freed = false,
-                            kind = NetEffectKind.CAUGHT
+                            kind = if (event.frozen) {
+                                NetEffectKind.FROZEN
+                            } else {
+                                NetEffectKind.CAUGHT
+                            }
                         )
                     )
                 }
@@ -941,7 +978,8 @@ class HostSession(
                         it.treatsCollected, it.treatsStolen,
                         name = it.name,
                         figure = it.figure,
-                        isBot = it.isBot
+                        isBot = it.isBot,
+                        freezes = it.freezes
                     )
         }
         val snapshot = snapshotOf(currentGame)
@@ -1092,6 +1130,32 @@ class HostSession(
             roundMode = state.roundMode,
             modifiers = state.modifiers
         )
+
+    /**
+     * Host-Ping-Anzeige aus den Client-Meldungen (v0.18.4):
+     * langsamster Client mit frischer Meldung (< STALE_MS),
+     * sonst null. Muss unter [lock] laufen.
+     */
+    private fun refreshPingLocked() {
+        val now = System.nanoTime()
+        val fresh = clients.values
+            .filter { client ->
+                client.profile != null && client.pingMs >= 0 &&
+                    client.pingAtNanos != 0L &&
+                    (now - client.pingAtNanos) / 1_000_000L <=
+                    PingLogic.STALE_MS
+            }
+            .map { it.pingMs }
+        val worst = PingLogic.worstOf(fresh)
+        if (worst != state.pingMs) {
+            state = state.copy(
+                pingMs = worst,
+                pingAtNanos = if (worst == null) 0L else now
+            )
+        } else if (worst != null) {
+            state = state.copy(pingAtNanos = now)
+        }
+    }
 
     private fun broadcastLobby() {
         synchronized(lock) {

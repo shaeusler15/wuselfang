@@ -9,6 +9,7 @@ import com.github.shaeusler15.wuselfang.core.GameModeType
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.Obstacle
 import com.github.shaeusler15.wuselfang.core.SafeIsland
+import com.github.shaeusler15.wuselfang.core.PingLogic
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.Vec2
 import java.net.InetSocketAddress
@@ -63,7 +64,14 @@ class ClientSession(private val profile: PlayerProfile) {
         /** Hindernisse der laufenden Runde (leer = keine). */
         val obstacles: List<Obstacle> = emptyList(),
         /** Basis-Feldradius ohne Schrumpfen (0 = unbekannt). */
-        val baseFieldRadius: Double = 0.0
+        val baseFieldRadius: Double = 0.0,
+        /**
+         * Gemessene Laufzeit zum Host in ms (v0.18.4,
+         * geglättet), null = noch keine Messung/alter Host.
+         */
+        val pingMs: Int? = null,
+        /** Ankunft der letzten Pong-Messung (System.nanoTime). */
+        val pingAtNanos: Long = 0L
     )
 
     var state: State by mutableStateOf(State())
@@ -85,6 +93,11 @@ class ClientSession(private val profile: PlayerProfile) {
 
     @Volatile
     private var lastHostPort: Int = Protocol.PORT
+
+    /** Laufende Ping-Nummer + Sendezeit der offenen Messung. */
+    private val pingSeq = java.util.concurrent.atomic.AtomicLong(0)
+    @Volatile private var pingSentSeq: Long = -1L
+    @Volatile private var pingSentAtNanos: Long = 0L
 
     /** Nur eine Verbindungs-Schleife gleichzeitig. */
     private val connectActive = AtomicBoolean(false)
@@ -112,6 +125,7 @@ class ClientSession(private val profile: PlayerProfile) {
         val socket = Socket()
         try {
             socket.tcpNoDelay = true
+            socket.keepAlive = true
             socket.connect(InetSocketAddress(hostIp, port), 5000)
         } catch (e: Exception) {
             if (attempt > 0 && !leavingVoluntarily &&
@@ -141,6 +155,7 @@ class ClientSession(private val profile: PlayerProfile) {
                 personality = profile.personality
             )
         )
+        startPingLoop(conn)
         val (hostEnded, welcomed) = readLoop(conn)
         // Audit v0.14.0: Nach erfolgreicher Verbindung
         // zählt der Reconnect-Zähler neu – sonst waren
@@ -174,6 +189,36 @@ class ClientSession(private val profile: PlayerProfile) {
                 phase = NetPhase.DISCONNECTED,
                 message = "Verbindung zum Host verloren. Ist das WLAN noch da?"
             )
+        }
+    }
+
+    /**
+     * Ping 1x/s über die Spielverbindung (v0.18.4, Simon:
+     * Lag weit weg vom Repeater sichtbar machen). Läuft in
+     * Lobby und Runde; alter Host ignoriert PING, dann
+     * bleibt die Anzeige ehrlich „⚪ – ms“. Gestoppt wird
+     * über Verbindungswechsel/close, kein eigener Zustand.
+     */
+    private fun startPingLoop(conn: LineConnection) {
+        daemonThread("wuselfang-client-ping") {
+            while (connection === conn && conn.open &&
+                !leavingVoluntarily
+            ) {
+                val seq = pingSeq.incrementAndGet()
+                pingSentSeq = seq
+                pingSentAtNanos = System.nanoTime()
+                // Senden über denselben Executor wie Eingaben
+                // (Reihenfolge, nie Main-Thread). Direkt auf
+                // conn, damit ein Reconnect keine Pings der
+                // alten Verbindung in die neue schiebt.
+                val lastRtt = state.pingMs ?: -1
+                sendExecutor.execute {
+                    if (connection === conn) {
+                        conn.send(Protocol.Message.Ping(seq, lastRtt))
+                    }
+                }
+                Thread.sleep(PingLogic.INTERVAL_MS)
+            }
         }
     }
 
@@ -285,6 +330,12 @@ class ClientSession(private val profile: PlayerProfile) {
                 }
 
                 is Protocol.Message.Start -> {
+                    // v0.18.4: Halboffene Verbindung (WLAN weg,
+                    // kein FIN) blockierte readLine endlos –
+                    // Screen wie eingefroren, kein Reconnect.
+                    // In der Runde kommen Snapshots 30x/s,
+                    // 3 s Stille = tot -> Reconnect.
+                    runCatching { conn.setReadTimeoutMs(3_000) }
                     state = state.copy(
                         phase = NetPhase.RUNNING,
                         roundSeconds = message.roundSeconds,
@@ -335,7 +386,11 @@ class ClientSession(private val profile: PlayerProfile) {
                             actorId = message.catcherId,
                             targetId = message.caughtId,
                             freed = false,
-                            kind = NetEffectKind.CAUGHT
+                            kind = if (message.frozen) {
+                                NetEffectKind.FROZEN
+                            } else {
+                                NetEffectKind.CAUGHT
+                            }
                         )
                     )
                 }
@@ -508,6 +563,7 @@ class ClientSession(private val profile: PlayerProfile) {
                 }
 
                 is Protocol.Message.End -> {
+                    runCatching { conn.setReadTimeoutMs(0) }
                     state = state.copy(
                         phase = NetPhase.ENDED,
                         ranking = message.ranking,
@@ -545,6 +601,21 @@ class ClientSession(private val profile: PlayerProfile) {
                         message = "Der Host hat das Spiel beendet. 👋"
                     )
                     hostEnded = true
+                }
+
+                is Protocol.Message.Pong -> {
+                    if (message.seq == pingSentSeq &&
+                        pingSentAtNanos != 0L
+                    ) {
+                        val rttMs = (System.nanoTime() -
+                            pingSentAtNanos) / 1_000_000L
+                        state = state.copy(
+                            pingMs = PingLogic.smooth(
+                                state.pingMs, rttMs
+                            ),
+                            pingAtNanos = System.nanoTime()
+                        )
+                    }
                 }
 
                 else -> Unit
