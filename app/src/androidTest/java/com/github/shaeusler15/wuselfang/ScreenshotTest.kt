@@ -537,6 +537,15 @@ class ScreenshotTest {
         composeRule.runOnIdle { current = null }
         composeRule.mainClock.advanceTimeBy(600)
         save("arena-3d-zwei-daumen")
+    }
+
+    @Test
+    fun kinderzimmerParallaxZwischenstaende() {
+        // Ein setContent pro Test (Compose-Regel):
+        // früher hingen diese Gruppen an
+        // persoenlichkeitenUnd3dSteuerung und warfen
+        // "Cannot call setContent twice per test".
+        composeRule.mainClock.autoAdvance = false
         // Kinderzimmer alle Bereiche + Parallax-
         // Zwischenstände (v0.16.1, Parallax v0.17.0:
         // roomPos ist die Inhalts-Position, Hintergrund
@@ -570,6 +579,11 @@ class ScreenshotTest {
             composeRule.mainClock.advanceTimeBy(300)
             save(name)
         }
+    }
+
+    @Test
+    fun lobbyExtrasLayoutStabil() {
+        composeRule.mainClock.autoAdvance = false
         // Lobby-Extras togglen: Layout darf nicht springen.
         var extras by mutableStateOf(ModifierSettings.NONE)
         composeRule.setContent {
@@ -590,6 +604,11 @@ class ScreenshotTest {
         }
         composeRule.mainClock.advanceTimeBy(300)
         save("lobby-extras-an")
+    }
+
+    @Test
+    fun podiumHostDreiAktionen() {
+        composeRule.mainClock.autoAdvance = false
         // Podium Host: drei Aktionen ohne Scrollen.
         composeRule.setContent {
             Box(Modifier.size(360.dp, 640.dp)) {
@@ -614,6 +633,11 @@ class ScreenshotTest {
         }
         composeRule.mainClock.advanceTimeBy(600)
         save("podium-host-drei-aktionen")
+    }
+
+    @Test
+    fun tabLeisteWuselIcon() {
+        composeRule.mainClock.autoAdvance = false
         // Tab-Leiste: eigener Wusel als Icon (v0.16.1),
         // normal + OPA schmal.
         composeRule.setContent {

@@ -6,6 +6,15 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.17.1] – 2026-12-26
+
+### Behoben
+
+- Emulator-Screenshot-Tests: Kinderzimmer-Parallax,
+  Lobby-Extras, Podium und Tab-Leiste sind eigene Tests
+  statt weiterer `setContent`-Aufrufe in einem Test
+  (Compose erlaubt nur einen pro Test).
+
 ## [0.17.0] – 2026-12-26
 
 ### Geändert
