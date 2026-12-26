@@ -14,6 +14,7 @@ import com.github.shaeusler15.wuselfang.data.JoystickSide
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.ui.GameScreen
 import com.github.shaeusler15.wuselfang.ui.ResultScreen
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 
@@ -27,11 +28,22 @@ import org.junit.Test
  */
 class ModeJourneyTest {
 
+    companion object {
+        @BeforeClass @JvmStatic
+        fun disableAnimations() =
+            EmulatorTestSupport.disableAnimations()
+    }
+
     @get:Rule
     val composeRule = createComposeRule()
 
     @Test(timeout = 180000)
     fun alleModiBisZumPodium() {
+        // Uhr einfrieren und Frames gezielt pumpen:
+        // GameScreen rechnet jeden Frame neu (tick++),
+        // waitUntil/runOnIdle warten auf Idle, das auf
+        // langsamem Emulator nie kommt (v0.19.0 rot).
+        composeRule.mainClock.autoAdvance = false
         var mode by mutableStateOf(GameModeType.CLASSIC)
         var finished by mutableStateOf<Game?>(null)
         composeRule.setContent {
@@ -46,7 +58,7 @@ class ModeJourneyTest {
                         mode = mode,
                         // Zeitraffer: dt-Kappe 50ms/Frame machte
                         // 9s Spielzeit auf langsamem Emulator >45s.
-                        timeScale = 8.0,
+                        timeScale = 12.0,
                         onRoundEnd = { finished = it },
                         onExit = {}
                     )
@@ -67,24 +79,28 @@ class ModeJourneyTest {
             GameModeType.BOMB
         )
         for (next in modes) {
-            composeRule.runOnIdle {
-                finished = null
-                mode = next
+            finished = null
+            mode = next
+            // Countdown + Runde per Frame-Pumpen:
+            // dt-Kappe 50 ms x Zeitraffer 12 = 0,6 s
+            // Spielzeit pro Frame, ~16 Frames pro Modus
+            // statt Echtzeit-Warten. Hartes Limit mit
+            // Modusname statt stillem Idle-Timeout.
+            val deadline = System.currentTimeMillis() + 20_000
+            while (finished == null &&
+                System.currentTimeMillis() < deadline) {
+                composeRule.mainClock.advanceTimeBy(
+                    100, ignoreFrameDuration = true
+                )
+                Thread.sleep(10)
             }
-            // Countdown (3 s) + Runde (6 s) in Echtzeit;
-            // Infektion/Versteinern dürfen früher enden.
-            composeRule.waitUntil(timeoutMillis = 20_000) {
-                finished != null
+            check(finished != null) {
+                "Modus $next erreicht kein Podium (20 s)"
             }
-            // Kein waitForIdle: Podium-Konfetti/Animationen
-            // sind endlos, Idle kommt nie (CI-Hänger).
-            // Stattdessen auf den Nochmal-Knopf warten.
-            composeRule.waitUntil(timeoutMillis = 15_000) {
-                composeRule.onAllNodesWithText(
-                    "Nochmal", substring = true,
-                    useUnmergedTree = true
-                ).fetchSemanticsNodes().isNotEmpty()
-            }
+            // Podium-Zusammensetzung einen Frame geben.
+            composeRule.mainClock.advanceTimeBy(
+                350, ignoreFrameDuration = true
+            )
             // Podium mit Rangliste + Nochmal-Knopf.
             composeRule.onNodeWithText(
                 "Nochmal", substring = true, useUnmergedTree = true

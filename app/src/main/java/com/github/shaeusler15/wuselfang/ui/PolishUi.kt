@@ -148,6 +148,9 @@ fun FeedbackPlayer.onNetEffect(
  */
 @Composable
 fun ConfettiOverlay(modifier: Modifier = Modifier) {
+    // Ohne System-Animationen kein Frame-Loop
+    // (Barrierefreiheit + Emulator-Idle, v0.19.1).
+    if (!rememberAnimationsEnabled()) return
     var elapsed by remember { mutableStateOf(0.0) }
     LaunchedEffect(Unit) {
         var last = 0L
@@ -226,8 +229,9 @@ fun RankPill(
 ) {
     var pulse by remember { mutableStateOf(0f) }
     var lastRank by remember { mutableIntStateOf(rank.rank) }
-    LaunchedEffect(rank.rank) {
-        if (rank.rank != lastRank) {
+    val animationsEnabled = rememberAnimationsEnabled()
+    LaunchedEffect(rank.rank, animationsEnabled) {
+        if (animationsEnabled && rank.rank != lastRank) {
             lastRank = rank.rank
             // Kurzes Pulsieren über ~0,45 s.
             val start = System.nanoTime()

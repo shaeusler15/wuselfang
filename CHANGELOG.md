@@ -6,6 +6,26 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.1] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests v0.19.0 (11 Min, rot), ohne
+  Assertions zu schwächen: Animations-Aus fehlte
+  in Screenshot-/Modus-Tests (reihenfolge-abhängig
+  Endlos-Animationen, Compose nie idle) und das
+  Shell-Kommando wurde per sofortigem close()
+  ggf. abgebrochen – jetzt gemeinsame Vorbereitung
+  aller vier Klassen, Kommando bis EOF gelesen und
+  Wert verifiziert. Modus-Reise wartete per
+  waitUntil/runOnIdle auf Idle gegen die Spiel-
+  Frame-Schleife – jetzt eingefrorene Uhr mit
+  Frame-Pumpen und Zeitraffer 12 (~16 Frames pro
+  Modus statt Echtzeit). Journey-Settle 50→350 ms
+  als ein Frame-Sprung (Tab-/Pager-Animationen
+  fertig, gleiche Frame-Kosten). Konfetti und
+  Rang-Puls respektieren System-Animationen aus.
+
 ## [0.19.0] – 2026-12-26
 
 ### Behoben

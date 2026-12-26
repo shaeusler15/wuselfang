@@ -37,11 +37,8 @@ class JourneyTest {
         // Workflow disable-animations allein reicht nicht,
         // wenn alte Pipeline läuft.
         @BeforeClass @JvmStatic
-        fun disableAnimations() {
-            val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
-            listOf("animator_duration_scale","transition_animation_scale","window_animation_scale")
-                .forEach { ui.executeShellCommand("settings put global $it 0").close() }
-        }
+        fun disableAnimations() =
+            EmulatorTestSupport.disableAnimations()
     }
 
     @get:Rule
@@ -74,7 +71,7 @@ class JourneyTest {
         // ~21 schwere Panorama-Frames pro Schritt – das
         // war der Hauptgrund für Journey-Timeouts.
         composeRule.mainClock.advanceTimeBy(
-            50, ignoreFrameDuration = true
+            350, ignoreFrameDuration = true
         )
         Thread.sleep(10)
     }
@@ -149,6 +146,10 @@ class JourneyTest {
     @Test(timeout = 180000)
     fun ersterStart_TabsUndWischen() {
         // Home mit Spiel-Knöpfen + Tab-Leiste.
+        pumpUntil(15_000, "Home Start") {
+            hasTag("main_tab_bar") &&
+                hasTag("create_game_button")
+        }
         composeRule.onNodeWithTag("main_tab_bar").assertIsDisplayed()
         composeRule.onNodeWithText("Spiel erstellen", substring = true)
             .assertIsDisplayed()

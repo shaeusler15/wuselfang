@@ -42,11 +42,8 @@ class ParentJourneyTest {
         // Workflow disable-animations allein reicht nicht,
         // wenn alte Pipeline läuft.
         @BeforeClass @JvmStatic
-        fun disableAnimations() {
-            val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
-            listOf("animator_duration_scale","transition_animation_scale","window_animation_scale")
-                .forEach { ui.executeShellCommand("settings put global $it 0").close() }
-        }
+        fun disableAnimations() =
+            EmulatorTestSupport.disableAnimations()
     }
 
     @get:Rule
@@ -79,7 +76,7 @@ class ParentJourneyTest {
         // (CI v0.18.0) kam von den Frame-Massen, nicht
         // von der Reise selbst. Reise bleibt komplett.
         composeRule.mainClock.advanceTimeBy(
-            50, ignoreFrameDuration = true
+            350, ignoreFrameDuration = true
         )
         Thread.sleep(10)
     }
@@ -171,8 +168,11 @@ class ParentJourneyTest {
     /** Exakter Knopf-Text (Absprache-Text enthält ihn auch). */
     private fun clickExact(text: String) {
         waitText(text)
+        try {
+            composeRule.onNodeWithText(text).performScrollTo()
+        } catch (e: AssertionError) { }
+        idle()
         composeRule.onNodeWithText(text)
-            .performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick)
         idle()
     }
