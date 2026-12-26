@@ -47,6 +47,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import com.github.shaeusler15.wuselfang.ui.AppBackground
 import com.github.shaeusler15.wuselfang.ui.ProfileScreen
+import com.github.shaeusler15.wuselfang.ui.SettingsScreen
 import com.github.shaeusler15.wuselfang.ui.InfoText
 import com.github.shaeusler15.wuselfang.ui.SettingsGroup
 import com.github.shaeusler15.wuselfang.core.CompactLabels

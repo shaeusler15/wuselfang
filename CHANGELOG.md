@@ -6,6 +6,15 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.2] – 2026-12-26
+
+### Behoben
+
+- Fehlender `SettingsScreen`-Import im Screenshot-Test
+  ergänzt (CI `compileDebugAndroidTestKotlin` rot);
+  übrige androidTest-Referenzen geprüft, keine weiteren
+  fehlenden Imports.
+
 ## [0.18.1] – 2026-12-26
 
 ### Geändert
