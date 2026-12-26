@@ -58,7 +58,7 @@ class JourneyTest {
         composeRule.mainClock.advanceTimeBy(
             350, ignoreFrameDuration = true
         )
-        Thread.sleep(30)
+        Thread.sleep(10)
     }
 
     /**
@@ -76,7 +76,7 @@ class JourneyTest {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
             if (condition()) return
-            composeRule.mainClock.advanceTimeBy(200)
+            composeRule.mainClock.advanceTimeBy(200, ignoreFrameDuration = true)
             Thread.sleep(50)
         }
         if (condition()) return

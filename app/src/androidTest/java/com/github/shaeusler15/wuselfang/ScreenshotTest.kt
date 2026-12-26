@@ -110,7 +110,7 @@ class ScreenshotTest {
         }
         for (entry in sizes) {
             composeRule.runOnIdle { current = entry }
-            composeRule.mainClock.advanceTimeBy(600)
+            composeRule.mainClock.advanceTimeBy(600, ignoreFrameDuration = true)
             save("home-${entry.first}")
         }
     }
@@ -140,7 +140,7 @@ class ScreenshotTest {
         }
         for (entry in sizes) {
             composeRule.runOnIdle { current = entry }
-            composeRule.mainClock.advanceTimeBy(600)
+            composeRule.mainClock.advanceTimeBy(600, ignoreFrameDuration = true)
             save("home-karten-${entry.first}")
         }
     }
@@ -174,7 +174,7 @@ class ScreenshotTest {
             Triple("gross", 320 to 560, 1.35f)
         )) {
             composeRule.runOnIdle { current = entry }
-            composeRule.mainClock.advanceTimeBy(600)
+            composeRule.mainClock.advanceTimeBy(600, ignoreFrameDuration = true)
             save("optionen-schrift-${entry.first}")
         }
     }
@@ -203,7 +203,7 @@ class ScreenshotTest {
                 }
             }
         }
-        composeRule.mainClock.advanceTimeBy(600)
+        composeRule.mainClock.advanceTimeBy(600, ignoreFrameDuration = true)
         save("home-opa-grosse-schrift")
     }
 
@@ -356,7 +356,7 @@ class ScreenshotTest {
             Triple("quer", 800 to 400, 1.0f)
         )) {
             composeRule.runOnIdle { current = entry }
-            composeRule.mainClock.advanceTimeBy(600)
+            composeRule.mainClock.advanceTimeBy(600, ignoreFrameDuration = true)
             save("spiel-steuerung-${entry.first}")
         }
     }
@@ -416,19 +416,19 @@ class ScreenshotTest {
             composeRule.runOnIdle {
                 current = Triple(entry.first, entry.second, 1.0f)
             }
-            composeRule.mainClock.advanceTimeBy(700)
+            composeRule.mainClock.advanceTimeBy(700, ignoreFrameDuration = true)
             save("raum-home-${entry.first}")
         }
         composeRule.runOnIdle {
             current = Triple("opa", 320 to 560, 1.35f)
         }
-        composeRule.mainClock.advanceTimeBy(700)
+        composeRule.mainClock.advanceTimeBy(700, ignoreFrameDuration = true)
         save("raum-home-opa")
         // Alle Tabs betreten (Handy-Größe).
         composeRule.runOnIdle {
             current = Triple("handy", 400 to 800, 1.0f)
         }
-        composeRule.mainClock.advanceTimeBy(700)
+        composeRule.mainClock.advanceTimeBy(700, ignoreFrameDuration = true)
         for (tab in listOf(
             MainTab.FIGURE, MainTab.ALBUM, MainTab.SETTINGS
         )) {
@@ -452,7 +452,7 @@ class ScreenshotTest {
             Triple("opa", 320 to 560, 1.35f)
         )) {
             composeRule.runOnIdle { current = entry }
-            composeRule.mainClock.advanceTimeBy(700)
+            composeRule.mainClock.advanceTimeBy(700, ignoreFrameDuration = true)
             save("raum-optionen-${entry.first}")
         }
     }
@@ -514,7 +514,7 @@ class ScreenshotTest {
                 composeRule.runOnIdle {
                     current = camera to entry
                 }
-                composeRule.mainClock.advanceTimeBy(600)
+                composeRule.mainClock.advanceTimeBy(600, ignoreFrameDuration = true)
                 save(
                     "arena-${camera.name.lowercase()}-" +
                         entry.first
@@ -568,14 +568,14 @@ class ScreenshotTest {
         }
         for (personality in Personality.entries) {
             composeRule.runOnIdle { current = personality }
-            composeRule.mainClock.advanceTimeBy(600)
+            composeRule.mainClock.advanceTimeBy(600, ignoreFrameDuration = true)
             save(
                 "persoenlichkeit-" +
                     personality.name.lowercase()
             )
         }
         composeRule.runOnIdle { current = null }
-        composeRule.mainClock.advanceTimeBy(600)
+        composeRule.mainClock.advanceTimeBy(600, ignoreFrameDuration = true)
         save("arena-3d-zwei-daumen")
     }
 
@@ -616,7 +616,7 @@ class ScreenshotTest {
             3f to "kinderzimmer-optionen"
         )) {
             composeRule.runOnIdle { roomPos = pos }
-            composeRule.mainClock.advanceTimeBy(300)
+            composeRule.mainClock.advanceTimeBy(300, ignoreFrameDuration = true)
             save(name)
         }
     }
@@ -635,14 +635,14 @@ class ScreenshotTest {
                     )
             }
         }
-        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeBy(300, ignoreFrameDuration = true)
         save("lobby-extras-aus")
         composeRule.runOnIdle {
             extras = ModifierSettings(
                 snacks = true, obstacles = true
             )
         }
-        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeBy(300, ignoreFrameDuration = true)
         save("lobby-extras-an")
     }
 
@@ -671,7 +671,7 @@ class ScreenshotTest {
                 )
             }
         }
-        composeRule.mainClock.advanceTimeBy(600)
+        composeRule.mainClock.advanceTimeBy(600, ignoreFrameDuration = true)
         save("podium-host-drei-aktionen")
     }
 
@@ -702,7 +702,7 @@ class ScreenshotTest {
                 }
             }
         }
-        composeRule.mainClock.advanceTimeBy(400)
+        composeRule.mainClock.advanceTimeBy(400, ignoreFrameDuration = true)
         save("tab-leiste-wusel-icon")
     }
 }

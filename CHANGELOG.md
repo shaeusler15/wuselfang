@@ -6,6 +6,21 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.3] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests weiter beschleunigt (CI v0.18.2:
+  19 Tests, 3 rot): `pumpUntil` und alle Screenshot-
+  Settles springen die Test-Uhr jetzt in einem Frame
+  ans Ziel statt Frame für Frame schwere Panorama-
+  Bilder zu rendern (Parallax-Zwischenstände und
+  Online-Wusel-Wanderung bleiben framegenau).
+- Eltern-Modus-Reise in zwei Tests gesplittet
+  (Einrichtung/Beitrag/Danke und Kindwechsel nur mit
+  PIN, gleiche Abdeckung, je eigenes Aufräumen),
+  statt eines 300-s-Tests mit ~80 Schritten.
+
 ## [0.18.2] – 2026-12-26
 
 ### Behoben
