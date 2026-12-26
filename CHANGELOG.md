@@ -6,6 +6,22 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.6] – 2026-12-26
+
+### Behoben
+
+- CI-Tests nach v0.18.5 (413 Tests, 5 rot): Der
+  automatische Letzten-Cheat verfälschte Mechanik-Tests
+  (Zeitlupe bremste die Kombinations-Tests, Flitze die
+  Bot-Kalibrierung, Magnet saugte fallengelassene Items
+  ein) – diese Tests laufen jetzt mit Cheats aus
+  (Host-Schalter), Spielverhalten unverändert.
+  Protokoll-Test kennt das neue Cheat-Schalter-Feld in
+  der Lobby-Zeile. Socket-Tests (UDP-Presence,
+  TCP-Zeilenlimit) hängen/rot nicht mehr, wenn die
+  Testumgebung Loopback blockiert, sondern werden dann
+  übersprungen.
+
 ## [0.18.5] – 2026-12-26
 
 ### Hinzugefügt

@@ -7,6 +7,7 @@ import com.github.shaeusler15.wuselfang.core.PresenceSelf
 import com.github.shaeusler15.wuselfang.core.PresenceStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -34,14 +35,42 @@ class PresenceIntegrationTest {
         // zu bestehen macht den Test dort rot. IPv6 zuerst,
         // ohne IPv6 fällt das Binden auf 127.0.0.1 zurück.
         val socket: DatagramSocket = run {
-            val created = try {
-                DatagramSocket(0, InetAddress.getByName("::1"))
-            } catch (e: Exception) {
-                DatagramSocket(
-                    0, InetAddress.getByName("127.0.0.1")
-                )
+            // Familie per Probe-Paket an sich selbst wählen:
+            // Binden kann klappen, Senden aber vom System
+            // verboten sein (Operation not permitted) – dann
+            // andere Familie, sonst Test überspringen statt
+            // rot (Umgebung, kein App-Fehler).
+            var created: DatagramSocket? = null
+            for (host in listOf("::1", "127.0.0.1")) {
+                try {
+                    val candidate = DatagramSocket(
+                        0, InetAddress.getByName(host)
+                    )
+                    val probe = byteArrayOf(0)
+                    candidate.send(
+                        DatagramPacket(
+                            probe, probe.size,
+                            candidate.localAddress,
+                            candidate.localPort
+                        )
+                    )
+                    // Probe wieder aus dem Puffer holen,
+                    // sonst zählt sie als erstes Paket.
+                    candidate.soTimeout = 1_000
+                    candidate.receive(
+                        DatagramPacket(ByteArray(16), 16)
+                    )
+                    created = candidate
+                    break
+                } catch (e: Exception) {
+                    // nächste Familie versuchen
+                }
             }
-            created.apply { soTimeout = 3_000 }
+            assumeTrue(
+                "UDP-Loopback in dieser Umgebung verboten",
+                created != null
+            )
+            created!!.apply { soTimeout = 3_000 }
         }
         val registry = PresenceRegistry(sessionId)
         val port: Int get() = socket.localPort

@@ -32,7 +32,10 @@ class SnackCameraTest {
         modifiers: ModifierSettings = ModifierSettings(snacks = true)
     ): Game = Game(
         players(count, bots), mode, 90.0, Random(seed),
-        modifiers = modifiers
+        modifiers = modifiers,
+        // Cheats aus: Naschen-Mechanik pur (Magnet als
+        // Letzten-Cheat würde fallengelassene Items einsaugen).
+        cheatsEnabled = false
     )
 
     private fun stepSeconds(

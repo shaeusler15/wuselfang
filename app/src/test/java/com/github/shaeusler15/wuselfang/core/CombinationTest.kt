@@ -36,9 +36,12 @@ class CombinationTest {
                         isBot = true
                     )
                 }
+                // Cheats aus: Modi × Extras pur prüfen, sonst
+                // bremst z. B. Zeitlupe als Letzten-Cheat die Zeit.
                 val game = Game(
                     players, modeFor(type), 90.0,
-                    Random(1000 + mask), modifiers = modifiers
+                    Random(1000 + mask), modifiers = modifiers,
+                    cheatsEnabled = false
                 )
                 val bots = BotController(Random(mask))
                 repeat(5 * 30) {

@@ -5,9 +5,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketTimeoutException
 import kotlin.random.Random
 
 /**
@@ -177,8 +180,24 @@ class AuditV014Test {
     @Test
     fun `Protokoll-Zeile zu lang wird verworfen statt Speicher zu fuellen`() {
         val server = ServerSocket(0)
-        val clientSocket = Socket("127.0.0.1", server.localPort)
-        val serverSocket = server.accept()
+        // Timeouts: Blockiert die Umgebung Loopback, hängt
+        // accept() sonst endlos – dann überspringen statt
+        // rot/hängend (Umgebung, kein App-Fehler).
+        server.soTimeout = 5_000
+        val clientSocket = Socket()
+        val serverSocket = try {
+            clientSocket.connect(
+                InetSocketAddress("127.0.0.1", server.localPort),
+                5_000
+            )
+            server.accept()
+        } catch (e: SocketTimeoutException) {
+            assumeTrue(
+                "TCP-Loopback in dieser Umgebung blockiert",
+                false
+            )
+            throw e
+        }
         val conn = LineConnection(serverSocket)
         val writer = clientSocket.getOutputStream()
         // Normale Zeile geht durch.

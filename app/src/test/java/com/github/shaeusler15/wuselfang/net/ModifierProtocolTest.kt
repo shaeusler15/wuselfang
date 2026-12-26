@@ -210,7 +210,10 @@ class ModifierProtocolTest {
             )
         )
         assertTrue(lobbyLine.startsWith("LOBBY|90|2||"))
-        assertTrue(lobbyLine.endsWith("|31"))
+        // Modifier-Maske an alter Stelle, Cheat-Schalter
+        // (v0.18.5) als neues Feld hinten dran – alter
+        // Client liest nur bis zur Maske.
+        assertTrue(lobbyLine.endsWith("|31|1"))
 
         val startLine = Protocol.encode(
             Protocol.Message.Start(

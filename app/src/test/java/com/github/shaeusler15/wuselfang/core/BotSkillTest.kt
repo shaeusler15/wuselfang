@@ -79,7 +79,12 @@ class BotSkillTest {
         val players = botRoster().take(6).mapIndexed { index, profile ->
             PlayerState(index, profile.name, profile.figure, isBot = true)
         }
-        return Game(players, ClassicMode(), roundSeconds = 600.0, random = Random(seed))
+        // Cheats aus: Kalibrierung misst die Bot-Stufen pur,
+        // ohne Letzten-Cheat (Flitze/Zeitlupe verfälschen Fänge).
+        return Game(
+            players, ClassicMode(), roundSeconds = 600.0,
+            random = Random(seed), cheatsEnabled = false
+        )
     }
 
     private fun totalCatches(skill: BotSkill): Int {
