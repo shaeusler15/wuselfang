@@ -629,7 +629,7 @@ fun ChildPickerScreen(
                             if (isCurrent) GREEN_DARK else SAND_BORDER,
                             RoundedCornerShape(24.dp)
                         )
-                        .testTag("child_pick")
+                        .testTag("child_pick_${child.name}")
                         .clickable {
                             if (isCurrent) {
                                 onPick(child.id)
@@ -1930,7 +1930,13 @@ fun ParentAreaScreen(
                             confirmDeleteChild = false
                         },
                         label = { Text(child.name.ifEmpty { "Wusel" }) },
+                        // Eindeutig pro Kind: Name steht auch
+                        // im Namensfeld darunter (2 Knoten,
+                        // CI v0.19.5 KindA41839).
                         modifier = Modifier.heightIn(min = 48.dp)
+                            .testTag(
+                                "parent_child_chip_${child.name}"
+                            )
                     )
                 }
             }
@@ -1957,6 +1963,7 @@ fun ParentAreaScreen(
                     label = { Text("Name") },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
+                        .testTag("parent_child_name_field")
                 )
             }
             Text("Wusel-Farbe", fontSize = 15.sp, color = MUTED)

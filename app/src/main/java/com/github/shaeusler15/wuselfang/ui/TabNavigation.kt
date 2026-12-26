@@ -80,13 +80,17 @@ fun MainTabBar(
                             Color.Transparent
                         }
                     )
+                    // Tag aussen + merge: sonst schluckt der
+                    // gemergte Semantics-Knoten den Tag und
+                    // onNodeWithTag findet tab_settings nicht
+                    // (CI v0.19.5).
+                    .testTag("tab_${tab.name.lowercase()}")
                     .clickable { onSelect(tab) }
-                    .semantics {
+                    .semantics(mergeDescendants = true) {
                         role = Role.Tab
                         this.selected = isSelected
                         contentDescription = tab.displayName
                     }
-                    .testTag("tab_${tab.name.lowercase()}")
                     .padding(vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {

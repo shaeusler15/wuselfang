@@ -271,11 +271,31 @@ class ParentJourneyTest {
         waitText("Wartet auf Danke")
     }
 
+    private fun hasTag(tag: String): Boolean =
+        composeRule.onAllNodesWithTag(tag)
+            .fetchSemanticsNodes().isNotEmpty()
+
     /** Optionen -> Familienbereich -> PIN-Gate -> Modus an. */
     private fun openParentArea() {
-        composeRule.onNodeWithTag("tab_settings").performSemanticsAction(SemanticsActions.OnClick)
-        idle()
-        clickTag("settings_family")
+        // Tab-Leiste fehlt, wenn ein frueherer Lauf den
+        // Eltern-Modus an liess: App startet dann in der
+        // Kinderauswahl (keine Tabs, CI v0.19.5
+        // tab_settings not found). Von dort direkt ueber
+        // Familienbereich-Knopf (thumb_primary) ins Gate.
+        val deadline = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < deadline &&
+            !hasTag("tab_settings") && !hasText("Wer spielt?")) {
+            composeRule.mainClock.advanceTimeBy(
+                100, ignoreFrameDuration = true
+            )
+            Thread.sleep(20)
+        }
+        if (hasTag("tab_settings")) {
+            clickTag("tab_settings")
+            clickTag("settings_family")
+        } else {
+            clickTag("thumb_primary")
+        }
         passParentGate()
         composeRule.onNodeWithTag("parent_mode_switch")
             .also { scrollSemantics(it) }
@@ -301,8 +321,7 @@ class ParentJourneyTest {
 
     private fun chooseChild(name: String) {
         waitText("Wer spielt?")
-        composeRule.onNodeWithText(name, substring = true)
-            .also { scrollSemantics(it) }.performSemanticsAction(SemanticsActions.OnClick)
+        clickTag("child_pick_$name")
         waitText("Hallo $name")
         enterPin()
         waitText("Hallo $name! 👋")
@@ -320,8 +339,7 @@ class ParentJourneyTest {
         openParentArea()
         setupChild(childA)
         // Eigenen Beitrag anlegen (Zusatzzeit Default aus).
-        composeRule.onNodeWithText(childA)
-            .also { scrollSemantics(it) }.performSemanticsAction(SemanticsActions.OnClick)
+        clickTag("parent_child_chip_$childA")
         idle()
         composeRule.onNodeWithTag("parent_new_task_title")
             .also { scrollSemantics(it) }
@@ -359,8 +377,7 @@ class ParentJourneyTest {
         idle()
         waitText("Gerade wartet nichts auf Danke")
         // Basiszeit bleibt 10, Zusatzzeit 0: keine Bezahlung.
-        composeRule.onNodeWithText(childA)
-            .also { scrollSemantics(it) }.performSemanticsAction(SemanticsActions.OnClick)
+        clickTag("parent_child_chip_$childA")
         idle()
         composeRule.onNodeWithText(
             "Basiszeit heute noch: 10 Minuten", substring = true
@@ -392,8 +409,7 @@ class ParentJourneyTest {
         composeRule.onNodeWithText("Kind wechseln", substring = true)
             .also { scrollSemantics(it) }.performSemanticsAction(SemanticsActions.OnClick)
         waitText("Kind wechseln 🐾")
-        composeRule.onNodeWithText(childB, substring = true)
-            .also { scrollSemantics(it) }.performSemanticsAction(SemanticsActions.OnClick)
+        clickTag("child_pick_$childB")
         waitText("Hallo $childB")
         enterPin()
         waitText("Hallo $childB! 👋")

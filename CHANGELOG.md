@@ -6,6 +6,21 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.6] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests v0.19.5 (20 Tests, 2 rot): Eltern-Reise
+  fand KindA… als 2 Knoten (Chip + Namensfeld). Kinder
+  jetzt per eindeutigem Tag (`parent_child_chip_<Name>`,
+  `child_pick_<Name>`), Namensfeld eigener Tag.
+- `tab_settings` nicht gefunden: Tab-Tag saß innen und
+  konnte im gemergten Semantics-Knoten untergehen, jetzt
+  außen mit mergeDescendants. Zusätzlich starten
+  Journey/Eltern robust aus der Kinderauswahl, falls ein
+  Lauf den Eltern-Modus an ließ (dann gibt es keine
+  Tab-Leiste).
+
 ## [0.19.5] – 2026-12-26
 
 ### Behoben

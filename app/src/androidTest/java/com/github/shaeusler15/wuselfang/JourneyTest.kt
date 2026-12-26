@@ -186,8 +186,53 @@ class JourneyTest {
         idle()
     }
 
+
+    /**
+     * Tab-Leiste sicherstellen (CI v0.19.5 tab_settings
+     * not found): liess ein Eltern-Lauf den Modus an,
+     * startet die App in der Kinderauswahl ohne Tabs.
+     * Dann ueber Familienbereich + Test-PIN den Modus
+     * ausmachen, statt 15 s auf einen Tab zu warten,
+     * der nie kommt.
+     */
+    private fun ensureTabBar() {
+        pumpUntil(15_000, "Tab-Leiste oder Kinderauswahl") {
+            hasTag("tab_settings") || hasText("Wer spielt?")
+        }
+        if (hasTag("tab_settings")) return
+        clickTag("thumb_primary", scroll = false)
+        pumpUntil(10_000, "Eltern-PIN") { hasText("Eltern-PIN") }
+        "1234".forEach { digit ->
+            composeRule.onNodeWithText(digit.toString())
+                .performSemanticsAction(SemanticsActions.OnClick)
+        }
+        composeRule.onNodeWithText("OK")
+            .performSemanticsAction(SemanticsActions.OnClick)
+        idle()
+        if (hasText("PIN nochmal eingeben")) {
+            "1234".forEach { digit ->
+                composeRule.onNodeWithText(digit.toString())
+                    .performSemanticsAction(
+                        SemanticsActions.OnClick
+                    )
+            }
+            composeRule.onNodeWithText("OK")
+                .performSemanticsAction(SemanticsActions.OnClick)
+            idle()
+        }
+        pumpUntil(10_000, "Eltern-Schalter") {
+            hasTag("parent_mode_switch")
+        }
+        clickTag("parent_mode_switch")
+        clickTag("thumb_primary", scroll = false)
+        pumpUntil(15_000, "Tab-Leiste nach Eltern-Aus") {
+            hasTag("tab_settings")
+        }
+    }
+
     @Test(timeout = 180000)
     fun ersterStart_TabsUndWischen() {
+        ensureTabBar()
         // Home mit Spiel-Knöpfen + Tab-Leiste.
         pumpUntil(15_000, "Home Start") {
             hasTag("main_tab_bar") &&
@@ -298,6 +343,7 @@ class JourneyTest {
 
     @Test(timeout = 180000)
     fun kameraEinstellungBleibtNachNeustart() {
+        ensureTabBar()
         clickTag("tab_settings", scroll = false)
         // Kamera-Chip per Tag (Text kommt auch im
         // Untertitel vor -> Mehrdeutigkeit), hinscrollen.
