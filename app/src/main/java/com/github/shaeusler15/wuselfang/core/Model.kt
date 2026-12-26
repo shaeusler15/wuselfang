@@ -156,7 +156,9 @@ data class PlayerProfile(
      * Persönlichkeit: nur Sprüche/Tricks/Reaktionen/
      * Verhalten, niemals Aussehen (siehe [Personality]).
      */
-    val personality: Personality = Personality.DEFAULT
+    val personality: Personality = Personality.DEFAULT,
+    /** Aktive Cheats (v0.18.5, immer nutzbar). */
+    val cheats: Set<Cheat> = emptySet()
 )
 
 /** Rollen aller Modi (CROWN/BOMB kommen in Sprint 4 dazu). */
@@ -182,7 +184,9 @@ class PlayerState(
     /** Persönlicher Fang-Effekt dieses Spielers. */
     val catchEffect: CatchEffect = CatchEffect(),
     /** Persönlichkeit (nur Verhalten, kein Aussehen). */
-    val personality: Personality = Personality.DEFAULT
+    val personality: Personality = Personality.DEFAULT,
+    /** Aktive Cheats des Spielers (v0.18.5). */
+    val cheats: Set<Cheat> = emptySet()
 ) {
     var pos: Vec2 = Vec2.ZERO
     var vel: Vec2 = Vec2.ZERO
@@ -202,6 +206,24 @@ class PlayerState(
     var dashReadyAt: Double = 0.0
 
     var connected: Boolean = true
+
+    /**
+     * Automatischer Letzten-Cheat (v0.18.5): zufälliger
+     * vorteilhafter Cheat, solange allein Letzter.
+     * Host-autoritativ, nicht auswählbar.
+     */
+    var lastPlaceCheat: Cheat? = null
+
+    /** Alle gerade wirkenden Cheats (eigene + Letzten-Cheat). */
+    val effectiveCheats: Set<Cheat>
+        get() = if (lastPlaceCheat == null) {
+            cheats
+        } else {
+            cheats + lastPlaceCheat!!
+        }
+
+    /** Spur/Schweif-Positionen (Cheat, Host rechnet). */
+    val trailTracker = TrailTracker()
 
     // ---------- Modifier-Zustände (siehe Modifiers.kt) ----------
 

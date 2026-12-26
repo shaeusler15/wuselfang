@@ -206,13 +206,13 @@ class JourneyTest {
         idle()
         // Kamera-Gruppe kann unter der Falz liegen:
         // erst hinscrollen, dann klicken (CI v0.18.0:
-        // Schräg-Hinweis nicht gefunden).
-        composeRule.onNodeWithText("📐 Schräg")
+        // Nah-dran-Hinweis nicht gefunden).
+        composeRule.onNodeWithText("🔍 Nah dran")
             .performScrollTo()
             .performClick()
         idle()
-        pumpUntil(10_000, "Schräg-Hinweis nach Auswahl") {
-            hasText("Schräg 📐 – Arena gekippt")
+        pumpUntil(10_000, "Nah-dran-Hinweis nach Auswahl") {
+            hasText("Nah dran 🔍 – Kamera fährt mit")
         }
         // App neu starten (Activity recreate wie Drehen/Neustart).
         composeRule.activityRule.scenario.recreate()
@@ -229,11 +229,11 @@ class JourneyTest {
         // sein – pumpen statt einmalig assertExists, weil
         // Scroll-Position/Composition nach Neustart erst
         // ankommen müssen.
-        pumpUntil(15_000, "Schräg-Hinweis nach Neustart") {
-            hasText("Schräg 📐 – Arena gekippt")
+        pumpUntil(15_000, "Nah-dran-Hinweis nach Neustart") {
+            hasText("Nah dran 🔍 – Kamera fährt mit")
         }
         composeRule.onNodeWithText(
-            "Schräg 📐 – Arena gekippt", substring = true
+            "Nah dran 🔍 – Kamera fährt mit", substring = true
         ).performScrollTo().assertIsDisplayed()
         // Zurück auf Totale für andere Tests.
         composeRule.onNodeWithText("🗺️ Totale")

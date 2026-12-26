@@ -6,6 +6,50 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.5] – 2026-12-26
+
+### Hinzugefügt
+
+- Pipeline-Qualität (lokal vorbereitet, Workflow-Dateien
+  muss Simon einmalig in GitHub übernehmen): Android Lint,
+  Coverage-Bericht, Trivy-Schwachstellen-/Secret-Scan mit
+  SBOM, CodeQL, Dependabot, parallele Jobs, Emulator in
+  2 Shards, Least-Privilege-Rechte. Details in
+  `docs/PIPELINE.md`, lokal `scripts/local-check.sh`.
+
+- Cheats (Simon): Auf der Wusel-Seite gibt es einen
+  neuen Punkt „Cheats“ mit Texteingabe für geheime
+  Kommandos – ohne Einschränkungen, immer nutzbar.
+  Hinweise nur als Rätsel im Album und in
+  Sprechblasen, Kommandos stehen nicht offen in der
+  App. Wirkungen u. a. doppelt so schnell, doppelt
+  so groß, Spur/Schweif, Mini, Glitzer-Spur, Zeitlupe
+  für alle, Hüpfen, Tarnung, Futter-Magnet und
+  doppelte Punkte bei halber Geschwindigkeit.
+  Aktive Cheats dezent als Badge, Host-autoritativ
+  im LAN synchron.
+- Letzter der Runde bekommt automatisch einen
+  zufälligen vorteilhaften Cheat (nicht auswählbar,
+  Badge mit 🆘), Wechsel sobald nicht mehr allein
+  Letzter.
+- Host kann beim Spiel erstellen Cheats an/aus
+  stellen (Lobby-Sync); aus bedeutet keine
+  Cheat-Effekte, auch kein Letzten-Bonus.
+
+### Geändert
+
+- Arena ist jetzt ein Rechteck statt Kreis (Simon):
+  festes Hochformat 2:3 für alle Geräte, füllt den
+  Bildschirm zwischen HUD-Leiste oben und Daumenzone
+  unten, Ecken sind Spielfläche (ca. 22 % mehr Fläche).
+  Kollisionen, Spawn, Bots, Schrumpfen, Freimal,
+  Hindernisse, Power-ups, Naschen, Minimap und alle
+  Kameras (Totale/Nah dran/3D) auf Rechteck umgestellt,
+  klare Ränder.
+- 2,5D-Kamera „Schräg 📐“ entfernt (Simon).
+  Gespeicherte Auswahl fällt auf die Totale zurück;
+  Kamera-Knopf schaltet Totale → Nah dran → 3D.
+
 ## [0.18.4] – 2026-12-26
 
 ### Hinzugefügt

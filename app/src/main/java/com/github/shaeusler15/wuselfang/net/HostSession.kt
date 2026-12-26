@@ -46,7 +46,8 @@ class HostSession(
     initialMode: GameModeType = GameModeType.CLASSIC,
     // Nur für Tests abweichend: 0 = Runde startet ohne Countdown.
     private val countdownSeconds: Double = RoundCountdown.DURATION_SECONDS,
-    initialModifiers: ModifierSettings = ModifierSettings.NONE
+    initialModifiers: ModifierSettings = ModifierSettings.NONE,
+    initialCheatsEnabled: Boolean = true
 ) {
 
     data class State(
@@ -85,6 +86,8 @@ class HostSession(
          * laufenden Runde stehen zusätzlich im Snapshot.
          */
         val modifiers: ModifierSettings = ModifierSettings.NONE,
+        /** Host-Schalter: Cheats erlaubt? */
+        val cheatsEnabled: Boolean = true,
         /** Freimal der laufenden Runde (null = keins). */
         val safeIsland: SafeIsland? = null,
         /** Hindernisse der laufenden Runde (leer = keine). */
@@ -105,7 +108,8 @@ class HostSession(
         State(
             botCount = initialBotCount.coerceIn(0, 8),
             botSkill = initialBotSkill, mode = initialMode,
-            modifiers = initialModifiers
+            modifiers = initialModifiers,
+            cheatsEnabled = initialCheatsEnabled
         )
     )
         private set
@@ -233,6 +237,14 @@ class HostSession(
         broadcastLobby()
     }
 
+    /** Cheat-Schalter setzen, Lobby-Sync an alle. */
+    fun setCheatsEnabled(enabled: Boolean) {
+        synchronized(lock) {
+            state = state.copy(cheatsEnabled = enabled)
+        }
+        broadcastLobby()
+    }
+
     fun setBotSkill(skill: BotSkill) {
         synchronized(lock) {
             state = state.copy(botSkill = skill)
@@ -267,7 +279,8 @@ class HostSession(
                 PlayerState(
                     HOST_ID, displayName(profile), profile.figure,
                     isBot = false, catchEffect = profile.catchEffect,
-                    personality = profile.personality
+                    personality = profile.personality,
+                    cheats = profile.cheats
                 )
             )
             clients.values.forEach { client ->
@@ -275,7 +288,8 @@ class HostSession(
                 humans += PlayerState(
                     client.id, displayName(clientProfile), clientProfile.figure,
                     isBot = false, catchEffect = clientProfile.catchEffect,
-                    personality = clientProfile.personality
+                    personality = clientProfile.personality,
+                    cheats = clientProfile.cheats
                 )
             }
             val maxBots = (MAX_PLAYERS - humans.size).coerceAtLeast(0)
@@ -314,7 +328,8 @@ class HostSession(
             }
             val newGame = Game(
                 all, actualMode.create(), state.roundSeconds.toDouble(),
-                random, modifiers = state.modifiers
+                random, modifiers = state.modifiers,
+                cheatsEnabled = state.cheatsEnabled
             )
             game = newGame
             // Bereit-Phase + Countdown als eine Restzeit:
@@ -524,7 +539,8 @@ class HostSession(
                 name = hello.name.ifBlank { "Wusel" }.take(16),
                 figure = hello.figure,
                 catchEffect = hello.catchEffect,
-                personality = hello.personality
+                personality = hello.personality,
+                cheats = hello.cheats
             )
             identityById[client.id] = Protocol.NetPlayer(
                 id = client.id,
@@ -533,7 +549,8 @@ class HostSession(
                 isBot = false,
                 isHost = false,
                 catchEffect = hello.catchEffect,
-                personality = hello.personality
+                personality = hello.personality,
+                cheats = hello.cheats
             )
             client.connection.send(
                 Protocol.Message.Welcome(client.id, state.roomCode)
@@ -545,7 +562,8 @@ class HostSession(
                 val player = PlayerState(
                     client.id, displayName(client.profile!!), hello.figure,
                     isBot = false, catchEffect = hello.catchEffect,
-                    personality = hello.personality
+                    personality = hello.personality,
+                    cheats = hello.cheats
                 )
                 currentGame.addPlayerLate(player, random)
                 // Party-Späteeinsteiger: Median-Gesamtpunkte.
@@ -582,7 +600,8 @@ class HostSession(
                         isBot = false,
                         isHost = false,
                         catchEffect = hello.catchEffect,
-                        personality = hello.personality
+                        personality = hello.personality,
+                        cheats = hello.cheats
                     ),
                     message = "${displayName(client.profile!!)} ist dazugekommen! 👋"
                 )
@@ -1033,7 +1052,8 @@ class HostSession(
         isBot = false,
         isHost = true,
         catchEffect = profile.catchEffect,
-        personality = profile.personality
+        personality = profile.personality,
+        cheats = profile.cheats
     )
 
     private fun lobbyPlayersLocked(): List<Protocol.NetPlayer> {
@@ -1047,7 +1067,8 @@ class HostSession(
                 isBot = false,
                 isHost = false,
                 catchEffect = clientProfile.catchEffect,
-                personality = clientProfile.personality
+                personality = clientProfile.personality,
+                cheats = clientProfile.cheats
             )
         }
         return result
@@ -1060,7 +1081,9 @@ class HostSession(
         isBot = isBot,
         isHost = id == HOST_ID,
         catchEffect = catchEffect,
-        personality = personality
+        personality = personality,
+        cheats = cheats,
+        lastPlaceCheat = lastPlaceCheat
     )
 
     private fun snapshotOf(currentGame: Game): Protocol.Snapshot = Protocol.Snapshot(
@@ -1095,7 +1118,13 @@ class HostSession(
                 doublePointsLeft =
                     player.doublePointsLeft(currentGame.time),
                 hasShield = player.hasShield,
-                carriedTreat = player.carriedTreat
+                carriedTreat = player.carriedTreat,
+                cheats = currentGame.activeCheats(player),
+                lastPlaceCheat = if (currentGame.cheatsEnabled) {
+                    player.lastPlaceCheat
+                } else {
+                    null
+                }
             )
         },
         modifiers = currentGame.modifiers,
@@ -1119,7 +1148,15 @@ class HostSession(
                     snack.remainingSeconds(currentGame.time),
                 dropped = snack.dropped
             )
-        }
+        },
+        trails = if (currentGame.cheatsEnabled) {
+            currentGame.players.associate {
+                it.id to it.trailTracker.trail
+            }.filterValues { it.size >= 2 }
+        } else {
+            emptyMap()
+        },
+        cheatsEnabled = currentGame.cheatsEnabled
     )
 
     private fun lobbyMessage(): Protocol.Message.Lobby =
@@ -1128,7 +1165,8 @@ class HostSession(
             state.botSkill, state.mode,
             partyRound = state.partyRound,
             roundMode = state.roundMode,
-            modifiers = state.modifiers
+            modifiers = state.modifiers,
+            cheatsEnabled = state.cheatsEnabled
         )
 
     /**

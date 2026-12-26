@@ -20,7 +20,9 @@ class Game(
     val mode: GameMode,
     val roundSeconds: Double = Balance.DEFAULT_ROUND_SECONDS,
     private val random: Random = Random.Default,
-    val modifiers: ModifierSettings = ModifierSettings.NONE
+    val modifiers: ModifierSettings = ModifierSettings.NONE,
+    /** Host-Schalter (v0.18.5): aus = keine Cheat-Effekte. */
+    val cheatsEnabled: Boolean = true
 ) {
     /** Vergangene Spielzeit in Sekunden. */
     var time: Double = 0.0
@@ -168,6 +170,29 @@ class Game(
 
     fun playerById(id: Int): PlayerState? = players.firstOrNull { it.id == id }
 
+    /** Wirkende Cheats (Host aus = keine, auch kein Letzten-Bonus). */
+    fun activeCheats(player: PlayerState): Set<Cheat> =
+        if (cheatsEnabled) player.effectiveCheats else emptySet()
+
+    /** Letzter allein? Dann zufälliger vorteilhafter Cheat. */
+    private fun updateLastPlaceCheat() {
+        if (!cheatsEnabled) {
+            players.forEach { it.lastPlaceCheat = null }
+            return
+        }
+        val lastId = CheatLogic.lastPlaceId(
+            players.associate { it.id to it.score }
+        )
+        players.forEach { player ->
+            if (player.id != lastId) {
+                player.lastPlaceCheat = null
+            } else if (player.lastPlaceCheat == null) {
+                player.lastPlaceCheat =
+                    CheatLogic.randomBeneficial(random)
+            }
+        }
+    }
+
     /**
      * Punkte vergeben – einzige Stelle für positive Punkte, damit
      * Modifier-Regeln überall gleich gelten:
@@ -180,11 +205,12 @@ class Game(
     fun awardPoints(player: PlayerState, points: Double): Double {
         if (points <= 0.0) return 0.0
         if (player.islandProtected) return 0.0
-        val awarded = if (player.isDoublePointsActive(time)) {
+        var awarded = if (player.isDoublePointsActive(time)) {
             points * 2.0
         } else {
             points
         }
+        awarded *= CheatLogic.pointsFactor(activeCheats(player))
         player.score += awarded
         return awarded
     }
@@ -319,8 +345,7 @@ class Game(
 
     /** Freie Spawn-Position am Rand des aktuellen Felds. */
     private fun lateSpawnPosition(random: Random): Vec2 {
-        val dist = (fieldRadius - Balance.PLAYER_RADIUS * 1.5)
-            .coerceAtLeast(0.0)
+        val margin = Balance.PLAYER_RADIUS * 1.5
         fun free(pos: Vec2): Boolean {
             if (safeIsland != null && safeIsland.contains(pos)) {
                 return false
@@ -332,14 +357,24 @@ class Game(
         }
         repeat(60) {
             val angle = random.nextDouble() * 2.0 * Math.PI
-            val pos = Vec2(cos(angle) * dist, sin(angle) * dist)
+            val pos = ArenaShape.clamp(
+                Vec2(
+                    cos(angle) * ArenaShape.halfWidth(fieldRadius),
+                    sin(angle) * ArenaShape.halfHeight(fieldRadius)
+                ), fieldRadius, margin
+            )
             if (free(pos)) return pos
         }
         // Deterministischer Winkel-Scan als Fallback.
         var step = 0
         while (step < 72) {
             val angle = step * 2.0 * Math.PI / 72.0
-            val pos = Vec2(cos(angle) * dist, sin(angle) * dist)
+            val pos = ArenaShape.clamp(
+                Vec2(
+                    cos(angle) * ArenaShape.halfWidth(fieldRadius),
+                    sin(angle) * ArenaShape.halfHeight(fieldRadius)
+                ), fieldRadius, margin
+            )
             if (free(pos)) return pos
             step++
         }
@@ -398,9 +433,17 @@ class Game(
      */
     fun step(dt: Double, inputs: Map<Int, PlayerInput>) {
         if (phase == GamePhase.FINISHED) return
-        val stepDt = dt.coerceIn(0.0, 0.05)
+        var stepDt = dt.coerceIn(0.0, 0.05)
         if (stepDt == 0.0) return
+        // Zeitlupe-Cheat: gilt für alle (Host-autoritativ).
+        if (cheatsEnabled && players.any {
+                Cheat.SLOWMO in it.effectiveCheats
+            }
+        ) {
+            stepDt *= 0.5
+        }
         time += stepDt
+        updateLastPlaceCheat()
         // Nie ohne Fänger/Träger spielen (v0.12.3).
         ensureRoles()
 
@@ -411,6 +454,14 @@ class Game(
 
         players.forEach { player ->
             movePlayer(player, inputs[player.id] ?: PlayerInput(), stepDt)
+        }
+        players.forEach { player ->
+            val cheats = activeCheats(player)
+            if (Cheat.TRAIL in cheats || Cheat.GLITTER in cheats) {
+                player.trailTracker.update(player.pos)
+            } else {
+                player.trailTracker.clear()
+            }
         }
         updateSafeIsland()
         updatePowerUp()
@@ -448,12 +499,11 @@ class Game(
 
     /** Figur sanft in das aktuelle Feld schieben (Rand-Gleiten). */
     private fun clampToField(player: PlayerState) {
-        val maxDist = (fieldRadius - Balance.PLAYER_RADIUS)
-            .coerceAtLeast(0.0)
-        val dist = player.pos.length
-        if (dist > maxDist && dist > 1e-9) {
-            player.pos = player.pos * (maxDist / dist)
-        }
+        player.pos = ArenaShape.clamp(
+            player.pos, fieldRadius,
+            Balance.PLAYER_RADIUS *
+                CheatLogic.sizeFactor(activeCheats(player))
+        )
     }
 
     /** Startposition aus Hindernis/Freimal herausschieben. */
@@ -504,7 +554,8 @@ class Game(
             player.dashReadyAt = time + Balance.DASH_COOLDOWN_SECONDS
         }
 
-        var speed = Balance.BASE_SPEED * mode.speedFactor(this, player)
+        var speed = Balance.BASE_SPEED * mode.speedFactor(this, player) *
+            CheatLogic.speedFactor(activeCheats(player))
         if (player.isSlowed(time)) speed *= Balance.SLOW_SPEED_FACTOR
         if (player.isDashing(time)) speed *= Balance.DASH_SPEED_FACTOR
         // Turbo-Schuh: +25 %, stapelt sich mit Dash/Schrecksekunde.
@@ -657,7 +708,11 @@ class Game(
             for (j in i + 1 until players.size) {
                 val a = players[i]
                 val b = players[j]
-                if (a.pos.distanceTo(b.pos) < Balance.CATCH_DISTANCE) {
+                val catchDistance = Balance.PLAYER_RADIUS *
+                    CheatLogic.sizeFactor(activeCheats(a)) +
+                    Balance.PLAYER_RADIUS *
+                    CheatLogic.sizeFactor(activeCheats(b)) + 0.8
+                if (a.pos.distanceTo(b.pos) < catchDistance) {
                     if (touch(a, b)) {
                         // Runde durch diese Berührung entschieden
                         // (z. B. nur noch ein Läufer bei Infektion):
@@ -773,6 +828,28 @@ class Game(
         // Einsammeln: nächste Figur an der Leckerei gewinnt.
         // Versteinerte und Freimal-Geschützte naschen nicht
         // (Schutz = keine Punkte, Leckerei bleibt liegen).
+        // Magnet-Cheat: Futter fliegt zum Spieler.
+        if (cheatsEnabled) {
+            val magnets = players.filter {
+                Cheat.MAGNET in activeCheats(it) &&
+                    it.role != Role.FROZEN
+            }
+            if (magnets.isNotEmpty()) {
+                mutableSnacks.forEach { snack ->
+                    val target = magnets
+                        .minByOrNull { it.pos.distanceTo(snack.pos) }
+                    if (target != null) {
+                        val dist = target.pos.distanceTo(snack.pos)
+                        if (dist in 0.1..26.0) {
+                            val step = minOf(dist, 55.0 * 0.033)
+                            snack.pos = snack.pos +
+                                (target.pos - snack.pos)
+                                    .normalized() * step
+                        }
+                    }
+                }
+            }
+        }
         val eaten = mutableListOf<FieldSnack>()
         for (snack in mutableSnacks) {
             val collector = players
@@ -897,11 +974,7 @@ class Game(
         }
         var pos = player.pos + direction * (Balance.PLAYER_RADIUS + 3.0)
         // Im Feld bleiben, nicht in Hindernis/Freimal landen.
-        val maxDist = (fieldRadius - Balance.PLAYER_RADIUS)
-            .coerceAtLeast(0.0)
-        if (pos.length > maxDist && pos.length > 1e-9) {
-            pos = pos * (maxDist / pos.length)
-        }
+        pos = ArenaShape.clamp(pos, fieldRadius, Balance.PLAYER_RADIUS)
         if (obstacles.isNotEmpty()) {
             pos = resolveObstacleCollision(
                 pos, Vec2.ZERO, obstacles
@@ -915,9 +988,9 @@ class Game(
             } else {
                 away
             }) * (island.radius + Balance.PLAYER_RADIUS + 1.0)
-            if (pos.length > maxDist && pos.length > 1e-9) {
-                pos = pos * (maxDist / pos.length)
-            }
+            pos = ArenaShape.clamp(
+                pos, fieldRadius, Balance.PLAYER_RADIUS
+            )
         }
         mutableSnacks += FieldSnack(
             id = nextSnackId++,

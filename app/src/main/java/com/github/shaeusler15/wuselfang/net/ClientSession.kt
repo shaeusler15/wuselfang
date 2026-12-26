@@ -59,6 +59,7 @@ class ClientSession(private val profile: PlayerProfile) {
          * stehen sie zusätzlich als Wahrheit der laufenden Runde.
          */
         val modifiers: ModifierSettings = ModifierSettings.NONE,
+        val cheatsEnabled: Boolean = true,
         /** Freimal der laufenden Runde (null = keins/alter Host). */
         val safeIsland: SafeIsland? = null,
         /** Hindernisse der laufenden Runde (leer = keine). */
@@ -152,7 +153,8 @@ class ClientSession(private val profile: PlayerProfile) {
                 name = profile.name.ifBlank { "Wusel" },
                 figure = profile.figure,
                 catchEffect = profile.catchEffect,
-                personality = profile.personality
+                personality = profile.personality,
+                cheats = profile.cheats
             )
         )
         startPingLoop(conn)
@@ -325,7 +327,8 @@ class ClientSession(private val profile: PlayerProfile) {
                         mode = message.mode,
                         partyRound = message.partyRound,
                         roundMode = message.roundMode,
-                        modifiers = message.modifiers
+                        modifiers = message.modifiers,
+                        cheatsEnabled = message.cheatsEnabled
                     )
                 }
 
@@ -364,6 +367,7 @@ class ClientSession(private val profile: PlayerProfile) {
                         // Arena-Daten auch aus dem Snapshot übernehmen
                         // (Späteinsteiger/robust gegen verpasstes Start).
                         modifiers = message.snapshot.modifiers,
+                        cheatsEnabled = message.snapshot.cheatsEnabled,
                         safeIsland = message.snapshot.safeIsland,
                         obstacles = message.snapshot.obstacles,
                         baseFieldRadius =

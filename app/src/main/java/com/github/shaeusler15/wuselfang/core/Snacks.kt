@@ -60,7 +60,7 @@ enum class SnackKind(
 /** Eine Leckerei auf dem Feld. */
 data class FieldSnack(
     val id: Int,
-    val pos: Vec2,
+    var pos: Vec2,
     val kind: SnackKind,
     val spawnedAt: Double,
     val expiresAt: Double,
@@ -85,10 +85,10 @@ object SnackLogic {
     /**
      * Ziel-Anzahl normaler Leckereien: Dichte wächst mit
      * Spielerzahl/Arena, bleibt aber übersichtlich.
-     * 2 Spieler → 14, 6 → 22, 12 → 34.
+     * 2 Spieler → 12, 6 → 20, 12 → 32 (Rechteck-Arena).
      */
     fun targetCount(playerCount: Int): Int =
-        (10 + 2 * playerCount.coerceAtLeast(1)).coerceIn(12, 36)
+        (8 + 2 * playerCount.coerceAtLeast(1)).coerceIn(10, 32)
 
     /** Gewichtete Art: Beeren oft, Kekse selten. */
     fun randomNormalKind(random: Random): SnackKind {
@@ -126,11 +126,12 @@ object SnackLogic {
         random: Random,
         clusterCenter: Vec2? = null
     ): Vec2? {
-        val maxDistance = (fieldRadius - Balance.PLAYER_RADIUS)
-            .coerceAtLeast(0.0)
+        val margin = Balance.PLAYER_RADIUS
 
         fun ok(pos: Vec2): Boolean {
-            if (pos.length > maxDistance + 1e-9) return false
+            if (!ArenaShape.contains(pos, fieldRadius, margin)) {
+                return false
+            }
             if (island != null && island.contains(pos)) return false
             if (obstacles.any {
                     pos.distanceTo(it.pos) < it.radius + 1.5
@@ -152,9 +153,12 @@ object SnackLogic {
                     cos(angle) * dist, sin(angle) * dist
                 )
             } else {
-                val angle = random.nextDouble() * 2.0 * Math.PI
-                val dist = maxDistance * sqrt(random.nextDouble())
-                Vec2(cos(angle) * dist, sin(angle) * dist)
+                Vec2(
+                    (random.nextDouble() * 2 - 1) *
+                        (ArenaShape.halfWidth(fieldRadius) - margin),
+                    (random.nextDouble() * 2 - 1) *
+                        (ArenaShape.halfHeight(fieldRadius) - margin)
+                )
             }
             if (ok(pos)) return pos
         }

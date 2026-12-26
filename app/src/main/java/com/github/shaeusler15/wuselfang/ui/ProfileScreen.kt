@@ -84,6 +84,7 @@ import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.CATCH_EFFECT_EMOJIS
 import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.CheatLogic
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
@@ -836,7 +837,7 @@ private fun FigureEditorScreen(
                                 personality = random.personality
                             )
                         } else {
-                            random
+                            random.copy(cheats = profile.cheats)
                         }
                     )
                 )
@@ -1118,6 +1119,96 @@ CatchEffectPicker(
         feedback?.playCatchEffect(selected.emojiIndex)
     }
 )
+}
+
+SettingsGroup(
+    icon = "🕹️", title = "Cheats",
+    subtitle = if (profile.cheats.isEmpty()) {
+        "Psst … hier knobeln"
+    } else {
+        profile.cheats.joinToString(" ") {
+            it.emoji + " " + it.label
+        }
+    },
+    alpha = WarmPalette.WUSEL_GROUP_ALPHA
+) {
+    var cheatInput by remember { mutableStateOf("") }
+    var cheatFeedback by remember { mutableStateOf<String?>(null) }
+    Text(
+        "Es gibt geheime Kommandos … Hinweise " +
+            "verstecken sich im Album und in " +
+            "Sprechblasen. Gleiches Kommando " +
+            "nochmal schaltet wieder aus. 🤫",
+        fontSize = 14.sp,
+        color = Color(0xFF6B5B4A)
+    )
+    OutlinedTextField(
+        value = cheatInput,
+        onValueChange = { cheatInput = it.take(24) },
+        label = { Text("Geheimes Kommando") },
+        singleLine = true,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = WarmCard.copy(
+                alpha = WarmPalette.WUSEL_GROUP_ALPHA
+            ),
+            unfocusedContainerColor = WarmCard.copy(
+                alpha = WarmPalette.WUSEL_GROUP_ALPHA
+            )
+        ),
+        modifier = Modifier.fillMaxWidth()
+            .testTag("cheat_input")
+    )
+    OutlinedButton(
+        onClick = {
+            val (newCheats, cheat) =
+                CheatLogic.toggle(profile.cheats, cheatInput)
+            if (cheat == null) {
+                cheatFeedback =
+                    "Hmm … das war kein Kommando. Weiter knobeln! 🧩"
+                feedback?.play(SoundId.CLICK)
+            } else {
+                onChange(
+                    stored.copy(
+                        profile = profile.copy(cheats = newCheats)
+                    )
+                )
+                cheatFeedback = if (cheat in newCheats) {
+                    cheat.emoji + " " + cheat.label + " ist an! 🎉"
+                } else {
+                    cheat.emoji + " " + cheat.label + " ist aus."
+                }
+                feedback?.play(SoundId.CHEER)
+            }
+            cheatInput = ""
+        },
+        modifier = Modifier.fillMaxWidth().height(52.dp)
+            .testTag("cheat_submit"),
+        shape = RoundedCornerShape(20.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = WarmCard.copy(
+                alpha = WarmPalette.WUSEL_GROUP_ALPHA
+            )
+        )
+    ) {
+        Text("Ausprobieren ✨", fontWeight = FontWeight.Bold)
+    }
+    cheatFeedback?.let { text ->
+        Text(
+            text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF2E7D4F)
+        )
+    }
+    if (profile.cheats.isNotEmpty()) {
+        Text(
+            "Aktiv: " + profile.cheats.joinToString(", ") {
+                it.emoji + " " + it.label
+            },
+            fontSize = 14.sp,
+            color = Color(0xFF6B5B4A)
+        )
+    }
 }
 Spacer(modifier = Modifier.height(4.dp))
     }
@@ -1503,14 +1594,11 @@ internal fun SettingsScreen(
             icon = "📷", title = "Kamera",
             subtitle = if (large) when (stored.cameraMode) {
                 CameraMode.CLOSE -> "Nah dran 🔍"
-                CameraMode.TILT -> "Schräg 📐"
                 CameraMode.THREE_D -> "3D 🧊"
                 CameraMode.TOTAL -> "Totale 🗺️"
             } else when (stored.cameraMode) {
                 CameraMode.CLOSE ->
                     "Nah dran 🔍 – Kamera fährt mit deinem Wusel mit"
-                CameraMode.TILT ->
-                    "Schräg 📐 – Arena gekippt wie eine Wiese"
                 CameraMode.THREE_D ->
                     "3D 🧊 – Kamera hinter deinem Wusel"
                 CameraMode.TOTAL ->
@@ -1538,15 +1626,6 @@ internal fun SettingsScreen(
                         )
                     },
                     label = { Text("🔍 Nah dran") }
-                )
-                FilterChip(
-                    selected = stored.cameraMode == CameraMode.TILT,
-                    onClick = {
-                        onChange(
-                            stored.copy(cameraMode = CameraMode.TILT)
-                        )
-                    },
-                    label = { Text("📐 Schräg") }
                 )
                 FilterChip(
                     selected = stored.cameraMode == CameraMode.THREE_D,
@@ -1592,8 +1671,6 @@ internal fun SettingsScreen(
                 "Kamera erklärt",
                 "Nah dran zoomt auf deinen Wusel wie bei " +
                     "slither.io – mit Minimap und Rand-Pfeilen. " +
-                    "Schräg kippt die Arena wie eine Wiese: " +
-                    "hinten kleiner, vorne größer. " +
                     "Jeder Spieler stellt es für sich ein, auch " +
                     "mitten im Spiel über den Kamera-Knopf unten.",
                 "Kamera"

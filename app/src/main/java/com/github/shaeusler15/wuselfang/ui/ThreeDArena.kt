@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.ArenaShape
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.CameraLogic
 import com.github.shaeusler15.wuselfang.core.CameraMode
@@ -37,6 +38,8 @@ import com.github.shaeusler15.wuselfang.core.Obstacle
 import com.github.shaeusler15.wuselfang.core.ObstacleKind
 import com.github.shaeusler15.wuselfang.core.OwnWuselVisibility
 import com.github.shaeusler15.wuselfang.core.Role
+import com.github.shaeusler15.wuselfang.core.Cheat
+import com.github.shaeusler15.wuselfang.core.CheatLogic
 import com.github.shaeusler15.wuselfang.core.SafeIsland
 import com.github.shaeusler15.wuselfang.core.ThreeDCamera
 import com.github.shaeusler15.wuselfang.core.ThreeDControlLogic
@@ -288,10 +291,16 @@ private fun DrawScope.groundPolygon(
 ): Path {
     val path = Path()
     var started = false
-    for (i in 0..segments) {
-        val angle = i * 2.0 * Math.PI / segments
+    // Rechteck-Umriss (v0.18.5) statt Scheibe.
+    val hw = ArenaShape.halfWidth(radius)
+    val hh = ArenaShape.halfHeight(radius)
+    val corners = listOf(
+        Vec2(-hw, -hh), Vec2(hw, -hh),
+        Vec2(hw, hh), Vec2(-hw, hh), Vec2(-hw, -hh)
+    )
+    for (corner in corners) {
         val point = camera.project(
-            Vec3(cos(angle) * radius, sin(angle) * radius, 0.0)
+            Vec3(corner.x, corner.y, 0.0)
         )
         if (!point.visible && point.depth < 0.5) continue
         val offset = Offset(
@@ -549,13 +558,19 @@ private fun DrawScope.drawPlayer3D(
     // Eigener Wusel normal deckend, andere etwas
     // durchscheinender (Simon, 2026-12-26); Name und
     // Rollen-Zeichen unten bleiben voll deckend.
-    val figureAlpha = OwnWuselVisibility.alphaFor(isOwn)
+    var figureAlpha = OwnWuselVisibility.alphaFor(isOwn)
+    if (Cheat.INVISIBLE in player.cheats && !isOwn &&
+        player.vel.length <= 1.0
+    ) {
+        figureAlpha *= 0.12f
+    }
     shadowAt(
         camera, player.pos, Balance.PLAYER_RADIUS * 1.05,
         alpha = figureAlpha
     )
     val hop = if (player.vel.length > 1.0) {
-        kotlin.math.abs(sin(time * 10.0 + player.id)) * 0.7
+        kotlin.math.abs(sin(time * 10.0 + player.id)) *
+            if (Cheat.HOP in player.cheats) 2.2 else 0.7
     } else {
         0.0
     }
@@ -571,7 +586,8 @@ private fun DrawScope.drawPlayer3D(
         centerPoint.screen.x.toFloat(),
         centerPoint.screen.y.toFloat()
     )
-    val r = (Balance.PLAYER_RADIUS * scale).toFloat()
+    val r = (Balance.PLAYER_RADIUS *
+        CheatLogic.sizeFactor(player.cheats) * scale).toFloat()
         .coerceAtLeast(4f)
     val bodyColor = (if (player.role == Role.FROZEN) {
         Color(0xFFB0BEC5)

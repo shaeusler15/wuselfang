@@ -210,8 +210,8 @@ eine **Minimap** oben links in der Arena (alle Spieler als Punkte,
 Fänger rot, Item-Träger golden, du weiß umringt) und **Rand-Pfeile**
 zu Fängern und Item-Trägern außerhalb des Bildes. Die Einstellung
 gilt nur für dein Handy, alle anderen sehen ihre eigene Ansicht.
-**Schräg 📐** kippt die Arena wie eine Wiese (2,5D): hinten sind
-die Wusel kleiner, vorne größer, Bäume und Insel haben Höhe.
+Die Arena ist ein Rechteck und füllt den Bildschirm zwischen
+HUD oben und Daumenzone unten.
 **3D 🧊** ist echtes 3D: Die Kamera schwebt hinter deiner Wusel
 über der Wiese, alle Wusel, Bäume, die Insel und Leckereien sind
 dreidimensional – mit Minimap und Rand-Pfeilen wie im Zoom.

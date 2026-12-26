@@ -199,12 +199,9 @@ class BotController(
             move = steerAroundObstacles(bot.pos, move, game.obstacles)
         }
         if (game.modifiers.shrinkingField) {
-            val distFromCenter = bot.pos.length
-            val edgeStart = game.fieldRadius * 0.82
-            if (distFromCenter > edgeStart && distFromCenter > 1e-9) {
-                val pull = ((distFromCenter - edgeStart) /
-                    (game.fieldRadius * 0.18).coerceAtLeast(1.0))
-                    .coerceIn(0.0, 1.0)
+            val edge = ArenaShape.edgeProximity(bot.pos, game.fieldRadius)
+            if (edge > 0.82 && bot.pos.length > 1e-9) {
+                val pull = ((edge - 0.82) / 0.18).coerceIn(0.0, 1.0)
                 move += (Vec2.ZERO - bot.pos).normalized() * pull
             }
         }
@@ -570,8 +567,7 @@ class BotController(
         }
 
         // Nicht in die Ecke drängen lassen: nahe am Rand zur Mitte ziehen.
-        val distFromCenter = bot.pos.length
-        if (distFromCenter > game.fieldRadius * 0.78) {
+        if (ArenaShape.edgeProximity(bot.pos, game.fieldRadius) > 0.78) {
             direction += (Vec2.ZERO - bot.pos).normalized() * 0.9
         }
 

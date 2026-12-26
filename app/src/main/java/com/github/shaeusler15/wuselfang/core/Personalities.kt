@@ -66,7 +66,8 @@ enum class Personality(
         listOf(
             "Ich übe schon mal Flitzen … 💨",
             "Fang mich doch! 😜",
-            "Heute fühle ich mich superschnell! 🚀"
+            "Heute fühle ich mich superschnell! 🚀",
+            "🏹 Ich fliege wie ein Pfeil, doch hab ich Beine …"
         ),
         listOf("Hihi, das kitzelt! 💖", "Nochmal! Nochmal! 🎉")
     ),
@@ -82,7 +83,8 @@ enum class Personality(
         listOf(
             "Ob heute jemand mit mir spielt? 🌼",
             "Leise hopsen macht gute Laune … 🌸",
-            "Ich höre alles, ganz leise … 👂"
+            "Ich höre alles, ganz leise … 👂",
+            "🐜 Klein, kleiner, kaum zu fangen …"
         ),
         listOf(
             "Huch! Das kitzelt … hihi. 🌸",
@@ -101,7 +103,8 @@ enum class Personality(
         listOf(
             "Was ist denn da drüben? 🔍",
             "Ich übe mein leises Anschleichen … 🐾",
-            "Heute entdecke ich was Neues! ✨"
+            "Heute entdecke ich was Neues! ✨",
+            "🧲 Das Futter kommt zu mir geflogen …"
         ),
         listOf(
             "Hihi! Nochmal streicheln! 💖",
@@ -120,7 +123,8 @@ enum class Personality(
         listOf(
             "Ich kenne ein Versteck … 🌲",
             "Schlau und schnell, das bin ich! 😜",
-            "Fang mich doch – wenn du kannst! 😏"
+            "Fang mich doch – wenn du kannst! 😏",
+            "🫥 Man sieht mich erst, wenn ich mich rühre …"
         ),
         listOf(
             "Hihi, erwischt! 😜",
@@ -139,7 +143,8 @@ enum class Personality(
         listOf(
             "Erst eine Pause, dann Flitzen. 🌿",
             "Gemütlich ist auch schnell genug. 😌",
-            "Ich träume von einer Hängematte … 🌿"
+            "Ich träume von einer Hängematte … 🌿",
+            "🐌 Langsam, aber golden …"
         ),
         listOf(
             "Brummel-brummel, danke! 🌿",
@@ -158,7 +163,8 @@ enum class Personality(
         listOf(
             "Heute wird gehüpft und gelacht! 🤪",
             "Pfützen sind die besten Spielplätze! 💦",
-            "Ich übe meinen Weitsprung … 🏅"
+            "Ich übe meinen Weitsprung … 🏅",
+            "🦘 Die Burg, in der man springt …"
         ),
         listOf(
             "Hihi, das kitzelt! 🤪",
@@ -177,7 +183,8 @@ enum class Personality(
         listOf(
             "Ich sehe dich … 👀",
             "Nachts träume ich am schönsten. 🌙",
-            "Leise flitzen, schön träumen. 💭"
+            "Leise flitzen, schön träumen. 💭",
+            "✨ Es regnet, doch wird nichts nass …"
         ),
         listOf(
             "Hihi, das kitzelt … 💭",
@@ -196,7 +203,8 @@ enum class Personality(
         listOf(
             "Ich bin mutig und lieb! ⭐",
             "Stampfen macht stark! 💪",
-            "Zusammen schaffen wir alles! ✨"
+            "Zusammen schaffen wir alles! ✨",
+            "🦣 Wer groß ist, wird leicht gesehen …"
         ),
         listOf(
             "Haha! Das kitzelt! ⭐",

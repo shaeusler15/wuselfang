@@ -854,6 +854,13 @@ private fun WuselfangApp() {
                         stored = newStored
                         store.save(newStored)
                     },
+                    initialCheatsEnabled = stored.cheatsEnabled,
+                    onCheatsEnabledChange = { enabled ->
+                        val newStored =
+                            stored.copy(cheatsEnabled = enabled)
+                        stored = newStored
+                        store.save(newStored)
+                    },
                     canStartRound = { canStartNewRound() },
                     parentTimerText = parentTimerText,
                     parentTimerAlert = parentTimerAlert,

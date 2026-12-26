@@ -71,9 +71,11 @@ import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.CameraView
 import com.github.shaeusler15.wuselfang.core.FieldSnack
 import com.github.shaeusler15.wuselfang.core.SnackKind
-import com.github.shaeusler15.wuselfang.core.TiltProjection
+import com.github.shaeusler15.wuselfang.core.ArenaShape
 import com.github.shaeusler15.wuselfang.core.preferredInput
 import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.Cheat
+import com.github.shaeusler15.wuselfang.core.CheatLogic
 import com.github.shaeusler15.wuselfang.core.ControlSettings
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.BotController
@@ -166,7 +168,12 @@ data class RenderPlayer(
     /** Restzeit Doppelpunkte in Sekunden (0 = keine). */
     val doublePointsLeft: Double = 0.0,
     /** Getragenes besonderes Item (Naschen, goldener Ring). */
-    val carriedTreat: SnackKind? = null
+    val carriedTreat: SnackKind? = null,
+    /** Wirkende Cheats (dezent als Badge). */
+    val cheats: Set<Cheat> = emptySet(),
+    val lastPlaceCheat: Cheat? = null,
+    /** Spur-Positionen (Cheat). */
+    val trail: List<Vec2> = emptyList()
 )
 
 /** Leckerei, wie die Arena sie zeichnet (Training + LAN). */
@@ -241,7 +248,8 @@ fun GameScreen(
             figure = profile.figure,
             isBot = false,
             catchEffect = profile.catchEffect,
-            personality = profile.personality
+            personality = profile.personality,
+            cheats = profile.cheats
         )
         Game(
             players = listOf(human) + botPlayers(botCount),
@@ -724,7 +732,18 @@ fun GameScreen(
                 hasShield = player.hasShield,
                 turboLeft = player.turboLeft(game.time),
                 doublePointsLeft = player.doublePointsLeft(game.time),
-                carriedTreat = player.carriedTreat
+                carriedTreat = player.carriedTreat,
+                cheats = game.activeCheats(player),
+                lastPlaceCheat = if (game.cheatsEnabled) {
+                    player.lastPlaceCheat
+                } else {
+                    null
+                },
+                trail = if (game.cheatsEnabled) {
+                    player.trailTracker.trail
+                } else {
+                    emptyList()
+                }
             )
         },
         fieldRadius = game.fieldRadius,
@@ -949,7 +968,7 @@ fun ArenaCanvas(
             baseFieldRadius = maxOf(baseFieldRadius, fieldRadius),
             ownId = ownId,
             time = time,
-            modifier = modifier,
+            modifier = modifier.fillMaxSize(),
             onTouchInput = onTouchInput,
             controlMode = threeDControlMode,
             headingState = threeDHeadingState
@@ -1025,7 +1044,7 @@ fun ArenaCanvas(
     }
 
     Canvas(
-        modifier = modifier.pointerInput(Unit) {
+        modifier = modifier.fillMaxSize().pointerInput(Unit) {
             // Alternativ-Steuerung: Finger aufs Feld halten/ziehen,
             // die eigene Figur läuft in diese Richtung.
             awaitPointerEventScope {
@@ -1045,22 +1064,7 @@ fun ArenaCanvas(
                             screenWidthPx = size.width.toDouble(),
                             screenHeightPx = size.height.toDouble()
                         )
-                        val ownPx = if (
-                            cameraModeState.value == CameraMode.TILT
-                        ) {
-                            TiltProjection.project(
-                                ownPos,
-                                size.width.toDouble(),
-                                size.height.toDouble(),
-                                TiltProjection.scale(
-                                    displayRadiusState.value,
-                                    size.width.toDouble(),
-                                    size.height.toDouble()
-                                )
-                            ).toOffset()
-                        } else {
-                            view.worldToScreen(ownPos).toOffset()
-                        }
+                        val ownPx = view.worldToScreen(ownPos).toOffset()
                         val delta = position - ownPx
                         val full = min(size.width, size.height) * 0.22f
                         onTouchInputState.value(
@@ -1095,34 +1099,13 @@ fun ArenaCanvas(
             screenWidthPx = size.width.toDouble(),
             screenHeightPx = size.height.toDouble()
         )
-        // Schräg (v0.10.0): Arena als gekippte Ellipse,
-        // Figuren hinten kleiner, vorne größer.
-        val tilt = cameraMode == CameraMode.TILT
-        val groundY = if (tilt) {
-            TiltProjection.Y_FACTOR.toFloat()
-        } else {
-            1f
-        }
-        val scale = if (tilt) {
-            TiltProjection.scale(
-                displayRadius,
-                size.width.toDouble(),
-                size.height.toDouble()
-            ).toFloat()
-        } else {
-            view.scale.toFloat()
-        }
+        val groundY = 1f
+        val scale = view.scale.toFloat()
         val fieldPx = fieldRadius.toFloat() * scale
         val displayPx = displayRadius.toFloat() * scale
 
-        fun toPx(pos: Vec2): Offset = if (tilt) {
-            TiltProjection.project(
-                pos, size.width.toDouble(),
-                size.height.toDouble(), scale.toDouble()
-            ).toOffset()
-        } else {
+        fun toPx(pos: Vec2): Offset =
             view.worldToScreen(pos).toOffset()
-        }
 
         // Arena-Mitte in Weltkoordinaten (v0.12.1): Bei
         // „Nah dran“ wandert die ganze Wiese (Ringe, Rand,
@@ -1131,7 +1114,8 @@ fun ArenaCanvas(
         // Totale/Schräg: Weltmitte = Bildschirmmitte.
         val center = toPx(Vec2.ZERO)
 
-        // Boden-Kreis (in Schrägansicht Ellipse).
+        // Boden-Rechteck (v0.18.5): radius = R*scale,
+        // Halbmaße 0,80R x 1,20R, klare Ränder, runde Ecken.
         fun groundCircle(
             color: Color,
             radius: Float,
@@ -1139,21 +1123,24 @@ fun ArenaCanvas(
             style: androidx.compose.ui.graphics.drawscope.DrawStyle? =
                 null
         ) {
+            val halfW = radius * ArenaShape.HALF_WIDTH_FACTOR.toFloat()
+            val halfH = radius * ArenaShape.HALF_HEIGHT_FACTOR.toFloat()
+            val corner = androidx.compose.ui.geometry.CornerRadius(
+                28f, 28f
+            )
             if (style == null) {
-                drawOval(
+                drawRoundRect(
                     color = color,
-                    topLeft = Offset(
-                        at.x - radius, at.y - radius * groundY
-                    ),
-                    size = Size(radius * 2f, radius * 2f * groundY)
+                    topLeft = Offset(at.x - halfW, at.y - halfH),
+                    size = Size(halfW * 2f, halfH * 2f),
+                    cornerRadius = corner
                 )
             } else {
-                drawOval(
+                drawRoundRect(
                     color = color,
-                    topLeft = Offset(
-                        at.x - radius, at.y - radius * groundY
-                    ),
-                    size = Size(radius * 2f, radius * 2f * groundY),
+                    topLeft = Offset(at.x - halfW, at.y - halfH),
+                    size = Size(halfW * 2f, halfH * 2f),
+                    cornerRadius = corner,
                     style = style
                 )
             }
@@ -1208,7 +1195,7 @@ fun ArenaCanvas(
                         gx * step + ((gx * 31 + gy * 17) % 5) * step * 0.07,
                         gy * step + ((gx * 13 + gy * 29) % 5) * step * 0.07
                     )
-                    if (world.length < displayRadius * 0.94 &&
+                    if (ArenaShape.contains(world, displayRadius * 0.94) &&
                         (cameraMode != CameraMode.CLOSE ||
                             view.isVisible(world, marginPx = 30.0))
                     ) {
@@ -1236,11 +1223,16 @@ fun ArenaCanvas(
         val flowerColors = listOf(Color(0xFFFFAFCC), Color(0xFFFFD93D), Color.White)
         flowers.forEach { (pos, colorIndex) ->
             if (cameraMode == CameraMode.CLOSE &&
-                !view.isVisible(pos * displayRadius, marginPx = 40.0)
+                !view.isVisible(Vec2(pos.x * ArenaShape.halfWidth(displayRadius), pos.y * ArenaShape.halfHeight(displayRadius)), marginPx = 40.0)
             ) {
                 return@forEach
             }
-            val px = toPx(pos * displayRadius)
+            val px = toPx(
+                Vec2(
+                    pos.x * ArenaShape.halfWidth(displayRadius),
+                    pos.y * ArenaShape.halfHeight(displayRadius)
+                )
+            )
             // Blümchen mit fünf Blütenblättern, dezent.
             for (petal in 0 until 5) {
                 val angle = petal * 2.0 * Math.PI / 5.0
@@ -1260,8 +1252,10 @@ fun ArenaCanvas(
             val angle = i * 2.0 * Math.PI / 36.0 + 0.09
             val base = toPx(
                 Vec2(
-                    kotlin.math.cos(angle) * displayRadius * 0.965,
-                    sin(angle) * displayRadius * 0.965
+                    kotlin.math.cos(angle) *
+                        ArenaShape.halfWidth(displayRadius) * 0.965,
+                    sin(angle) *
+                        ArenaShape.halfHeight(displayRadius) * 0.965
                 )
             )
             val tip = Offset(
@@ -1285,20 +1279,20 @@ fun ArenaCanvas(
         ) {
             val lostRing = Path().apply {
                 fillType = PathFillType.EvenOdd
-                addOval(
+                addRect(
                     Rect(
-                        center.x - displayPx,
-                        center.y - displayPx * groundY,
-                        center.x + displayPx,
-                        center.y + displayPx * groundY
+                        center.x - displayPx * 0.8f,
+                        center.y - displayPx * 1.2f,
+                        center.x + displayPx * 0.8f,
+                        center.y + displayPx * 1.2f
                     )
                 )
-                addOval(
+                addRect(
                     Rect(
-                        center.x - fieldPx,
-                        center.y - fieldPx * groundY,
-                        center.x + fieldPx,
-                        center.y + fieldPx * groundY
+                        center.x - fieldPx * 0.8f,
+                        center.y - fieldPx * 1.2f,
+                        center.x + fieldPx * 0.8f,
+                        center.y + fieldPx * 1.2f
                     )
                 )
             }
@@ -1379,12 +1373,7 @@ fun ArenaCanvas(
         }
         // Schräg: Bäume/Insel/Sternchen mit Tiefen-Maßstab,
         // ihre Höhe (Stamm/Krone/Palme) wirkt dann räumlich.
-        fun depthScaleAt(worldY: Double): Float = scale * if (tilt) {
-            TiltProjection.depthScale(worldY, displayRadius)
-                .toFloat()
-        } else {
-            1f
-        }
+        fun depthScaleAt(worldY: Double): Float = scale
         obstacles.sortedBy { it.pos.y }
             .forEachIndexed { index, obstacle ->
                 drawObstacle(
@@ -1434,23 +1423,64 @@ fun ArenaCanvas(
             val squash = effectFrame?.squash?.toFloat() ?: 1f
             val shakePx = (effectFrame?.shakeX?.toFloat() ?: 0f) * basePlayerPx
             val basePx = toPx(player.pos)
-            val px = Offset(basePx.x + shakePx, basePx.y)
-            // Schräg: hinten kleiner, vorne größer.
-            val playerPx = basePlayerPx * if (tilt) {
-                TiltProjection.depthScale(
-                    player.pos.y, displayRadius
-                ).toFloat()
+            val hopPx = if (Cheat.HOP in player.cheats &&
+                player.vel.length > 1.0
+            ) {
+                (kotlin.math.abs(sin(time * 9.0 + player.id)) *
+                    basePlayerPx * 0.55).toFloat()
             } else {
-                1f
+                0f
             }
+            val px = Offset(basePx.x + shakePx, basePx.y - hopPx)
+            val playerPx = basePlayerPx *
+                CheatLogic.sizeFactor(player.cheats).toFloat()
             val figurePx = playerPx * squash
+            // Spur/Schweif + Glitzer, älteste faden aus.
+            if (player.trail.size >= 2) {
+                val glitter = Cheat.GLITTER in player.cheats
+                player.trail.forEachIndexed { index, point ->
+                    val fraction = index.toFloat() /
+                        (player.trail.size - 1).coerceAtLeast(1)
+                    val trailPx = toPx(point)
+                    drawCircle(
+                        color = if (glitter) {
+                            Color(0xFFFFD93D)
+                        } else {
+                            Color(player.figure.bodyColorArgb)
+                        }.copy(alpha = 0.08f + 0.4f * fraction),
+                        radius = basePlayerPx *
+                            (0.18f + 0.5f * fraction),
+                        center = trailPx
+                    )
+                    if (glitter && index % 2 == 0) {
+                        drawCircle(
+                            Color.White.copy(
+                                alpha = 0.25f + 0.55f * fraction
+                            ),
+                            radius = basePlayerPx * 0.12f,
+                            center = Offset(
+                                trailPx.x + basePlayerPx * 0.3f,
+                                trailPx.y - basePlayerPx * 0.3f
+                            )
+                        )
+                    }
+                }
+            }
 
             // Schatten (bei anderen Wuseln mit ihrer
             // Deckkraft, eigener Wusel normal – Simon
             // 2026-12-26, kein weißer Ring mehr).
-            val figureAlpha = OwnWuselVisibility.alphaFor(
+            var figureAlpha = OwnWuselVisibility.alphaFor(
                 player.id == ownId
             )
+            // Tarnkappe: unsichtbar bis zur Bewegung
+            // (eigener Wusel bleibt für sich sichtbar).
+            if (Cheat.INVISIBLE in player.cheats &&
+                player.id != ownId &&
+                player.vel.length <= 1.0
+            ) {
+                figureAlpha *= 0.12f
+            }
             drawOval(
                 color = Color.Black.copy(alpha = 0.16f * figureAlpha),
                 topLeft = Offset(px.x - playerPx * 0.85f, px.y + playerPx * 0.68f),
@@ -1714,6 +1744,18 @@ fun ArenaCanvas(
                 // Getragenes besonderes Item als Badge.
                 player.carriedTreat?.let { treat ->
                     add(treat.emoji to Color(0xFFFFE29A))
+                }
+                // Cheats dezent anzeigen, Letzten-Bonus markiert.
+                player.cheats.forEach { cheat ->
+                    add(
+                        cheat.emoji + if (
+                            cheat == player.lastPlaceCheat
+                        ) {
+                            " 🆘"
+                        } else {
+                            ""
+                        } to Color(0xFFE8DAFF)
+                    )
                 }
             }
             var badgesTopY = nameTopLeft.y
@@ -2525,31 +2567,30 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMinimap(
     density: Float,
     textMeasurer: TextMeasurer
 ) {
-    val mapSize = (min(size.width, size.height) * 0.24f)
-        .coerceIn(64f * density, 120f * density)
+    val mapHeight = (min(size.width, size.height) * 0.30f)
+        .coerceIn(84f * density, 150f * density)
+    val mapSize = mapHeight * 2f / 3f
     val origin = Offset(10f * density, 10f * density)
     val corner = CornerRadius(14f * density, 14f * density)
     drawRoundRect(
         color = Color(0xFF2F5233).copy(alpha = 0.72f),
         topLeft = origin,
-        size = Size(mapSize, mapSize),
+        size = Size(mapSize, mapHeight),
         cornerRadius = corner
     )
     drawRoundRect(
         color = Color.White.copy(alpha = 0.85f),
         topLeft = origin,
-        size = Size(mapSize, mapSize),
+        size = Size(mapSize, mapHeight),
         cornerRadius = corner,
         style = Stroke(width = 2f)
     )
-    val mapCenter = Offset(
-        origin.x + mapSize / 2f, origin.y + mapSize / 2f
-    )
-    // Arena-Kreis in der Minimap.
-    drawCircle(
+    // Arena-Rechteck in der Minimap.
+    drawRoundRect(
         color = Color(0xFFB8E4C0).copy(alpha = 0.30f),
-        radius = mapSize / 2f - 3f * density,
-        center = mapCenter
+        topLeft = origin,
+        size = Size(mapSize, mapHeight),
+        cornerRadius = corner
     )
     fun mapPx(world: Vec2): Offset {
         val fraction = CameraLogic.minimapFraction(
@@ -2557,7 +2598,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMinimap(
         )
         return Offset(
             origin.x + (fraction.x * mapSize).toFloat(),
-            origin.y + (fraction.y * mapSize).toFloat()
+            origin.y + (fraction.y * mapHeight).toFloat()
         )
     }
     // Besonderes Item auf dem Feld: goldener Punkt + ✨.

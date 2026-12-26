@@ -179,12 +179,10 @@ als ✨), Rand-Pfeile zu Fängern/Bombe (rot) und Item-Trägern
 Rand-Pfeil), Tests in `SnackCameraTest`. Funktioniert Handy
 hoch/quer, Foldable auf/zu, alle Modi/Extras.
 
-Erweitert in v0.10.0: dritte Ansicht **Schräg 📐** (2,5D):
-Arena als gekippte Ellipse (`TiltProjection`, y-Stauchung
-0,62), Figuren/Bäume/Insel/Futter mit Tiefen-Maßstab
-(hinten 0,78×, vorne 1,13×), Tiefensortierung per y,
-Schatten; Simulation/Protokoll unverändert, pro Spieler,
-Kamera-Knopf schaltet reihum Totale → Nah dran → Schräg.
+Ab v0.18.5: Arena als Hochformat-Rechteck 2:3 statt Kreis,
+füllt den Bildschirm zwischen HUD und Daumenzone; 2,5D-Ansicht
+„Schräg“ entfernt (gespeicherte Auswahl → Totale), Kamera-Knopf
+Totale → Nah dran → 3D.
 Dazu **Tab-Navigation** unten wie Magic Sort (🏠 Home,
 🎨 Figur, 🏆 Album, ⚙️ Optionen ganz rechts, Wischen
 wechselt Tab, `core/Tabs.kt` + HorizontalPager;

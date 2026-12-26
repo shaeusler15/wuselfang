@@ -12,8 +12,8 @@ android {
         applicationId = "com.github.shaeusler15.wuselfang"
         minSdk = 26
         targetSdk = 35
-        versionCode = 48
-        versionName = "0.18.4"
+        versionCode = 49
+        versionName = "0.18.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -33,7 +33,17 @@ android {
         }
     }
 
+    lint {
+        abortOnError = true
+        checkDependencies = true
+        sarifReport = true
+        htmlReport = true
+    }
+
     buildTypes {
+        debug {
+            enableUnitTestCoverage = true
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false

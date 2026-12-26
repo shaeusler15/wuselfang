@@ -134,17 +134,19 @@ fun GameLayout(
                     )
                     // Arena direkt unter der Kopfzeile, fast
                     // randlos; der Rest unten ist Daumenzone.
+                    // Arena füllt den Platz zwischen Kopfzeile
+                    // und Daumenzone (v0.18.5, Rechteck).
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 2.dp),
-                        contentAlignment = Alignment.TopCenter
+                            .weight(1f)
+                            .padding(
+                                start = 4.dp, end = 4.dp,
+                                top = 2.dp, bottom = 132.dp
+                            )
                     ) {
-                        Box(modifier = Modifier.size(diameter)) {
-                            arena()
-                        }
+                        arena()
                     }
-                    Spacer(modifier = Modifier.weight(1f))
                     if (!floating) {
                         ControlsRow(
                             joystickSide, joystickValue,
@@ -206,8 +208,8 @@ fun GameLayout(
                 // Arena maximal, mittig; Overlays halbtransparent.
                 Box(
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(diameter)
+                        .fillMaxSize()
+                        .padding(4.dp)
                 ) {
                     arena()
                 }

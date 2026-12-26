@@ -372,28 +372,25 @@ object ModifierPlacement {
      */
     fun placeSafeIsland(placementRadius: Double, random: Random): SafeIsland {
         val radius = safeIslandRadiusFor(placementRadius)
-        val maxCenterDistance =
-            (placementRadius - radius - Balance.ARENA_PLACEMENT_MARGIN)
-                .coerceAtLeast(0.0)
+        val margin = radius + Balance.ARENA_PLACEMENT_MARGIN
         val minCenterDistance =
             radius + Balance.PLAYER_RADIUS + 0.5
         repeat(200) {
-            val angle = random.nextDouble() * 2.0 * Math.PI
-            val distance = minCenterDistance + random.nextDouble() *
-                (maxCenterDistance - minCenterDistance).coerceAtLeast(0.0)
-            val pos = Vec2(cos(angle) * distance, sin(angle) * distance)
-            if (pos.length <= maxCenterDistance + 1e-9 &&
+            val pos = Vec2(
+                (random.nextDouble() * 2 - 1) *
+                    (ArenaShape.halfWidth(placementRadius) - margin),
+                (random.nextDouble() * 2 - 1) *
+                    (ArenaShape.halfHeight(placementRadius) - margin)
+            )
+            if (ArenaShape.contains(pos, placementRadius, margin) &&
                 pos.length >= minCenterDistance - 1e-9
             ) {
                 return SafeIsland(pos, radius)
             }
         }
-        // Fallback: auf dem erlaubten Ring gleichmäßig suchen.
-        val distance = ((minCenterDistance + maxCenterDistance) / 2.0)
-            .coerceAtMost(maxCenterDistance)
-        val angle = random.nextDouble() * 2.0 * Math.PI
         return SafeIsland(
-            Vec2(cos(angle) * distance, sin(angle) * distance), radius
+            Vec2(0.0, ArenaShape.halfHeight(placementRadius) * 0.55),
+            radius
         )
     }
 
@@ -447,13 +444,13 @@ object ModifierPlacement {
         placed: List<Obstacle>,
         random: Random
     ): Obstacle? {
-        val maxCenterDistance =
-            (placementRadius - radius - Balance.ARENA_PLACEMENT_MARGIN)
-                .coerceAtLeast(0.0)
+        val margin = radius + Balance.ARENA_PLACEMENT_MARGIN
         val minCenterDistance = radius + Balance.PLAYER_RADIUS + 0.5
 
         fun hardOk(pos: Vec2): Boolean {
-            if (pos.length > maxCenterDistance + 1e-9) return false
+            if (!ArenaShape.contains(pos, placementRadius, margin)) {
+                return false
+            }
             if (pos.length < minCenterDistance - 1e-9) return false
             if (island != null &&
                 pos.distanceTo(island.pos) <
@@ -483,10 +480,12 @@ object ModifierPlacement {
         }
 
         repeat(300) {
-            val angle = random.nextDouble() * 2.0 * Math.PI
-            val distance = minCenterDistance + random.nextDouble() *
-                (maxCenterDistance - minCenterDistance).coerceAtLeast(0.0)
-            val pos = Vec2(cos(angle) * distance, sin(angle) * distance)
+            val pos = Vec2(
+                (random.nextDouble() * 2 - 1) *
+                    (ArenaShape.halfWidth(placementRadius) - margin),
+                (random.nextDouble() * 2 - 1) *
+                    (ArenaShape.halfHeight(placementRadius) - margin)
+            )
             if (softOk(pos)) return Obstacle(pos, radius, kind)
         }
         // Deterministischer Scan: beste Position (größter
@@ -498,11 +497,10 @@ object ModifierPlacement {
             val angle = angleStep * 2.0 * Math.PI / 72.0
             var ring = 0
             while (ring <= 4) {
-                val distance = minCenterDistance +
-                    (maxCenterDistance - minCenterDistance)
-                        .coerceAtLeast(0.0) * ring / 4.0
+                val f = ring / 4.0
                 val pos = Vec2(
-                    cos(angle) * distance, sin(angle) * distance
+                    cos(angle) * ArenaShape.halfWidth(placementRadius) * f,
+                    sin(angle) * ArenaShape.halfHeight(placementRadius) * f
                 )
                 if (hardOk(pos)) {
                     var score = pos.length - minCenterDistance
@@ -545,11 +543,12 @@ object ModifierPlacement {
         playerPositions: List<Vec2>,
         random: Random
     ): Vec2? {
-        val maxDistance = (fieldRadius - Balance.PLAYER_RADIUS * 1.5)
-            .coerceAtLeast(0.0)
+        val margin = Balance.PLAYER_RADIUS * 1.5
 
         fun ok(pos: Vec2, playerGap: Double): Boolean {
-            if (pos.length > maxDistance + 1e-9) return false
+            if (!ArenaShape.contains(pos, fieldRadius, margin)) {
+                return false
+            }
             if (island != null &&
                 pos.distanceTo(island.pos) < island.radius + 2.0
             ) {
@@ -568,12 +567,12 @@ object ModifierPlacement {
         }
 
         repeat(200) {
-            val angle = random.nextDouble() * 2.0 * Math.PI
-            // sqrt-Verteilung: gleichmäßig über die Fläche.
-            val distance = maxDistance * kotlin.math.sqrt(
-                random.nextDouble()
+            val pos = Vec2(
+                (random.nextDouble() * 2 - 1) *
+                    (ArenaShape.halfWidth(fieldRadius) - margin),
+                (random.nextDouble() * 2 - 1) *
+                    (ArenaShape.halfHeight(fieldRadius) - margin)
             )
-            val pos = Vec2(cos(angle) * distance, sin(angle) * distance)
             if (ok(pos, Balance.POWER_UP_PLAYER_GAP)) return pos
         }
         // Fallback-Scan mit kleinerem Spieler-Abstand.
@@ -582,9 +581,10 @@ object ModifierPlacement {
             val angle = angleStep * 2.0 * Math.PI / 36.0
             var ring = 1
             while (ring <= 4) {
-                val distance = maxDistance * ring / 4.0
+                val f = ring / 4.0
                 val pos = Vec2(
-                    cos(angle) * distance, sin(angle) * distance
+                    cos(angle) * ArenaShape.halfWidth(fieldRadius) * f,
+                    sin(angle) * ArenaShape.halfHeight(fieldRadius) * f
                 )
                 if (ok(pos, Balance.POWER_UP_PICKUP_DISTANCE + 1.0)) {
                     return pos

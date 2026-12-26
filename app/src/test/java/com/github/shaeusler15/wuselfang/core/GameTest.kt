@@ -147,7 +147,7 @@ class GameTest {
         runner.pos = Vec2(game.fieldRadius * 0.9, 0.0)
         val input = mapOf(runner.id to PlayerInput(move = Vec2(1.0, 0.0)))
         repeat(180) { game.step(1.0 / 60.0, input) }
-        assertTrue(runner.pos.length <= game.fieldRadius - Balance.PLAYER_RADIUS + 0.001)
+        assertTrue(ArenaShape.contains(runner.pos, game.fieldRadius, Balance.PLAYER_RADIUS))
     }
 
     @Test
@@ -230,8 +230,7 @@ class GameTest {
         assertEquals(2, game.players.count { it.role == Role.CATCHER })
         game.players.forEach { player ->
             assertTrue(
-                player.pos.length <=
-                    game.fieldRadius - Balance.PLAYER_RADIUS + 0.001
+                ArenaShape.contains(player.pos, game.fieldRadius, Balance.PLAYER_RADIUS)
             )
         }
     }

@@ -69,10 +69,10 @@ class SnackCameraTest {
 
     @Test
     fun `Ziel-Anzahl waechst mit Spielerzahl`() {
-        assertEquals(14, SnackLogic.targetCount(2))
-        assertEquals(22, SnackLogic.targetCount(6))
-        assertEquals(34, SnackLogic.targetCount(12))
-        assertTrue(SnackLogic.targetCount(30) <= 36)
+        assertEquals(12, SnackLogic.targetCount(2))
+        assertEquals(20, SnackLogic.targetCount(6))
+        assertEquals(32, SnackLogic.targetCount(12))
+        assertTrue(SnackLogic.targetCount(30) <= 32)
     }
 
     @Test
@@ -85,7 +85,7 @@ class SnackCameraTest {
         )
         assertTrue(game.snacks.none { it.kind.special })
         assertTrue(game.snacks.all {
-            it.pos.length <= game.fieldRadius
+            ArenaShape.contains(it.pos, game.fieldRadius)
         })
         assertTrue(game.snacks.all {
             it.remainingSeconds(0.0) in 15.0..31.0
@@ -197,11 +197,12 @@ class SnackCameraTest {
         assertNotNull("kein besonderes Item gespawnt", treat)
         val collector = game.players.first { it.role == Role.RUNNER }
         parkOthers(game, setOf(collector.id))
+        val before = collector.snackPoints
         teleport(collector, treat!!.pos)
         game.drainEvents()
         stepSeconds(game, 0.1)
         assertEquals(treat.kind, collector.carriedTreat)
-        assertEquals(10.0, collector.snackPoints, 0.001)
+        assertTrue(collector.snackPoints - before >= 10.0)
         assertEquals(1, collector.treatsCollected)
         assertEquals(0, collector.treatsStolen)
         assertTrue(game.drainEvents().any {
@@ -414,12 +415,12 @@ class SnackCameraTest {
         assertEquals(
             CameraMode.CLOSE, CameraMode.TOTAL.toggled()
         )
-        // Knopf schaltet reihum: Totale -> Nah dran -> Schräg.
+        // Knopf: Totale -> Nah dran -> 3D (2,5D entfernt).
         assertEquals(
-            CameraMode.TILT, CameraMode.CLOSE.toggled()
+            CameraMode.THREE_D, CameraMode.CLOSE.toggled()
         )
         assertEquals(
-            CameraMode.THREE_D, CameraMode.TILT.toggled()
+            CameraMode.TOTAL, CameraMode.fromStored("TILT")
         )
     }
 

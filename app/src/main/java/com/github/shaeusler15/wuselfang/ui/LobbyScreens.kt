@@ -100,6 +100,8 @@ fun HostScreen(
     onModeChange: (GameModeType) -> Unit = {},
     initialModifiers: ModifierSettings = ModifierSettings.NONE,
     onModifiersChange: (ModifierSettings) -> Unit = {},
+    initialCheatsEnabled: Boolean = true,
+    onCheatsEnabledChange: (Boolean) -> Unit = {},
     /** Familienabsprache: neue Runde nur mit Restzeit. */
     canStartRound: () -> Boolean = { true },
     /** Spielzeit für die Kopfzeile, falls aktiv (v0.7.4). */
@@ -127,7 +129,8 @@ fun HostScreen(
             initialBotSkill = initialBotSkill,
             initialBotCount = initialBotCount,
             initialMode = initialMode,
-            initialModifiers = initialModifiers
+            initialModifiers = initialModifiers,
+            initialCheatsEnabled = initialCheatsEnabled
         )
     }
     val advertiser = remember { GameAdvertiser(context.applicationContext) }
@@ -206,6 +209,10 @@ fun HostScreen(
                 // Auswahl per Lobby-Update; Auswahl persistieren.
                 session.setModifiers(modifiers)
                 onModifiersChange(modifiers)
+            },
+            onCheatsEnabled = { enabled ->
+                session.setCheatsEnabled(enabled)
+                onCheatsEnabledChange(enabled)
             },
             onStart = { if (canStartRound()) session.startRound() },
             startEnabled = canStartRound(),
@@ -308,6 +315,7 @@ private fun HostLobby(
     onBotSkill: (BotSkill) -> Unit,
     onMode: (GameModeType) -> Unit,
     onModifiers: (ModifierSettings) -> Unit,
+    onCheatsEnabled: (Boolean) -> Unit = {},
     onStart: () -> Unit,
     startEnabled: Boolean = true,
     parentTimerText: String? = null,
@@ -552,10 +560,15 @@ private fun HostLobby(
                             } else {
                                 ""
                             }) +
-                            if (state.modifiers.anyEnabled) {
+                            (if (state.modifiers.anyEnabled) {
                                 " · ${state.modifiers.emojiSummary()}"
                             } else {
                                 ""
+                            }) +
+                            if (state.cheatsEnabled) {
+                                " · Cheats 🕹️"
+                            } else {
+                                " · Cheats aus"
                             },
                         fontSize = 14.sp,
                         color = Color(0xFF6B5B4A),
@@ -587,6 +600,36 @@ private fun HostLobby(
                     modifiers = state.modifiers,
                     onChange = onModifiers
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Cheats 🕹️",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GREEN_DARK
+                        )
+                        Text(
+                            if (state.cheatsEnabled) {
+                                "An – geheime Kommandos wirken, " +
+                                    "Letzter bekommt einen Bonus."
+                            } else {
+                                "Aus – keine Cheat-Effekte, " +
+                                    "auch kein Letzten-Bonus."
+                            },
+                            fontSize = 14.sp,
+                            color = Color(0xFF6B5B4A)
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = state.cheatsEnabled,
+                        onCheckedChange = onCheatsEnabled,
+                        modifier = Modifier.testTag("cheats_toggle")
+                    )
+                }
 
                 Text("Rundendauer", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
                 RoundDurationPicker(
@@ -1085,6 +1128,16 @@ private fun ClientLobby(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 ModifierSummary(modifiers = state.modifiers)
+                Text(
+                    if (state.cheatsEnabled) {
+                        "Cheats: an 🕹️"
+                    } else {
+                        "Cheats: aus"
+                    },
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = INK
+                )
             }
         }
         Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
@@ -1136,7 +1189,14 @@ private fun PlayerList(players: List<Protocol.NetPlayer>, ownId: Int) {
                             (if (player.id == ownId) " (du)" else "") +
                             (if (player.isHost) " 👑" else "") +
                             (if (player.isBot) " 🤖" else "") +
-                            " ${player.catchEffect.emoji}",
+                            " ${player.catchEffect.emoji}" +
+                            if (player.cheats.isEmpty()) {
+                                ""
+                            } else {
+                                " " + player.cheats.joinToString("") {
+                                    it.emoji
+                                }
+                            },
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = INK
@@ -1598,7 +1658,10 @@ private fun NetGameView(
                 doublePointsLeft = (
                     snapPlayer.doublePointsLeft - ageSeconds
                     ).coerceAtLeast(0.0),
-                carriedTreat = snapPlayer.carriedTreat
+                carriedTreat = snapPlayer.carriedTreat,
+                cheats = snapPlayer.cheats,
+                lastPlaceCheat = snapPlayer.lastPlaceCheat,
+                trail = snap.trails[snapPlayer.id] ?: emptyList()
             )
         }
     }

@@ -167,10 +167,12 @@ internal fun placePlayers(game: Game, catchers: List<PlayerState>) {
         catcher.pos = Vec2(cos(angle) * offset, sin(angle) * offset)
         catcher.vel = Vec2.ZERO
     }
-    val ringRadius = game.fieldRadius * 0.72
     runners.forEachIndexed { index, runner ->
         val angle = index * (2.0 * Math.PI / runners.size.coerceAtLeast(1)) - Math.PI / 2
-        runner.pos = Vec2(cos(angle) * ringRadius, sin(angle) * ringRadius)
+        runner.pos = Vec2(
+            cos(angle) * ArenaShape.halfWidth(game.fieldRadius) * 0.72,
+            sin(angle) * ArenaShape.halfHeight(game.fieldRadius) * 0.72
+        )
         runner.vel = Vec2.ZERO
     }
 }

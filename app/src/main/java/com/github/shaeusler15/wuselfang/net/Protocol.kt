@@ -4,6 +4,8 @@ import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.Cheat
+import com.github.shaeusler15.wuselfang.core.toCheatMask
 import com.github.shaeusler15.wuselfang.core.Personality
 import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.GameModeType
@@ -67,7 +69,11 @@ object Protocol {
         /** Persönlicher Fang-Effekt (für die Emoji-Animation). */
         val catchEffect: CatchEffect = CatchEffect(),
         /** Persönlichkeit: nur Verhalten/Anzeige, kein Aussehen. */
-        val personality: Personality = Personality.DEFAULT
+        val personality: Personality = Personality.DEFAULT,
+        /** Aktive Cheats (v0.18.5, alter Client: keine). */
+        val cheats: Set<Cheat> = emptySet(),
+        /** Automatischer Letzten-Cheat (nur Anzeige). */
+        val lastPlaceCheat: Cheat? = null
     )
 
     data class SnapPlayer(
@@ -100,7 +106,10 @@ object Protocol {
         /** Schutzschild bereit (alter Host: false). */
         val hasShield: Boolean = false,
         /** Getragenes besonderes Item (Naschen, alter Host: null). */
-        val carriedTreat: SnackKind? = null
+        val carriedTreat: SnackKind? = null,
+        /** Wirkende Cheats inkl. Letzten-Cheat (Maske). */
+        val cheats: Set<Cheat> = emptySet(),
+        val lastPlaceCheat: Cheat? = null
     )
 
     /** Leckerei im Snapshot (Naschen, alter Host: keine). */
@@ -137,7 +146,11 @@ object Protocol {
         /** Aktuelles Sternchen (null = keins da). */
         val powerUp: PowerUpSnapshot? = null,
         /** Leckereien auf dem Feld (Naschen, leer = keine). */
-        val snacks: List<SnackSnapshot> = emptyList()
+        val snacks: List<SnackSnapshot> = emptyList(),
+        /** Spuren je Spieler-ID (Cheat, alter Host: leer). */
+        val trails: Map<Int, List<Vec2>> = emptyMap(),
+        /** Host-Cheat-Schalter der Runde. */
+        val cheatsEnabled: Boolean = true
     )
 
     data class RankEntry(
@@ -175,7 +188,8 @@ object Protocol {
             val name: String,
             val figure: FigureConfig,
             val catchEffect: CatchEffect = CatchEffect(),
-            val personality: Personality = Personality.DEFAULT
+            val personality: Personality = Personality.DEFAULT,
+            val cheats: Set<Cheat> = emptySet()
         ) : Message
         data class Input(val x: Double, val y: Double, val dash: Boolean) : Message
         data object Bye : Message
@@ -205,7 +219,9 @@ object Protocol {
             /** Party-Mix: Modus der laufenden Runde. */
             val roundMode: GameModeType = GameModeType.CLASSIC,
             /** Gewählte Modifier des Hosts (alter Host: keine). */
-            val modifiers: ModifierSettings = ModifierSettings.NONE
+            val modifiers: ModifierSettings = ModifierSettings.NONE,
+            /** Host: Cheats erlaubt? (alter Host: ja) */
+            val cheatsEnabled: Boolean = true
         ) : Message
 
         data class Start(
@@ -310,7 +326,7 @@ object Protocol {
         is Message.Hello ->
             "HELLO|$VERSION|${b64(message.name)}|" +
                 "${encodeFigure(message.figure, message.personality)}" +
-                "|${encodeEffect(message.catchEffect)}"
+                "|${encodeEffect(message.catchEffect)}|${message.cheats.toCheatMask()}"
 
         is Message.Input ->
             "INPUT|${fmt(message.x)}|${fmt(message.y)}|${if (message.dash) 1 else 0}"
@@ -332,6 +348,7 @@ object Protocol {
             append('|').append(message.partyRound)
             append('|').append(message.roundMode.ordinal)
             append('|').append(message.modifiers.toMask())
+            append('|').append(if (message.cheatsEnabled) 1 else 0)
         }
 
         is Message.Start ->
@@ -366,7 +383,9 @@ object Protocol {
                     if (p.hasShield) "1" else "0",
                     // Getragenes Item hinten dran: alter
                     // Client liest nur bis zum Schild.
-                    (p.carriedTreat?.ordinal ?: -1).toString()
+                    (p.carriedTreat?.ordinal ?: -1).toString(),
+                    p.cheats.toCheatMask().toString(),
+                    (p.lastPlaceCheat?.ordinal ?: -1).toString()
                 ).joinToString(",")
             })
             // Arena-Zusatzfelder: alter Client ignoriert sie.
@@ -377,6 +396,8 @@ object Protocol {
             append('|').append(encodePowerUp(s.powerUp))
             // Leckereien hinten dran: alter Client ignoriert sie.
             append('|').append(encodeSnacks(s.snacks))
+            append('|').append(encodeTrails(s.trails))
+            append('|').append(if (s.cheatsEnabled) 1 else 0)
         }
 
         is Message.Caught -> "EVENT|CAUGHT|${message.catcherId}|" +
@@ -444,7 +465,8 @@ object Protocol {
                         unb64(parts[2]),
                         decodeFigure(parts[3]) ?: return null,
                         decodeEffect(parts.getOrNull(4)),
-                        decodePersonality(parts[3])
+                        decodePersonality(parts[3]),
+                        Cheat.fromMask(parts.getOrNull(5)?.toIntOrNull())
                     )
                 }
 
@@ -509,7 +531,9 @@ object Protocol {
                     Message.Lobby(
                         parts[1].toInt(), parts[2].toInt(), players,
                         botSkill, mode, partyRound, roundMode,
-                        modifiers
+                        modifiers,
+                        cheatsEnabled =
+                            parts.getOrNull(9) != "0"
                     )
                 }
 
@@ -592,7 +616,14 @@ object Protocol {
                                         SnackKind.entries
                                             .getOrNull(it)
                                     }
-                                    ?.takeIf { it.special }
+                                    ?.takeIf { it.special },
+                                cheats = Cheat.fromMask(
+                                    f.getOrNull(18)?.toIntOrNull()
+                                ),
+                                lastPlaceCheat = f.getOrNull(19)
+                                    ?.toIntOrNull()
+                                    ?.takeIf { it >= 0 }
+                                    ?.let { Cheat.entries.getOrNull(it) }
                             )
                         }
                     }
@@ -622,7 +653,11 @@ object Protocol {
                             // Feld 10 (Leckereien) optional:
                             // alter Host = keine.
                             snacks =
-                                decodeSnacks(parts.getOrNull(10))
+                                decodeSnacks(parts.getOrNull(10)),
+                            trails =
+                                decodeTrails(parts.getOrNull(11)),
+                            cheatsEnabled =
+                                parts.getOrNull(12) != "0"
                         )
                     )
                 }
@@ -845,6 +880,34 @@ object Protocol {
         }
     }
 
+
+    /** Spuren als "id:x:y:x:y;...", "-" = keine. */
+    private fun encodeTrails(trails: Map<Int, List<Vec2>>): String {
+        val entries = trails.filterValues { it.size >= 2 }
+        if (entries.isEmpty()) return "-"
+        return entries.entries.joinToString(";") { (id, points) ->
+            (listOf(id.toString()) + points.flatMap {
+                listOf(fmt(it.x), fmt(it.y))
+            }).joinToString(":")
+        }
+    }
+
+    private fun decodeTrails(text: String?): Map<Int, List<Vec2>> {
+        if (text.isNullOrEmpty() || text == "-") return emptyMap()
+        return text.split(";").mapNotNull { entry ->
+            val f = entry.split(":")
+            val id = f.firstOrNull()?.toIntOrNull()
+                ?: return@mapNotNull null
+            val nums = f.drop(1).mapNotNull {
+                it.toDoubleOrNull()?.takeIf { v -> v.isFinite() }
+            }
+            if (nums.size < 4) return@mapNotNull null
+            id to nums.chunked(2).mapNotNull {
+                if (it.size == 2) Vec2(it[0], it[1]) else null
+            }
+        }.toMap()
+    }
+
     private fun encodeRankEntry(entry: RankEntry): String = listOf(
         entry.id.toString(),
         fmt(entry.score),
@@ -906,7 +969,9 @@ object Protocol {
         if (p.isBot) "1" else "0",
         if (p.isHost) "1" else "0",
         // Fang-Effekt hinten dran: alter Client ignoriert ihn.
-        encodeEffect(p.catchEffect)
+        encodeEffect(p.catchEffect),
+        p.cheats.toCheatMask().toString(),
+        (p.lastPlaceCheat?.ordinal ?: -1).toString()
     ).joinToString(",")
 
     private fun decodeNetPlayer(entry: String): NetPlayer? {
@@ -922,7 +987,11 @@ object Protocol {
             isBot = f[3] == "1",
             isHost = f[4] == "1",
             catchEffect = decodeEffect(f.getOrNull(5)),
-            personality = decodePersonality(f[2])
+            personality = decodePersonality(f[2]),
+            cheats = Cheat.fromMask(f.getOrNull(6)?.toIntOrNull()),
+            lastPlaceCheat = f.getOrNull(7)?.toIntOrNull()
+                ?.takeIf { it >= 0 }
+                ?.let { Cheat.entries.getOrNull(it) }
         )
     }
 

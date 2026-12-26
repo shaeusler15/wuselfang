@@ -10,6 +10,8 @@ import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.Accessory
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.CatchEffect
+import com.github.shaeusler15.wuselfang.core.Cheat
+import com.github.shaeusler15.wuselfang.core.toCheatMask
 import com.github.shaeusler15.wuselfang.core.Ears
 import com.github.shaeusler15.wuselfang.core.Eyes
 import com.github.shaeusler15.wuselfang.core.FigureConfig
@@ -85,8 +87,11 @@ data class StoredProfile(
      * Standard an, abschaltbar in den Einstellungen;
      * nur lokales WLAN, keine Daten nach außen.
      */
-    val onlineWuselEnabled: Boolean = true
+    val onlineWuselEnabled: Boolean = true,
+    /** Host: Cheats erlaubt? Standard an (v0.18.5). */
+    val cheatsEnabled: Boolean = true
 ) {
+    val activeCheats: Set<Cheat> get() = profile.cheats
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
     val effectiveProfile: PlayerProfile
         get() = profile.copy(catchEffect = catchEffect)
@@ -175,7 +180,8 @@ class ProfileStore(context: Context) {
         ),
         onlineWuselEnabled = prefs.getBoolean(
             KEY_ONLINE_WUSEL_ENABLED, true
-        )
+        ),
+        cheatsEnabled = prefs.getBoolean(KEY_CHEATS_ENABLED, true)
         )
     }
 
@@ -233,6 +239,8 @@ class ProfileStore(context: Context) {
                 KEY_ONLINE_WUSEL_ENABLED,
                 stored.onlineWuselEnabled
             )
+            .putInt(KEY_CHEATS_MASK, stored.profile.cheats.toCheatMask())
+            .putBoolean(KEY_CHEATS_ENABLED, stored.cheatsEnabled)
             .apply()
     }
 
@@ -291,7 +299,8 @@ class ProfileStore(context: Context) {
             personality = Personality.fromStored(
                 prefs.getString(KEY_PERSONALITY, null)
                     ?: prefs.getString(KEY_CHARACTER, null)
-            )
+            ),
+            cheats = Cheat.fromMask(prefs.getInt(KEY_CHEATS_MASK, 0))
         )
     }
 
@@ -331,5 +340,7 @@ class ProfileStore(context: Context) {
         const val KEY_CAMERA_MODE = "camera_mode"
         const val KEY_3D_CONTROL_MODE = "three_d_control_mode"
         const val KEY_ONLINE_WUSEL_ENABLED = "online_wusel_enabled"
+        const val KEY_CHEATS_MASK = "cheats_mask"
+        const val KEY_CHEATS_ENABLED = "cheats_enabled"
     }
 }

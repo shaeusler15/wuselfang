@@ -217,6 +217,26 @@ fun StickerAlbumScreen(
                         )
                     }
 
+                    // Rätsel-Hinweis (Cheats, v0.18.5): verrät
+                    // nie ein Kommando, wechselt täglich.
+                    SettingsGroup(
+                        icon = "🧩",
+                        title = "Rätsel des Tages",
+                        subtitle = com.github.shaeusler15
+                            .wuselfang.core.CheatLogic.RIDDLES[
+                            (todayEpochDay % com.github
+                                .shaeusler15.wuselfang.core
+                                .CheatLogic.RIDDLES.size)
+                                .toInt()
+                        ]
+                    ) {
+                        Text(
+                            "Knobeln lohnt sich … 🤫",
+                            fontSize = 14.sp,
+                            color = Color(0xFF6B5B4A)
+                        )
+                    }
+
                     // Sticker-Raster: 3 pro Reihe.
                     Sticker.entries.chunked(3).forEach { row ->
                         Row(

@@ -533,4 +533,62 @@ class ProtocolTest {
         // Zeilen werden ignoriert (null), kein Crash.
         assertNull(Protocol.decode("PINGX|1|2"))
     }
+
+    @Test
+    fun `Cheats Hello Lobby Snapshot Roundtrip und alt`() {
+        val hello = Protocol.Message.Hello(
+            "Simon", FigureConfig(),
+            cheats = setOf(
+                com.github.shaeusler15.wuselfang.core.Cheat.SPEED,
+                com.github.shaeusler15.wuselfang.core.Cheat.TRAIL
+            )
+        )
+        assertEquals(hello, Protocol.decode(Protocol.encode(hello)))
+        val lobby = Protocol.Message.Lobby(
+            90, 2, emptyList(), cheatsEnabled = false
+        )
+        assertEquals(lobby, Protocol.decode(Protocol.encode(lobby)))
+        // Alter Host ohne Feld: Cheats an.
+        val oldLobby = Protocol.decode(
+            "LOBBY|90|2||1|0|0|0|0"
+        ) as Protocol.Message.Lobby
+        assertTrue(oldLobby.cheatsEnabled)
+        val snap = Protocol.Message.Snap(
+            Protocol.Snapshot(
+                time = 1.0, timeLeft = 89.0, fieldRadius = 55.0,
+                players = listOf(
+                    Protocol.SnapPlayer(
+                        0, 1.0, 2.0, 0.0, 0.0,
+                        com.github.shaeusler15.wuselfang.core.Role.RUNNER,
+                        10.0, false, false, 0.0,
+                        cheats = setOf(
+                            com.github.shaeusler15.wuselfang
+                                .core.Cheat.SPEED
+                        ),
+                        lastPlaceCheat = com.github.shaeusler15
+                            .wuselfang.core.Cheat.SPEED
+                    )
+                ),
+                trails = mapOf(
+                    0 to listOf(
+                        com.github.shaeusler15.wuselfang.core.Vec2(0.0, 0.0),
+                        com.github.shaeusler15.wuselfang.core.Vec2(3.0, 4.0)
+                    )
+                ),
+                cheatsEnabled = false
+            )
+        )
+        val decoded = Protocol.decode(Protocol.encode(snap))
+            as Protocol.Message.Snap
+        assertEquals(
+            snap.snapshot.players[0].cheats,
+            decoded.snapshot.players[0].cheats
+        )
+        assertEquals(
+            snap.snapshot.players[0].lastPlaceCheat,
+            decoded.snapshot.players[0].lastPlaceCheat
+        )
+        assertEquals(2, decoded.snapshot.trails[0]?.size)
+        assertEquals(false, decoded.snapshot.cheatsEnabled)
+    }
 }

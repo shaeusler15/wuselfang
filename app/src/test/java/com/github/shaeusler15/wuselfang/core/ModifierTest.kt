@@ -137,8 +137,7 @@ class ModifierTest {
         stepSeconds(game, 22.5) // 67,5 s = 75 % der Runde
         assertEquals(base * 0.775, game.fieldRadius, 0.05)
         assertTrue(
-            runner.pos.length <=
-                game.fieldRadius - Balance.PLAYER_RADIUS + 0.01
+            ArenaShape.contains(runner.pos, game.fieldRadius, Balance.PLAYER_RADIUS)
         )
         stepSeconds(game, 22.5) // Runde zu Ende
         assertEquals(GamePhase.FINISHED, game.phase)
@@ -148,8 +147,7 @@ class ModifierTest {
         assertEquals(6, game.players.size)
         game.players.forEach {
             assertTrue(
-                it.pos.length <=
-                    game.fieldRadius - Balance.PLAYER_RADIUS + 0.01
+                ArenaShape.contains(it.pos, game.fieldRadius, Balance.PLAYER_RADIUS)
             )
         }
     }
@@ -175,7 +173,7 @@ class ModifierTest {
         assertTrue(game.fieldRadius < game.baseFieldRadius)
         val late = PlayerState(99, "Spät", FigureConfig())
         game.addPlayerLate(late, Random(3))
-        assertTrue(late.pos.length <= game.fieldRadius)
+        assertTrue(ArenaShape.contains(late.pos, game.fieldRadius))
         assertTrue(late.isImmune(game.time))
         // Nicht in Hindernis, nicht auf dem Freimal.
         game.obstacles.forEach { obstacle ->
@@ -205,8 +203,10 @@ class ModifierTest {
                 )
                 // Ganz im Feld, nicht am Rand klebend.
                 assertTrue(
-                    island.pos.length + island.radius <=
-                        placement - Balance.ARENA_PLACEMENT_MARGIN + 0.01
+                    ArenaShape.contains(
+                        island.pos, placement,
+                        island.radius + Balance.ARENA_PLACEMENT_MARGIN
+                    )
                 )
             }
         }
@@ -400,9 +400,11 @@ class ModifierTest {
                                     Balance.PLAYER_RADIUS + 0.5 - 0.01
                             )
                             assertTrue(
-                                obstacle.pos.length + obstacle.radius <=
-                                    placement -
-                                    Balance.ARENA_PLACEMENT_MARGIN + 0.01
+                                ArenaShape.contains(
+                                    obstacle.pos, placement,
+                                    obstacle.radius +
+                                        Balance.ARENA_PLACEMENT_MARGIN
+                                )
                             )
                             // Abstand zum Freimal.
                             assertTrue(
@@ -458,7 +460,7 @@ class ModifierTest {
             modifiers = ModifierSettings(obstacles = true)
         )
         assertTrue(game.obstacles.isNotEmpty())
-        val obstacle = game.obstacles.first()
+        val obstacle = game.obstacles.minByOrNull { it.pos.x }!!
         val runner = game.players.first { it.role == Role.RUNNER }
         parkOthers(game, setOf(runner.id))
         teleport(
@@ -543,7 +545,7 @@ class ModifierTest {
         val star = game.powerUp
         assertNotNull(star)
         assertTrue(star!!.remainingSeconds(game.time) in 9.0..10.0)
-        assertTrue(star.pos.length <= game.fieldRadius)
+        assertTrue(ArenaShape.contains(star.pos, game.fieldRadius))
         // Einsammeln: Effekt aktiv, Ereignis mit Art. Andere
         // Spieler stehen still und haben Spawn-Abstand zum Stern.
         val runner = game.players.first { it.role == Role.RUNNER }
@@ -893,8 +895,10 @@ class ModifierTest {
                     assertTrue(player.pos.x.isFinite())
                     assertTrue(player.pos.y.isFinite())
                     assertTrue(
-                        player.pos.length <= game.fieldRadius -
-                            Balance.PLAYER_RADIUS + 0.05
+                        ArenaShape.contains(
+                            player.pos, game.fieldRadius,
+                            Balance.PLAYER_RADIUS
+                        )
                     )
                     game.obstacles.forEach { obstacle ->
                         assertTrue(

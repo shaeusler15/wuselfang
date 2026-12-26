@@ -61,7 +61,7 @@ class CombinationTest {
                 assertTrue(
                     "$type Maske $mask: Figuren im Feld",
                     game.players.all {
-                        it.pos.length <= game.fieldRadius + 0.01
+                        ArenaShape.contains(it.pos, game.fieldRadius)
                     }
                 )
                 if (modifiers.snacks) {
@@ -110,40 +110,6 @@ class CombinationTest {
         }
         assertEquals(CameraMode.entries.toSet(), seen)
         assertEquals(CameraMode.TOTAL, current)
-    }
-
-    @Test
-    fun `Schraeg Projektion umkehrbar und Tiefe monoton`() {
-        val scale = TiltProjection.scale(67.0, 1080.0, 2400.0)
-        for (world in listOf(
-            Vec2(0.0, 0.0), Vec2(50.0, -60.0), Vec2(-67.0, 67.0)
-        )) {
-            val back = TiltProjection.unproject(
-                TiltProjection.project(world, 1080.0, 2400.0, scale),
-                1080.0, 2400.0, scale
-            )
-            assertEquals(world.x, back.x, 0.001)
-            assertEquals(world.y, back.y, 0.001)
-        }
-        // Arena-Ellipse passt ins Bild (Hoch- und Querformat).
-        for ((w, h) in listOf(1080.0 to 2400.0, 2400.0 to 1080.0)) {
-            val s = TiltProjection.scale(67.0, w, h)
-            val right = TiltProjection.project(
-                Vec2(67.0, 0.0), w, h, s
-            )
-            val front = TiltProjection.project(
-                Vec2(0.0, 67.0), w, h, s
-            )
-            assertTrue(right.x <= w)
-            assertTrue(front.y <= h)
-        }
-        // Hinten kleiner, vorne größer.
-        val back = TiltProjection.depthScale(-67.0, 67.0)
-        val middle = TiltProjection.depthScale(0.0, 67.0)
-        val front = TiltProjection.depthScale(67.0, 67.0)
-        assertTrue(back < middle && middle < front)
-        assertTrue(back in 0.7..0.85)
-        assertTrue(front in 1.05..1.2)
     }
 
     @Test
@@ -232,7 +198,7 @@ class CombinationTest {
         )
         // Kamera-Knopf erreicht auch 3D.
         assertEquals(
-            CameraMode.THREE_D, CameraMode.TILT.toggled()
+            CameraMode.THREE_D, CameraMode.CLOSE.toggled()
         )
         assertEquals(
             CameraMode.TOTAL, CameraMode.THREE_D.toggled()
