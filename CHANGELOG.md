@@ -6,6 +6,19 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.3] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests kompilierten nicht (v0.19.2):
+  `SemanticsActions.ScrollTo` existiert in Compose
+  nicht. Journey-/Eltern-Reisen nutzen jetzt das
+  offizielle `performScrollTo()` aus ui-test (scrollt
+  den nächsten Scroll-Parent per ScrollBy-Aktion).
+- Workflow: Ergebnis-Check des Instrument-Logs
+  robuster (leeres Log, FAILURES/Absturz werden
+  erkannt, OK-Zeile mit Testzahl), Log als Artefakt.
+
 ## [0.19.2] – 2026-12-26
 
 ### Behoben

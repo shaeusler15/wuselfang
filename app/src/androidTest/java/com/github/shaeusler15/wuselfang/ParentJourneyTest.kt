@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
@@ -113,15 +114,15 @@ class ParentJourneyTest {
         )
     }
 
-    // ScrollTo als Semantics-Aktion statt performScrollTo():
-    // Letzteres wartet auf Idle/Scroll-Animation, die bei
-    // eingefrorener Uhr nie fertig wird (beide Eltern-
-    // Reisen hingen so bis zum 180-s-Timeout).
+    // Offizielles performScrollTo() (ui-test): scrollt den
+    // nächsten Scroll-Parent per ScrollBy-Semantics-Aktion,
+    // kein Touch/Idle-Warten. SemanticsActions.ScrollTo
+    // existiert nicht (Compile-Fehler v0.19.2).
     private fun scrollSemantics(
         node: SemanticsNodeInteraction
     ): SemanticsNodeInteraction {
         try {
-            node.performSemanticsAction(SemanticsActions.ScrollTo)
+            node.performScrollTo()
         } catch (e: AssertionError) { }
         idle()
         return node
