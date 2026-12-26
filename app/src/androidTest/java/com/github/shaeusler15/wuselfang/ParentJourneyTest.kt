@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
@@ -114,16 +113,59 @@ class ParentJourneyTest {
         )
     }
 
-    // Offizielles performScrollTo() (ui-test): scrollt den
-    // nächsten Scroll-Parent per ScrollBy-Semantics-Aktion,
-    // kein Touch/Idle-Warten. SemanticsActions.ScrollTo
-    // existiert nicht (Compile-Fehler v0.19.2).
+    // KEIN performScrollTo() (v0.19.5): das wartet auf
+    // Scroll-Animation/Idle, bei eingefrorener Test-Uhr
+    // (autoAdvance=false) hängt es bis zum 180-s-Timeout
+    // (CI v0.19.4, Eltern-Reise 2x). Stattdessen begrenzt
+    // per ScrollBy-Semantics-Aktion auf dem nächsten
+    // Scroll-Vorfahren scrollen und die Uhr dazwischen
+    // pumpen. Semantics-Klicks bräuchten keine Sicht-
+    // barkeit, assertIsDisplayed aber schon.
+    private fun scrollIntoView(node: SemanticsNodeInteraction) {
+        var lastTop = Float.NaN
+        var lastDistance = Float.NaN
+        var sign = 1f
+        repeat(16) {
+            val target = try {
+                node.fetchSemanticsNode()
+            } catch (e: AssertionError) {
+                null
+            } ?: return
+            val root = composeRule.onRoot()
+                .fetchSemanticsNode() ?: return
+            val bounds = target.boundsInRoot
+            val rootBounds = root.boundsInRoot
+            val centerY = (bounds.top + bounds.bottom) / 2f
+            if (centerY >= rootBounds.top &&
+                centerY <= rootBounds.bottom) return
+            if (bounds.top == lastTop) return
+            lastTop = bounds.top
+            var ancestor = target.parent
+            while (ancestor != null &&
+                SemanticsActions.ScrollBy !in ancestor.config) {
+                ancestor = ancestor.parent
+            }
+            val scrollBy = ancestor
+                ?.config?.get(SemanticsActions.ScrollBy)
+                ?.action ?: return
+            val dy = centerY -
+                (rootBounds.top + rootBounds.bottom) / 2f
+            // Richtungs-Guard: waechst der Abstand statt
+            // zu schrumpfen, Vorzeichen drehen.
+            if (!lastDistance.isNaN() &&
+                kotlin.math.abs(dy) > lastDistance) {
+                sign = -sign
+            }
+            lastDistance = kotlin.math.abs(dy)
+            if (!scrollBy(0f, sign * dy)) return
+            idle()
+        }
+    }
+
     private fun scrollSemantics(
         node: SemanticsNodeInteraction
     ): SemanticsNodeInteraction {
-        try {
-            node.performScrollTo()
-        } catch (e: AssertionError) { }
+        scrollIntoView(node)
         idle()
         return node
     }

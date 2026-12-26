@@ -75,11 +75,22 @@ fun WarmButton(
         label = "warmButtonScale"
     )
     val edgeOffset = if (pressed) 1.dp else 4.dp
+    // Klickbar ist die äußere Box (v0.19.5): Test-Tag aus
+    // dem Modifier (z. B. create_game_button) und OnClick
+    // sitzen so auf demselben Semantics-Knoten. Vorher war
+    // nur die innere Box klickbar, der Tag-Knoten hatte
+    // kein OnClick (Emulator-Journey rot). TalkBack sieht
+    // jetzt ebenfalls einen echten Button mit Text.
     Box(
         modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .height(heightDp.dp)
             .scale(scale)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = androidx.compose.ui.semantics.Role.Button
+            ) { onClick() }
     ) {
         // 3D-Kante unten (dunkler), Knopf liegt darauf.
         Box(
@@ -112,10 +123,6 @@ fun WarmButton(
                         )
                     )
                 )
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null
-                ) { onClick() }
                 .padding(horizontal = 20.dp),
             contentAlignment = Alignment.Center
         ) {

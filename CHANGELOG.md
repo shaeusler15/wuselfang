@@ -6,6 +6,25 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.5] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests v0.19.4 (4 rot): Journey-Klick auf
+  `create_game_button` fand kein OnClick, weil der
+  Test-Tag auf der äußeren WarmButton-Box saß, klickbar
+  aber nur die innere war. Klickbar ist jetzt die äußere
+  Box (Rolle Button), Tag und OnClick auf demselben
+  Knoten, TalkBack sieht einen echten Button.
+- Eltern-Reise hing 2x im 180-s-Timeout in
+  `openParentArea`/`clickTag`/`scrollSemantics`:
+  `performScrollTo()` wartet auf Scroll-Animation/Idle,
+  bei eingefrorener Test-Uhr kommt die nie. Scrollen
+  jetzt begrenzt (max. 16 Schritte) per
+  ScrollBy-Semantics-Aktion auf dem nächsten
+  Scroll-Vorfahren, Uhr wird dazwischen gepumpt,
+  kein Hängen mehr möglich.
+
 ## [0.19.4] – 2026-12-26
 
 ### Behoben
