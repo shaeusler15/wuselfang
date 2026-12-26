@@ -6,6 +6,17 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.17.3] – 2026-12-26
+
+### Behoben
+
+- Emulator-Journeys hingen bis zum CI-Job-Timeout:
+  `waitForIdle()` bei eingefrorener Test-Uhr
+  (`autoAdvance=false`) wartet auf Frame-Callbacks, die
+  nie laufen. Jetzt nur begrenztes `advanceTimeBy` als
+  Settle, dazu Test-Timeouts, damit ein Hänger benannt
+  fehlschlägt statt den Job zu blockieren.
+
 ## [0.17.2] – 2026-12-26
 
 ### Behoben

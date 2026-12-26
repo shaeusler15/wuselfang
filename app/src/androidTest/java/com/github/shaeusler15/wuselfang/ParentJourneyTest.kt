@@ -41,11 +41,16 @@ class ParentJourneyTest {
         composeRule.mainClock.autoAdvance = false
     }
 
-    /** Endliche Animationen (Tab-Wechsel, Countdown)
-     *  gezielt ablaufen lassen, dann idle prüfen. */
+    /**
+     * Endliche Animationen (Tab-Wechsel, Countdown)
+     * gezielt ablaufen lassen. KEIN waitForIdle():
+     * bei eingefrorener Uhr (autoAdvance=false) wartet
+     * das auf Frame-Callbacks, die nie laufen dürfen –
+     * Deadlock bis zum CI-Job-Timeout (v0.17.2, 30 Min).
+     * advanceTimeBy ist begrenzt und reicht als Settle.
+     */
     private fun idle() {
         composeRule.mainClock.advanceTimeBy(700)
-        composeRule.waitForIdle()
     }
 
     private fun hasText(text: String): Boolean =
@@ -130,7 +135,7 @@ class ParentJourneyTest {
         waitText("Wartet auf Danke")
     }
 
-    @Test
+    @Test(timeout = 300000)
     fun elternModusKompletteReise() {
         val suffix = (System.currentTimeMillis() % 100000).toString()
         val childA = "KindA$suffix"
