@@ -123,11 +123,30 @@ class JourneyTest {
     // Scroll-Vorfahren scrollen und die Uhr dazwischen
     // pumpen. Semantics-Klicks bräuchten keine Sicht-
     // barkeit, assertIsDisplayed aber schon.
-    private fun scrollIntoView(node: SemanticsNodeInteraction) {
-        var lastTop = Float.NaN
-        var lastDistance = Float.NaN
+    // Sichtbarkeit (CI v0.19.8, Eltern-Reise Zeile 390,
+    // parent_task_<Titel>): alter Helper stoppte, sobald
+    // die Knotenmitte irgendwo im FENSTER lag, und gab
+    // nach EINEM Schritt ohne Bewegung auf. Die neue,
+    // hohe Beitragskarte lag dann noch unterhalb des
+    // Scroll-Viewports (Daumenleiste/Tastatur darunter),
+    // vom Scroll-Container geclippt -> assertIsDisplayed
+    // rot, obwohl der Knoten existierte. Jetzt: echtes
+    // Viewport = Bounds des Scroll-Vorfahren, Ziel ganz
+    // darin bzw. (center=true / hohe Karte) mittig darin,
+    // Schritte auf 3/4 Viewport begrenzt, erst nach 5
+    // Schritten ohne Bewegung aufgeben (ScrollBy wirkt
+    // asynchron, Uhr ist eingefroren), Richtungswechsel
+    // nur bei nachweislich falscher Bewegungsrichtung.
+    private fun scrollIntoView(
+        node: SemanticsNodeInteraction,
+        center: Boolean = false
+    ) {
         var sign = 1f
-        repeat(16) {
+        var flipped = false
+        var lastTop = Float.NaN
+        var lastSent = 0f
+        var noProgress = 0
+        repeat(40) {
             val target = try {
                 node.fetchSemanticsNode()
             } catch (e: AssertionError) {
@@ -137,29 +156,59 @@ class JourneyTest {
                 .fetchSemanticsNode() ?: return
             val bounds = target.boundsInRoot
             val rootBounds = root.boundsInRoot
-            val centerY = (bounds.top + bounds.bottom) / 2f
-            if (centerY >= rootBounds.top &&
-                centerY <= rootBounds.bottom) return
-            if (bounds.top == lastTop) return
-            lastTop = bounds.top
             var ancestor = target.parent
             while (ancestor != null &&
                 SemanticsActions.ScrollBy !in ancestor.config) {
                 ancestor = ancestor.parent
             }
+            val viewport = ancestor?.boundsInRoot ?: rootBounds
+            var vpTop = maxOf(viewport.top, rootBounds.top)
+            var vpBottom = minOf(viewport.bottom, rootBounds.bottom)
+            if (vpBottom <= vpTop) {
+                vpTop = rootBounds.top
+                vpBottom = rootBounds.bottom
+            }
+            val vpHeight = vpBottom - vpTop
+            val vpCenter = (vpTop + vpBottom) / 2f
+            val centerY = (bounds.top + bounds.bottom) / 2f
+            val fullyVisible = bounds.top >= vpTop - 1f &&
+                bounds.bottom <= vpBottom + 1f
+            val centered = kotlin.math.abs(centerY - vpCenter) <=
+                maxOf(24f, vpHeight * 0.08f)
+            if (centered && (center || fullyVisible ||
+                    bounds.bottom - bounds.top > vpHeight)) {
+                return
+            }
+            if (!center && fullyVisible) return
+            if (!lastTop.isNaN()) {
+                val moved = bounds.top - lastTop
+                if (kotlin.math.abs(moved) < 1f) {
+                    noProgress++
+                    if (noProgress >= 5) return
+                } else {
+                    noProgress = 0
+                    // Gesendetes +y muss die Oberkante nach
+                    // oben ziehen (moved < 0); sonst einmal
+                    // das Vorzeichen drehen.
+                    if (!flipped && lastSent != 0f &&
+                        moved * lastSent > 0f) {
+                        sign = -sign
+                        flipped = true
+                    }
+                }
+            }
             val scrollBy = ancestor
                 ?.config?.get(SemanticsActions.ScrollBy)
                 ?.action ?: return
-            val dy = centerY -
-                (rootBounds.top + rootBounds.bottom) / 2f
-            // Richtungs-Guard: waechst der Abstand statt
-            // zu schrumpfen, Vorzeichen drehen.
-            if (!lastDistance.isNaN() &&
-                kotlin.math.abs(dy) > lastDistance) {
-                sign = -sign
+            val dy = centerY - vpCenter
+            val maxStep = (vpHeight * 0.75f).coerceAtLeast(1f)
+            val step = dy.coerceIn(-maxStep, maxStep)
+            lastTop = bounds.top
+            lastSent = sign * step
+            if (!scrollBy(0f, lastSent)) {
+                noProgress++
+                if (noProgress >= 5) return
             }
-            lastDistance = kotlin.math.abs(dy)
-            if (!scrollBy(0f, sign * dy)) return
             idle()
         }
     }

@@ -6,6 +6,26 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.19.9] – 2026-12-26
+
+### Behoben
+
+- Emulator-Tests v0.19.8 (20 Tests, 1 rot, Eltern-Reise
+  `assertTagDisplayed` Zeile 390, neue Beitragskarte):
+  Der Scroll-Helper stoppte, sobald die Kartenmitte
+  irgendwo im Fenster lag, und gab nach einem Schritt
+  ohne Bewegung auf – die hohe Karte lag dann noch
+  unterhalb des Scroll-Viewports (Daumenleiste/
+  Tastatur), geclippt und nicht „displayed“. Helper
+  (Eltern- und Journey-Test) nutzt jetzt die Bounds
+  des Scroll-Vorfahren als Viewport, holt das Ziel
+  ganz bzw. mittig hinein, begrenzt Schritte auf
+  3/4 Viewport und gibt erst nach 5 Schritten ohne
+  Bewegung auf. `assertTagDisplayed` scrollt zentriert
+  und wiederholt die Prüfung begrenzt (Assertion
+  unverändert, mit Bounds-Diagnose). Spielverhalten
+  unverändert, nur Test-Code.
+
 ## [0.19.8] – 2026-12-26
 
 ### Behoben
