@@ -82,9 +82,14 @@ fun OnlineWuselLayer(
         var nowMs by remember {
             mutableLongStateOf(System.currentTimeMillis())
         }
-        // Nur animieren, wenn wirklich jemand da ist (Akku).
-        LaunchedEffect(visiblePeers.isEmpty(), animate) {
-            if (visiblePeers.isEmpty() || !animate) {
+        // Nur animieren, wenn wirklich jemand da ist (Akku)
+        // und System-Animationen an sind (v0.18.1).
+        val animationsEnabled = rememberAnimationsEnabled()
+        LaunchedEffect(
+            visiblePeers.isEmpty(), animate, animationsEnabled
+        ) {
+            if (visiblePeers.isEmpty() || !animate ||
+                !animationsEnabled) {
                 return@LaunchedEffect
             }
             var last = 0L
@@ -184,7 +189,7 @@ fun OnlineWuselLayer(
                             text = spoken.second,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF2A1D16),
+                            color = Color(0xFF3B2F2F),
                             maxLines = 2,
                             modifier = Modifier.widthIn(max = 150.dp)
                         )
@@ -239,7 +244,7 @@ fun OnlineWuselLayer(
                             text = npc.name,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF2A1D16),
+                            color = Color(0xFF3B2F2F),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -268,7 +273,7 @@ fun OnlineWuselLayer(
                     text = "+$overflow 🐾",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF2A1D16)
+                    color = Color(0xFF3B2F2F)
                 )
             }
         }
@@ -303,7 +308,7 @@ fun OnlineWuselStatusPill(
             },
             fontSize = if (compact) 11.sp else 12.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF3D2B1E),
+            color = Color(0xFF6B5B4A),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis

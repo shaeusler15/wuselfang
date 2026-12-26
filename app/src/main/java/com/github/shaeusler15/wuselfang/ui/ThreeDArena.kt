@@ -655,7 +655,7 @@ private fun DrawScope.drawPlayer3D(
     // Augen + Mund (Billboard-Gesicht zur Kamera).
     for (side in listOf(-1f, 1f)) {
         drawCircle(
-            Color(0xFF2A1D16), r * 0.145f,
+            Color(0xFF3B2F2F), r * 0.145f,
             Offset(center.x + side * r * 0.34f, center.y - r * 0.12f)
         )
         drawCircle(
@@ -667,7 +667,7 @@ private fun DrawScope.drawPlayer3D(
         )
     }
     drawArc(
-        color = Color(0xFF2A1D16),
+        color = Color(0xFF3B2F2F),
         startAngle = 25f, sweepAngle = 130f,
         useCenter = false,
         topLeft = Offset(center.x - r * 0.34f, center.y - r * 0.05f),
@@ -735,7 +735,7 @@ private fun DrawScope.drawPlayer3D(
         ),
         TextStyle(
             fontSize = 13.sp, fontWeight = FontWeight.Bold,
-            color = Color(0xFF2A1D16)
+            color = Color(0xFF3B2F2F)
         )
     )
     val nameTop = center.y - r * 1.95f - nameLayout.size.height

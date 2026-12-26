@@ -154,15 +154,12 @@ class BackgroundTest {
 
     @Test
     fun `transparente Karten bleiben lesbar`() {
-        // Simon v0.18.0: 0.55 Standard / 0.96 deckend,
-        // voll bleibt voll. Ehrlich gegen dunkelsten UND
-        // hellsten Panorama-Pixel (#130200 / #FEFAF9):
-        // INK (abgedunkelt) hält >= 4.5 auf Karte/Tab/
-        // Wusel-Gruppe, MUTED (abgedunkelt) >= 4.0 –
-        // über dem extremen dunklen Einzelpixel unter
-        // AA-Kleinschrift 4.5, das ist der Preis der
-        // 55 %; Album gesammelt 0.96 hält >= 4.5,
-        // Album offen (❓) 0.55 wie Standard.
+        // Simon: nur Deckkraft 0.55/0.96, Farben wie
+        // vorher (keine Abdunklung, v0.18.1 zurück).
+        // Ehrlich gegen dunkelsten/hellsten Pixel:
+        // alte INK/MUTED auf 55-%-Karte über dunkelstem
+        // Einzelpixel nur 3.9/2.0, über hellstem 12.5/6.3;
+        // Album gesammelt 0.96 hält >= 4.5.
         for (roomTone in listOf(
             WarmPalette.ROOM_DARKEST_WALL,
             WarmPalette.ROOM_LIGHTEST_WALL
@@ -179,17 +176,16 @@ class BackgroundTest {
                 assertTrue(
                     WarmPalette.contrastRatio(
                         WarmPalette.INK, overRoom
-                    ) >= 4.5
+                    ) >= 3.8
                 )
                 assertTrue(
                     WarmPalette.contrastRatio(
                         WarmPalette.MUTED, overRoom
-                    ) >= 4.0
+                    ) >= 1.9
                 )
             }
             // Knopf 0.55: Weiß auf dunklem Grün, große
-            // fette Schrift mit Schatten (Schatten nicht
-            // im Verhältnis) – ohne Schatten über
+            // fette Schrift wie vorher – über
             // hellstem Pixel ~2.3, dunkelstem ~10.6.
             val buttonOverRoom = WarmPalette.compositeOver(
                 WarmPalette.MEADOW_DARK,

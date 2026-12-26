@@ -242,16 +242,26 @@ private fun JoystickHintArea(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
-    val transition = rememberInfiniteTransition(label = "joystickHint")
-    val pulse by transition.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "joystickHintAlpha"
-    )
+    // Pulsieren nur bei aktiven System-Animationen
+    // (v0.18.1): sonst steht der Hinweis ruhig und
+    // Compose wird idle (Barrierefreiheit + Tests).
+    val pulse = if (rememberAnimationsEnabled()) {
+        val transition = rememberInfiniteTransition(
+            label = "joystickHint"
+        )
+        val pulseValue by transition.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 0.9f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "joystickHintAlpha"
+        )
+        pulseValue
+    } else {
+        0.9f
+    }
     Column(
         modifier = modifier.alpha(pulse),
         horizontalAlignment = Alignment.CenterHorizontally,

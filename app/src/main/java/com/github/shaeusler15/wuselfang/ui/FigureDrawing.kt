@@ -27,7 +27,7 @@ import kotlin.math.sin
 val BODY_COLORS: List<Long> =
     com.github.shaeusler15.wuselfang.core.FIGURE_BODY_COLORS
 
-private val INK = Color(0xFF2A1D16)
+private val INK = Color(0xFF3B2F2F)
 private val CHEEK = Color(0xFFFF9E9E)
 private val SCARF_RED = Color(0xFFE63946)
 

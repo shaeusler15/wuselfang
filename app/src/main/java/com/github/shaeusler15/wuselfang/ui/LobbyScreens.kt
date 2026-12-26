@@ -78,7 +78,7 @@ import com.github.shaeusler15.wuselfang.net.NetUtil
 import com.github.shaeusler15.wuselfang.net.Protocol
 import kotlin.math.exp
 
-private val INK = Color(0xFF2A1D16)
+private val INK = Color(0xFF3B2F2F)
 private val GREEN_DARK = Color(0xFF2E7D4F)
 private val GREEN_BG = Color(0xFFEAF7E3)
 private val SAND_BORDER = Color(0xFFE8DFCF)
@@ -401,7 +401,7 @@ private fun HostLobby(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("Raumcode", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3D2B1E))
+                Text("Raumcode", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6B5B4A))
                 Text(
                     state.roomCode,
                     fontSize = 52.sp,
@@ -417,7 +417,7 @@ private fun HostLobby(
                 Text(
                     "Tipp: Ohne WLAN geht auch ein Handy-Hotspot – alle verbinden sich damit.",
                     fontSize = 14.sp,
-                    color = Color(0xFF3D2B1E)
+                    color = Color(0xFF6B5B4A)
                 )
             }
         }
@@ -474,7 +474,7 @@ private fun HostLobby(
                         "gegen Bots geht's unten los."
                 },
                 fontSize = 14.sp,
-                color = Color(0xFF3D2B1E)
+                color = Color(0xFF6B5B4A)
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -502,7 +502,7 @@ private fun HostLobby(
                 Text(
                     if (state.botCount == 1) "Bot" else "Bots",
                     fontSize = 15.sp,
-                    color = Color(0xFF3D2B1E)
+                    color = Color(0xFF6B5B4A)
                 )
             }
             if (state.botCount > 0) {
@@ -556,7 +556,7 @@ private fun HostLobby(
                                 ""
                             },
                         fontSize = 14.sp,
-                        color = Color(0xFF3D2B1E),
+                        color = Color(0xFF6B5B4A),
                         maxLines = 1,
                         overflow = androidx.compose.ui.text
                             .style.TextOverflow.Ellipsis
@@ -579,7 +579,7 @@ private fun HostLobby(
                     "Einzeln schaltbar, mit jedem Modus kombinierbar. " +
                         "Alle sehen deine Auswahl in ihrer Lobby.",
                     fontSize = 14.sp,
-                    color = Color(0xFF3D2B1E)
+                    color = Color(0xFF6B5B4A)
                 )
                 ModifierPicker(
                     modifiers = state.modifiers,
@@ -936,7 +936,7 @@ private fun JoinSearch(
                         "Gäste-WLANs trennen Geräte oft – dann hilft ein Hotspot.",
                     modifier = Modifier.padding(16.dp),
                     fontSize = 15.sp,
-                    color = Color(0xFF3D2B1E)
+                    color = Color(0xFF6B5B4A)
                 )
             }
         } else {
@@ -968,7 +968,7 @@ private fun JoinSearch(
                                     ""
                                 },
                             fontSize = 14.sp,
-                            color = Color(0xFF3D2B1E)
+                            color = Color(0xFF6B5B4A)
                         )
                     }
                     Text("Beitreten ›", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
@@ -1077,7 +1077,7 @@ private fun ClientLobby(
                 Text(
                     state.mode.description,
                     fontSize = 15.sp,
-                    color = Color(0xFF3D2B1E)
+                    color = Color(0xFF6B5B4A)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 ModifierSummary(modifiers = state.modifiers)

@@ -124,7 +124,7 @@ fun StickerAlbumScreen(
                                 "🎁 Tagesüberraschung",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF2A1D16)
+                                color = Color(0xFF3B2F2F)
                             )
                             val result = giftResult
                             when {
@@ -147,7 +147,7 @@ fun StickerAlbumScreen(
                                         "Heute wartet ein kleines " +
                                             "Geschenk auf dich!",
                                         fontSize = 15.sp,
-                                        color = Color(0xFF3D2B1E),
+                                        color = Color(0xFF6B5B4A),
                                         textAlign = TextAlign.Center
                                     )
                                     Button(
@@ -176,7 +176,7 @@ fun StickerAlbumScreen(
                                     "Heute schon geöffnet – morgen " +
                                         "wartet die nächste! 🌈",
                                     fontSize = 15.sp,
-                                    color = Color(0xFF3D2B1E),
+                                    color = Color(0xFF6B5B4A),
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -245,7 +245,7 @@ fun StickerAlbumScreen(
                                         text = sticker.label,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF2A1D16),
+                                        color = Color(0xFF3B2F2F),
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
@@ -255,7 +255,7 @@ fun StickerAlbumScreen(
                                             sticker.hint
                                         },
                                         fontSize = 11.sp,
-                                        color = Color(0xFF3D2B1E),
+                                        color = Color(0xFF6B5B4A),
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -292,12 +292,12 @@ fun StickerAlbumScreen(
                                                 .ifBlank { "Wusel" },
                                             fontSize = 17.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF2A1D16)
+                                            color = Color(0xFF3B2F2F)
                                         )
                                         Text(
                                             text = weekLine(member),
                                             fontSize = 14.sp,
-                                            color = Color(0xFF3D2B1E)
+                                            color = Color(0xFF6B5B4A)
                                         )
                                     }
                                     Text(
@@ -312,7 +312,7 @@ fun StickerAlbumScreen(
                                 "Jede Runde und jeder Beitrag zählt – " +
                                     "ihr seid ein tolles Team! 💛",
                                 fontSize = 14.sp,
-                                color = Color(0xFF3D2B1E)
+                                color = Color(0xFF6B5B4A)
                             )
                         }
                     }

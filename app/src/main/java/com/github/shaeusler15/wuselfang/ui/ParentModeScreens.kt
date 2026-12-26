@@ -78,8 +78,8 @@ import kotlinx.coroutines.delay
  * Zusatzzeit ist optional und steht getrennt.
  */
 
-private val INK = Color(0xFF2A1D16)
-private val MUTED = Color(0xFF3D2B1E)
+private val INK = Color(0xFF3B2F2F)
+private val MUTED = Color(0xFF6B5B4A)
 private val GREEN_DARK = Color(0xFF2E7D4F)
 private val GREEN_BG = Color(0xFFEAF7E3)
 private val SAND_BORDER = Color(0xFFE8DFCF)

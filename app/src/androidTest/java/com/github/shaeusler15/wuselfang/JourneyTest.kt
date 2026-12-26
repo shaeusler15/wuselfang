@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import org.junit.Before
@@ -51,10 +50,14 @@ class JourneyTest {
      * advanceTimeBy ist begrenzt und reicht als Settle.
      */
     private fun idle() {
-        // 350 ms reichen für Tab-/Klick-Animationen; 700 ms
-        // renderten pro Schritt ~42 schwere Frames und
-        // machten lange Journeys im Emulator zu langsam.
-        composeRule.mainClock.advanceTimeBy(350)
+        // 350 ms Settle als EIN Frame-Sprung
+        // (ignoreFrameDuration, v0.18.1): Animationen sind
+        // danach fertig, aber der Emulator rendert nicht
+        // ~21 schwere Panorama-Frames pro Schritt – das
+        // war der Hauptgrund für Journey-Timeouts.
+        composeRule.mainClock.advanceTimeBy(
+            350, ignoreFrameDuration = true
+        )
         Thread.sleep(30)
     }
 
@@ -151,26 +154,38 @@ class JourneyTest {
         }
         val inGame = hasTag("camera_button")
         if (inGame) {
-            composeRule.onRoot().performTouchInput {
-                swipeUp(
-                    startY = height * 0.85f,
-                    endY = height * 0.6f
-                )
-            }
-            idle()
+            // Kein Wisch auf der Wurzel (v0.18.1): der konnte
+            // als Joystick-/Tab-Geste enden und den
+            // Abbrechen-Klick ins Leere laufen lassen.
             composeRule.onNodeWithTag("camera_button")
                 .performClick()
             idle()
+            // Kamerawechsel muss sichtbar ankommen.
+            pumpUntil(10_000, "Kamera-Knopf nach Wechsel") {
+                hasTag("camera_button") && hasTag("exit_button")
+            }
             composeRule.onNodeWithTag("exit_button")
                 .performClick()
+            idle()
+            // Falls der erste Klick im Countdown/HUD-Umbau
+            // verpufft ist: einmal gezielt nachklicken,
+            // statt 15 s auf Home zu warten (CI v0.18.0).
+            if (hasTag("exit_button") &&
+                !hasTag("create_game_button")) {
+                composeRule.onNodeWithTag("exit_button")
+                    .performClick()
+                idle()
+            }
         } else {
             composeRule.onNodeWithText(
                 "Lobby verlassen", substring = true
             ).performClick()
         }
-        pumpUntil(15_000, "zurück auf Home") {
-            hasText("Spiel erstellen")
+        pumpUntil(30_000, "zurück auf Home") {
+            hasTag("create_game_button")
         }
+        composeRule.onNodeWithTag("main_tab_bar")
+            .assertIsDisplayed()
     }
     @Test(timeout = 180000)
     fun lobbyErstellenUndVerlassen() {
@@ -189,18 +204,44 @@ class JourneyTest {
     fun kameraEinstellungBleibtNachNeustart() {
         composeRule.onNodeWithTag("tab_settings").performClick()
         idle()
-        composeRule.onNodeWithText("📐 Schräg").performClick()
+        // Kamera-Gruppe kann unter der Falz liegen:
+        // erst hinscrollen, dann klicken (CI v0.18.0:
+        // Schräg-Hinweis nicht gefunden).
+        composeRule.onNodeWithText("📐 Schräg")
+            .performScrollTo()
+            .performClick()
         idle()
+        pumpUntil(10_000, "Schräg-Hinweis nach Auswahl") {
+            hasText("Schräg 📐 – Arena gekippt")
+        }
         // App neu starten (Activity recreate wie Drehen/Neustart).
         composeRule.activityRule.scenario.recreate()
+        // Neue Activity = Uhr ggf. wieder autoAdvance:
+        // erneut einfrieren, sonst rendert idle() falsch.
+        composeRule.mainClock.autoAdvance = false
         idle()
+        pumpUntil(10_000, "Tab-Leiste nach Neustart") {
+            hasTag("tab_settings")
+        }
         composeRule.onNodeWithTag("tab_settings").performClick()
         idle()
+        // Persistierte Auswahl muss als Hinweis wieder da
+        // sein – pumpen statt einmalig assertExists, weil
+        // Scroll-Position/Composition nach Neustart erst
+        // ankommen müssen.
+        pumpUntil(15_000, "Schräg-Hinweis nach Neustart") {
+            hasText("Schräg 📐 – Arena gekippt")
+        }
         composeRule.onNodeWithText(
             "Schräg 📐 – Arena gekippt", substring = true
-        ).assertExists()
+        ).performScrollTo().assertIsDisplayed()
         // Zurück auf Totale für andere Tests.
-        composeRule.onNodeWithText("🗺️ Totale").performClick()
+        composeRule.onNodeWithText("🗺️ Totale")
+            .performScrollTo()
+            .performClick()
         idle()
+        pumpUntil(10_000, "Totale-Hinweis") {
+            hasText("Totale 🗺️ – ganze Arena sichtbar")
+        }
     }
 }

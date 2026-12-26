@@ -6,6 +6,36 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.18.1] – 2026-12-26
+
+### Geändert
+
+- Design-Korrektur nach Simons Sichtprüfung: nur die
+  Deckkraft bleibt 55 % (Album offen 55 %, gesammelt
+  96 %); Textfarben-Abdunklung, dunklerer/dickerer
+  Kartenrand (braune Ränder) und Knopfschrift-Schatten
+  aus v0.18.0 zurückgenommen – Spiel-erstellen/-
+  beitreten-Knöpfe und Karten wieder wie vorher.
+  Große-Schrift-Verbesserungen (Info-Icons, kurzes
+  Wording, kompakte Karten) bleiben; Optionen-Seite
+  heißt jetzt auch „Optionen“, Untertitel bei großer
+  Schrift kürzer, Screenshot-Test rendert die echte
+  Optionen-Seite klein/groß statt einer Fake-Gruppe.
+
+### Behoben
+
+- Emulator-Journeys weiter entlastet (CI v0.18.0: 3 von
+  19 Tests rot): Settle-Schritte springen die Test-Uhr
+  jetzt in einem Frame statt ~21 schwere Frames pro
+  Schritt zu rendern – Eltern-Reise bleibt komplett,
+  läuft aber nicht mehr ins 300-s-Timeout. Kamera-Test
+  scrollt zur Kamera-Gruppe und pumpt auf den
+  Schräg-Hinweis statt einmalig zu prüfen; Bot-Reise
+  bricht ohne Wisch-Geste ab und klickt Abbrechen bei
+  Bedarf einmal nach. Joystick-Hinweis, Konfetti und
+  Online-Wusel respektieren jetzt auch die
+  System-Animationsskala (ruhig statt endlos).
+
 ## [0.18.0] – 2026-12-26
 
 ### Geändert

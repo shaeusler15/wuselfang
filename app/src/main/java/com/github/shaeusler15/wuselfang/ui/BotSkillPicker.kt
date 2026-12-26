@@ -32,7 +32,7 @@ fun BotSkillPicker(
         Text(
             text = selected.description,
             fontSize = 14.sp,
-            color = Color(0xFF3D2B1E)
+            color = Color(0xFF6B5B4A)
         )
     }
 }

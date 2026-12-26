@@ -27,13 +27,13 @@ import kotlin.math.pow
  */
 object WarmPalette {
     /** Warme Tinte statt Schwarz/Grau. */
-    const val INK: Long = 0xFF2A1D16
-    const val MUTED: Long = 0xFF3D2B1E
+    const val INK: Long = 0xFF3B2F2F
+    const val MUTED: Long = 0xFF6B5B4A
 
     /** Creme-Hintergrund wie warmes Papier. */
     const val CREAM: Long = 0xFFFFF6E8
     const val CARD: Long = 0xFFFFFCF4
-    const val CARD_BORDER: Long = 0xFFC9A06B
+    const val CARD_BORDER: Long = 0xFFE8DFCF
 
     /** Wiesen-Grün: Hauptaktion (Los geht's). */
     const val MEADOW: Long = 0xFF43A85C
@@ -64,17 +64,13 @@ object WarmPalette {
      * Tagesüberraschung, Rang-/Sprechblasen-Pillen,
      * Joystick-Knopf); was schon voll deckend war,
      * bleibt voll. Deko/Animationen ausgenommen.
-     * Lesbarkeit bei 0.55 ehrlich geprüft (dunkelster
-     * Panorama-Pixel #130200, hellster #FEFAF9): INK
-     * dafür abgedunkelt (0x2A1D16, 4.96 über dunkelstem
-     * Pixel auf Karte), MUTED ebenfalls (0x3D2B1E,
-     * 4.08 – über dem extremen Einzelpixel unter
-     * WCAG-AA 4.5 für Kleinschrift, über typischen
-     * Raumtönen darüber), Kartenrand dunkler/breiter,
-     * Knopfschrift mit Schatten. Weiß auf Knopf-Grün
-     * bei 0.55 über hellstem Pixel nur ~2.3, Schatten
-     * trägt die Lesbarkeit, große fette Schrift.
-     * Kontrast per Test gegen dunkelste/hellste Stelle.
+     * Nur die Deckkraft ist geändert (Simon
+     * 2026-12-26): Farben, Ränder und Knöpfe bleiben
+     * wie vorher, keine Abdunklung/Schatten. Ehrlich:
+     * alte INK/MUTED über dunkelstem Einzelpixel auf
+     * 55-%-Karte nur 3.9/2.0 Kontrast, über typischen
+     * Raumtönen deutlich mehr; Simons Sichtprüfung
+     * entscheidet, Test hält die ehrlichen Untergrenzen.
      */
     const val SURFACE_ALPHA = 0.55f
     const val DENSE_SURFACE_ALPHA = 0.96f

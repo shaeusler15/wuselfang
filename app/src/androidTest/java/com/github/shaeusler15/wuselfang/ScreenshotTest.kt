@@ -146,8 +146,9 @@ class ScreenshotTest {
 
     @Test
     fun optionenGrosseUndKleineSchrift() {
-        // v0.18.0: Info-Icon statt Scrollwand, gekürztes
-        // Wording bei großer Schrift/Anzeige.
+        // Echte Optionen-Seite (v0.18.1 Screenshot-
+        // Prüfung): klein vs. große Schrift/Anzeige,
+        // kurze Untertitel + Info-Icons statt Scrollwand.
         composeRule.mainClock.autoAdvance = false
         var current by mutableStateOf(Triple("klein", 400 to 800, 1.0f))
         composeRule.setContent {
@@ -157,15 +158,13 @@ class ScreenshotTest {
                 LocalDensity provides Density(density.density, fontScale)
             ) {
                 Box(Modifier.size(size.first.dp, size.second.dp)) {
-                    Column {
-                        SettingsGroup(icon = "🔄", title = "Update",
-                            subtitle = "Installiert: v0.18.0") {
-                            Text(CompactLabels.update(fontScale > 1.15f))
-                            InfoText("Nur dein WLAN",
-                                "Langer Erklärtext hinter dem Info-Icon.",
-                                "Online-Wusel")
-                        }
-                    }
+                    SettingsScreen(
+                        stored = StoredProfile(),
+                        feedback = null,
+                        onChange = {},
+                        onBack = {},
+                        inTab = true
+                    )
                 }
             }
         }

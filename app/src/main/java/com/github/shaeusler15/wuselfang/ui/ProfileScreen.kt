@@ -356,7 +356,7 @@ private fun ProfileHome(
                     text = "v${AppVersion.NAME}",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF3D2B1E)
+                    color = Color(0xFF6B5B4A)
                 )
             }
         )
@@ -470,7 +470,7 @@ private fun ProfileHome(
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF2A1D16)
+                color = Color(0xFF3B2F2F)
             )
         }
         Box(
@@ -613,7 +613,7 @@ private fun ProfileHome(
                     profile.name,
                     fontSize = if (compactHome) 15.sp else 17.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF2A1D16),
+                    color = Color(0xFF3B2F2F),
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -942,7 +942,7 @@ private fun FigureEditorScreen(
                     profile.name,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF2A1D16)
+                    color = Color(0xFF3B2F2F)
                 )
             } else {
                 OutlinedTextField(
@@ -1267,7 +1267,7 @@ private fun GameSettingsScreen(
                 "Startwert für deine Lobby. Bots nimmst du dort dazu –\n" +
                     "auch allein gegen Bots kannst du losspielen.",
                 fontSize = 15.sp,
-                color = Color(0xFF3D2B1E)
+                color = Color(0xFF6B5B4A)
             )
 
             SettingsGroup(
@@ -1331,7 +1331,7 @@ private fun GameSettingsScreen(
                         "dazunehmen und losspielen.",
                     modifier = Modifier.padding(16.dp),
                     fontSize = 15.sp,
-                    color = Color(0xFF3D2B1E)
+                    color = Color(0xFF6B5B4A)
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -1343,7 +1343,7 @@ private fun GameSettingsScreen(
 /** Einstellungen: Joystick-Seite, Sounds, Vibration. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun SettingsScreen(
+internal fun SettingsScreen(
     stored: StoredProfile,
     feedback: FeedbackPlayer?,
     onChange: (StoredProfile) -> Unit,
@@ -1355,6 +1355,9 @@ private fun SettingsScreen(
     /** Als Tab: keine eigene Zurück-Leiste (Tab-Leiste unten). */
     inTab: Boolean = false
 ) {
+    // Große Schrift/Anzeige: kurze Untertitel statt
+    // Scrollwand (Screenshot-Prüfung v0.18.1).
+    val large = rememberLargeText()
     AdaptiveContent(
         bottomBar = if (inTab) {
             null
@@ -1378,7 +1381,7 @@ private fun SettingsScreen(
             modifier = Modifier.padding(
                 horizontal = LocalContentSidePadding.current
             )
-        ) { SectionHeader("Einstellungen") }
+        ) { SectionHeader("Optionen") }
         CenteredScrollColumn(
             modifier = Modifier
                 .weight(1f)
@@ -1387,7 +1390,11 @@ private fun SettingsScreen(
 
         SettingsGroup(
             icon = "🕹️", title = "Steuerung",
-            subtitle = if (stored.controls.mode ==
+            subtitle = if (large) {
+                if (stored.controls.mode ==
+                    ControlMode.FLOATING
+                ) "Daumen-Joystick" else "Fest"
+            } else if (stored.controls.mode ==
                 ControlMode.FLOATING
             ) {
                 "Joystick folgt dem Daumen · Wisch = Flitz 💨"
@@ -1434,7 +1441,7 @@ private fun SettingsScreen(
                 "Empfindlichkeit",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF2A1D16)
+                color = Color(0xFF3B2F2F)
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1494,7 +1501,12 @@ private fun SettingsScreen(
 
         SettingsGroup(
             icon = "📷", title = "Kamera",
-            subtitle = when (stored.cameraMode) {
+            subtitle = if (large) when (stored.cameraMode) {
+                CameraMode.CLOSE -> "Nah dran 🔍"
+                CameraMode.TILT -> "Schräg 📐"
+                CameraMode.THREE_D -> "3D 🧊"
+                CameraMode.TOTAL -> "Totale 🗺️"
+            } else when (stored.cameraMode) {
                 CameraMode.CLOSE ->
                     "Nah dran 🔍 – Kamera fährt mit deinem Wusel mit"
                 CameraMode.TILT ->
@@ -1574,7 +1586,7 @@ private fun SettingsScreen(
                     " – im Spiel über den Knopf oben " +
                     "neben der Kamera wechselbar.",
                 fontSize = 14.sp,
-                color = Color(0xFF3D2B1E)
+                color = Color(0xFF6B5B4A)
             )
             InfoText(
                 "Kamera erklärt",
@@ -1590,8 +1602,12 @@ private fun SettingsScreen(
 
         SettingsGroup(
             icon = "🔊", title = "Ton & Vibration",
-            subtitle = "Soundpaket: " +
+            subtitle = if (large) {
                 stored.feedback.soundPack.displayName
+            } else {
+                "Soundpaket: " +
+                    stored.feedback.soundPack.displayName
+            }
         ) {
             // Soundpakete (v0.13.0): Antippen wählt + spielt
             // eine Vorschau (Jubel + Kichern im Paket).
@@ -1599,7 +1615,7 @@ private fun SettingsScreen(
                 "Soundpaket",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF2A1D16)
+                color = Color(0xFF3B2F2F)
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1759,7 +1775,7 @@ private fun SettingsScreen(
                             } else {
                                 FontWeight.Normal
                             },
-                            color = Color(0xFF2A1D16),
+                            color = Color(0xFF3B2F2F),
                             maxLines = 2
                         )
                     }
@@ -1787,7 +1803,9 @@ private fun SettingsScreen(
 
         SettingsGroup(
             icon = "🐾", title = "Online-Wusel",
-            subtitle = if (stored.onlineWuselEnabled) {
+            subtitle = if (large) {
+                if (stored.onlineWuselEnabled) "An" else "Aus"
+            } else if (stored.onlineWuselEnabled) {
                 "Andere Wusel im WLAN auf Home sehen"
             } else {
                 "Aus – niemand sieht deinen Wusel"
@@ -1830,7 +1848,8 @@ private fun SettingsScreen(
         SettingsNavRow(
             icon = "👨‍👩‍👧",
             title = "Familienbereich",
-            value = "Kinderprofile, unsere Absprache, Basiszeit",
+            value = if (large) "Kinder & Basiszeit" else
+                "Kinderprofile, unsere Absprache, Basiszeit",
             onClick = onOpenParentMode
         )
 
@@ -1907,7 +1926,7 @@ private fun SettingsScreen(
                             .wuselfang.core.UpdateLogic
                             .manualMessage(state, latest),
                         fontSize = 15.sp,
-                        color = Color(0xFF2A1D16)
+                        color = Color(0xFF3B2F2F)
                     )
                 }
             }
@@ -1917,7 +1936,7 @@ private fun SettingsScreen(
         Text(
             "Wuselfang v${AppVersion.NAME} 🐾",
             fontSize = 14.sp,
-            color = Color(0xFF3D2B1E)
+            color = Color(0xFF6B5B4A)
         )
         }
     }
@@ -1944,7 +1963,7 @@ private fun BotCountStepper(count: Int, onCount: (Int) -> Unit) {
             count.toString(),
             fontSize = 26.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFF2A1D16)
+            color = Color(0xFF3B2F2F)
         )
         OutlinedButton(
             onClick = { onCount(Balance.clampTrainingBots(count + 1)) },
@@ -1959,7 +1978,7 @@ private fun BotCountStepper(count: Int, onCount: (Int) -> Unit) {
                 else -> "im Bot-Training"
             },
             fontSize = 15.sp,
-            color = Color(0xFF3D2B1E)
+            color = Color(0xFF6B5B4A)
         )
     }
 }
@@ -2089,16 +2108,25 @@ private fun CatchEffectPicker(
 /** Konfetti-Regen (Easter Egg, v0.11.1). */
 @Composable
 fun ConfettiRain() {
-    val transition = rememberInfiniteTransition(label = "confetti")
-    val fall by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "fall"
-    )
+    // Ohne System-Animationen steht das Konfetti still
+    // statt endlos zu fallen (v0.18.1, idle für Tests).
+    val fall = if (rememberAnimationsEnabled()) {
+        val transition = rememberInfiniteTransition(
+            label = "confetti"
+        )
+        val fallValue by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "fall"
+        )
+        fallValue
+    } else {
+        0.35f
+    }
     androidx.compose.foundation.Canvas(
         modifier = Modifier.fillMaxSize()
     ) {

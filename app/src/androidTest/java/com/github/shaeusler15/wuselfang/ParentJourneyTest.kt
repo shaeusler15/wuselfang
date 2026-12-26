@@ -51,10 +51,15 @@ class ParentJourneyTest {
      * advanceTimeBy ist begrenzt und reicht als Settle.
      */
     private fun idle() {
-        // 350 ms reichen als Settle; 700 ms renderten pro
-        // Schritt ~42 schwere Frames – bei ~80 Schritten
-        // lief die Reise im Emulator ins 300-s-Timeout.
-        composeRule.mainClock.advanceTimeBy(350)
+        // 350 ms Settle als EIN Frame-Sprung
+        // (ignoreFrameDuration, v0.18.1): bei ~80
+        // Schritten rendert der Emulator so ~80 statt
+        // ~1700 schwere Frames – das 300-s-Timeout
+        // (CI v0.18.0) kam von den Frame-Massen, nicht
+        // von der Reise selbst. Reise bleibt komplett.
+        composeRule.mainClock.advanceTimeBy(
+            350, ignoreFrameDuration = true
+        )
         Thread.sleep(30)
     }
 
@@ -74,7 +79,12 @@ class ParentJourneyTest {
         val deadline = System.currentTimeMillis() + timeout
         while (System.currentTimeMillis() < deadline) {
             if (hasText(text)) return
-            composeRule.mainClock.advanceTimeBy(200)
+            // Ein Frame-Sprung pro Runde reicht hier:
+            // Eltern-Screens haben keine frame-getriebene
+            // Spiellogik, nur endliche Animationen.
+            composeRule.mainClock.advanceTimeBy(
+                200, ignoreFrameDuration = true
+            )
             Thread.sleep(50)
         }
         if (hasText(text)) return
