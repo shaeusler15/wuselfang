@@ -44,7 +44,7 @@ jobs:
       - name: Gradle einrichten
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.13"
+          gradle-version: "8.14"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Debug-APK bauen
@@ -74,7 +74,7 @@ jobs:
       - name: Gradle einrichten
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.13"
+          gradle-version: "8.14"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Lint, Unit-Tests, Coverage
         run: gradle :app:lintDebug :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport --stacktrace
@@ -158,7 +158,7 @@ jobs:
       - name: Gradle einrichten
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.13"
+          gradle-version: "8.14"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Version ermitteln und prüfen
@@ -263,7 +263,7 @@ jobs:
       - name: Gradle einrichten
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.13"
+          gradle-version: "8.14"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: KVM aktivieren
