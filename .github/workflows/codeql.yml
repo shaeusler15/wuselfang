@@ -41,7 +41,7 @@ jobs:
         if: matrix.language == 'java-kotlin'
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.14"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: CodeQL initialisieren
         uses: github/codeql-action/init@v4
