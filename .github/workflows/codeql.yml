@@ -25,16 +25,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [java-kotlin, actions]
+        # TODO: Re-add java-kotlin once CodeQL supports Kotlin 2.5.0.
+        # CodeQL currently supports Kotlin 1.6.0 to 2.4.30; both traced/manual
+        # build mode and no-build mode fail extraction with Kotlin 2.5.0.
+        language: [actions]
     steps:
       - name: Check out code
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      # CodeQL does not support Kotlin 2.5.0 in traced/manual build mode yet
-      # (supported range: 1.6.0 to 2.4.30), so use no-build analysis for
-      # Java/Kotlin until CodeQL adds support for the newer Kotlin version.
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
