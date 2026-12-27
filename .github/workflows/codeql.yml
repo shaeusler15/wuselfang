@@ -49,7 +49,7 @@ jobs:
           languages: ${{ matrix.language }}
       - name: App bauen (für Kotlin-Analyse)
         if: matrix.language == 'java-kotlin'
-        run: gradle :app:assembleDebug --stacktrace
+        run: gradle :app:assembleDebug --stacktrace -Pkotlin.compiler.execution.strategy=in-process
       - name: CodeQL analysieren
         uses: github/codeql-action/analyze@v4
         with:
