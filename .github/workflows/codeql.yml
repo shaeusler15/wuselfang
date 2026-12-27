@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "23 4 * * 1"
+    - cron: "23 4 * * 1" # Runs at 04:23, only on Monday
   workflow_dispatch:
 
 permissions:
@@ -27,30 +27,21 @@ jobs:
       matrix:
         language: [java-kotlin, actions]
     steps:
-      - name: Code auschecken
+      - name: Check out code
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Java 17 einrichten
-        if: matrix.language == 'java-kotlin'
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Gradle einrichten
-        if: matrix.language == 'java-kotlin'
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "8.14.3"
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
-      - name: CodeQL initialisieren
+
+      # CodeQL does not support Kotlin 2.5.0 in traced/manual build mode yet
+      # (supported range: 1.6.0 to 2.4.30), so use no-build analysis for
+      # Java/Kotlin until CodeQL adds support for the newer Kotlin version.
+      - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-      - name: App bauen (für Kotlin-Analyse)
-        if: matrix.language == 'java-kotlin'
-        run: gradle :app:assembleDebug --stacktrace -Pkotlin.compiler.execution.strategy=in-process
-      - name: CodeQL analysieren
+          build-mode: none
+
+      - name: Analyze with CodeQL
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
