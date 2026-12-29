@@ -6,6 +6,21 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.22.0] – 2026-12-29
+
+### Added
+
+- Host can choose who starts with the special role in
+  the lobby: random (as before), any joined player, or
+  any bot. Applies to every mode – catcher in Classic,
+  first infected in Infection, freezer in Freeze, crown
+  carrier in Crown, bomb carrier in Bomb – and to every
+  Party-Mix round until changed in the lobby. With
+  several catchers (7+ players) the chosen player is
+  one of them, the rest are drawn randomly. Clients see
+  the choice in their lobby; a chosen player who leaves
+  (or a bot that is removed) falls back to random.
+
 ## [0.21.5] – 2026-12-29
 
 ### Fixed

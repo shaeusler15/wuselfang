@@ -158,7 +158,9 @@ internal fun setupCatchers(game: Game, random: Random) {
     game.players.forEach { it.role = Role.RUNNER }
     val catcherCount = Balance.catcherCountFor(game.players.size)
         .coerceAtMost(game.players.size - 1).coerceAtLeast(1)
-    val catchers = game.players.shuffled(random).take(catcherCount)
+    val catchers = game.startRoleChoice.resolve(
+        game.players, catcherCount, random
+    )
     catchers.forEach { it.role = Role.CATCHER }
     placePlayers(game, catchers)
 }
@@ -408,7 +410,9 @@ class FreezeMode : GameMode {
 /** Gemeinsamer Start für Kronenklau/Bombenfangen: Träger in die Mitte. */
 internal fun setupCarrier(game: Game, random: Random, role: Role): PlayerState {
     game.players.forEach { it.role = Role.RUNNER }
-    val carrier = game.players.random(random)
+    val carrier = game.startRoleChoice.resolve(
+        game.players, 1, random
+    ).first()
     carrier.role = role
     placePlayers(game, listOf(carrier))
     return carrier

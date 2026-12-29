@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,6 +70,8 @@ import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.ThreeDControlLogic
 import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.Role
+import com.github.shaeusler15.wuselfang.core.botRoster
+import com.github.shaeusler15.wuselfang.core.startRoleQuestion
 import com.github.shaeusler15.wuselfang.core.Vec2
 import com.github.shaeusler15.wuselfang.data.JoystickSide
 import com.github.shaeusler15.wuselfang.net.ClientSession
@@ -225,6 +229,7 @@ fun HostScreen(
                 session.setArenaForm(form)
                 onArenaFormChange(form)
             },
+            onStartRolePlayerId = session::setStartRolePlayerId,
             onStart = { if (canStartRound()) session.startRound() },
             startEnabled = canStartRound(),
             parentTimerText = parentTimerText,
@@ -330,6 +335,7 @@ private fun HostLobby(
     onModifiers: (ModifierSettings) -> Unit,
     onCheatsEnabled: (Boolean) -> Unit = {},
     onArenaForm: (ArenaForm) -> Unit = {},
+    onStartRolePlayerId: (Int?) -> Unit = {},
     onStart: () -> Unit,
     startEnabled: Boolean = true,
     parentTimerText: String? = null,
@@ -584,7 +590,11 @@ private fun HostLobby(
                             } else {
                                 " · Cheats aus"
                             }) +
-                            " · Arena ${state.arenaForm.displayName}",
+                            " · Arena ${state.arenaForm.displayName}" +
+                            " · Start: " + startRoleName(
+                                state.startRolePlayerId,
+                                state.players, state.botCount
+                            ),
                         fontSize = 14.sp,
                         color = Color(0xFF6B5B4A),
                         maxLines = 1,
@@ -603,6 +613,30 @@ private fun HostLobby(
             if (settingsOpen) {
                 Text("Spielmodus 🎮", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
                 ModePicker(selected = state.mode, onSelect = onMode)
+
+                Text(
+                    state.mode.startRoleQuestion,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = GREEN_DARK
+                )
+                Text(
+                    if (state.mode == GameModeType.PARTY) {
+                        "Gilt für jede Party-Runde, bis du " +
+                            "es hier änderst."
+                    } else {
+                        "Zufall wie bisher – oder du " +
+                            "bestimmst, wer startet."
+                    },
+                    fontSize = 14.sp,
+                    color = Color(0xFF6B5B4A)
+                )
+                StartRolePicker(
+                    players = state.players,
+                    botCount = state.botCount,
+                    selectedPlayerId = state.startRolePlayerId,
+                    onSelect = onStartRolePlayerId
+                )
 
                 Text("Arena 🏟️", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
                 ArenaFormPicker(
@@ -1163,6 +1197,16 @@ private fun ClientLobby(
                     fontWeight = FontWeight.Bold,
                     color = INK
                 )
+                Text(
+                    state.mode.startRoleQuestion + " " +
+                        startRoleName(
+                            state.startRolePlayerId,
+                            state.players, state.botCount
+                        ),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = INK
+                )
             }
         }
         Text("Wer ist dabei? (${state.players.size})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
@@ -1185,6 +1229,101 @@ private fun ClientLobby(
 }
 
 // ================= Gemeinsame Bausteine =================
+
+/**
+ * Display name of the host's start-role choice for lobby
+ * summaries: random, a human, or a bot by roster index.
+ * A stale id (player left, fewer bots) reads as random,
+ * matching the simulation fallback.
+ */
+private fun startRoleName(
+    playerId: Int?,
+    players: List<Protocol.NetPlayer>,
+    botCount: Int
+): String {
+    if (playerId == null) return "Zufall 🎲"
+    players.firstOrNull { it.id == playerId }
+        ?.let { return it.name }
+    val botIndex = playerId - HostSession.BOT_ID_BASE
+    val bots = botRoster().take(
+        botCount.coerceAtMost(
+            (HostSession.MAX_PLAYERS - players.size)
+                .coerceAtLeast(0)
+        )
+    )
+    return bots.getOrNull(botIndex)
+        ?.let { "${it.name} 🤖" } ?: "Zufall 🎲"
+}
+
+/**
+ * Host picker for the starting special role (v0.22.0):
+ * random, any joined player, or any bot in the round.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StartRolePicker(
+    players: List<Protocol.NetPlayer>,
+    botCount: Int,
+    selectedPlayerId: Int?,
+    onSelect: (Int?) -> Unit
+) {
+    val bots = botRoster().take(
+        botCount.coerceAtMost(
+            (HostSession.MAX_PLAYERS - players.size)
+                .coerceAtLeast(0)
+        )
+    )
+    val options: List<Pair<Int?, String>> =
+        listOf(null to "Zufall 🎲") +
+            players.map { player ->
+                player.id to player.name +
+                    if (player.isHost) " (du)" else ""
+            } +
+            bots.mapIndexed { index, bot ->
+                (HostSession.BOT_ID_BASE + index) to
+                    "${bot.name} 🤖"
+            }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { (playerId, label) ->
+            val isSelected = playerId == selectedPlayerId ||
+                (playerId != null && selectedPlayerId == playerId)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        if (isSelected) GREEN_BG else Color.White
+                    )
+                    .border(
+                        1.5.dp,
+                        if (isSelected) {
+                            Color(0xFF8FD694)
+                        } else {
+                            SAND_BORDER
+                        },
+                        RoundedCornerShape(18.dp)
+                    )
+                    .clickable { onSelect(playerId) }
+                    .testTag(
+                        "start_role_" +
+                            (playerId?.toString() ?: "random")
+                    )
+                    .padding(
+                        horizontal = 14.dp, vertical = 10.dp
+                    )
+            ) {
+                Text(
+                    label,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = INK
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun PlayerList(players: List<Protocol.NetPlayer>, ownId: Int) {

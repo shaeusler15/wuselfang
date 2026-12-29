@@ -63,6 +63,8 @@ class ClientSession(private val profile: PlayerProfile) {
         val cheatsEnabled: Boolean = true,
         /** Host-chosen arena form (v0.21.0). */
         val arenaForm: ArenaForm = ArenaForm.DEFAULT,
+        /** Host-chosen start role player, null = random. */
+        val startRolePlayerId: Int? = null,
         /** Freimal der laufenden Runde (null = keins/alter Host). */
         val safeIsland: SafeIsland? = null,
         /** Hindernisse der laufenden Runde (leer = keine). */
@@ -345,7 +347,9 @@ class ClientSession(private val profile: PlayerProfile) {
                         roundMode = message.roundMode,
                         modifiers = message.modifiers,
                         cheatsEnabled = message.cheatsEnabled,
-                        arenaForm = message.arenaForm
+                        arenaForm = message.arenaForm,
+                        startRolePlayerId =
+                            message.startRolePlayerId
                     )
                 }
 
@@ -374,7 +378,9 @@ class ClientSession(private val profile: PlayerProfile) {
                         safeIsland = message.safeIsland,
                         obstacles = message.obstacles,
                         baseFieldRadius = message.baseFieldRadius,
-                        arenaForm = message.arenaForm
+                        arenaForm = message.arenaForm,
+                        startRolePlayerId =
+                            message.startRolePlayerId
                     )
                 }
 

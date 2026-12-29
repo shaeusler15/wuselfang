@@ -621,6 +621,28 @@ class ProtocolTest {
                 .RECTANGULAR,
             oldLobby.arenaForm
         )
+        // Start-role choice syncs in lobby and start;
+        // old hosts without the field mean random (null).
+        val chosenLobby = Protocol.Message.Lobby(
+            90, 2, emptyList(), startRolePlayerId = 1001
+        )
+        assertEquals(
+            chosenLobby,
+            Protocol.decode(Protocol.encode(chosenLobby))
+        )
+        val chosenStart = Protocol.Message.Start(
+            90, 55.0, startRolePlayerId = 3
+        )
+        assertEquals(
+            chosenStart,
+            Protocol.decode(Protocol.encode(chosenStart))
+        )
+        assertEquals(null, oldLobby.startRolePlayerId)
+        val randomLobby = Protocol.decode(
+            "LOBBY|90|2||1|0|0|0|31|1|0|-1"
+        ) as Protocol.Message.Lobby
+        assertEquals(null, randomLobby.startRolePlayerId)
+
         // Broken ordinal falls back instead of crashing.
         val broken = Protocol.decode(
             "LOBBY|90|2||1|0|0|0|31|1|99"

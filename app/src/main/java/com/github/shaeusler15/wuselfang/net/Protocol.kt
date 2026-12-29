@@ -226,7 +226,9 @@ object Protocol {
             /** Host: Cheats erlaubt? (alter Host: ja) */
             val cheatsEnabled: Boolean = true,
             /** Host-chosen arena form (v0.21.0). */
-            val arenaForm: ArenaForm = ArenaForm.DEFAULT
+            val arenaForm: ArenaForm = ArenaForm.DEFAULT,
+            /** Host-chosen start role player, null = random. */
+            val startRolePlayerId: Int? = null
         ) : Message
 
         data class Start(
@@ -252,7 +254,9 @@ object Protocol {
             /** Hindernisse dieser Runde (leer = keine). */
             val obstacles: List<Obstacle> = emptyList(),
             /** Host-chosen arena form (v0.21.0). */
-            val arenaForm: ArenaForm = ArenaForm.DEFAULT
+            val arenaForm: ArenaForm = ArenaForm.DEFAULT,
+            /** Host-chosen start role player, null = random. */
+            val startRolePlayerId: Int? = null
         ) : Message
 
         data class Snap(val snapshot: Snapshot) : Message
@@ -357,6 +361,7 @@ object Protocol {
             append('|').append(message.modifiers.toMask())
             append('|').append(if (message.cheatsEnabled) 1 else 0)
             append('|').append(message.arenaForm.ordinal)
+            append('|').append(message.startRolePlayerId ?: -1)
         }
 
         is Message.Start ->
@@ -368,7 +373,8 @@ object Protocol {
                 "|${fmt(message.baseFieldRadius)}" +
                 "|${encodeIsland(message.safeIsland)}" +
                 "|${encodeObstacles(message.obstacles)}" +
-                "|${message.arenaForm.ordinal}"
+                "|${message.arenaForm.ordinal}" +
+                "|${message.startRolePlayerId ?: -1}"
 
         is Message.Snap -> buildString {
             val s = message.snapshot
@@ -546,7 +552,9 @@ object Protocol {
                             parts.getOrNull(9) != "0",
                         arenaForm = ArenaForm.fromOrdinal(
                             parts.getOrNull(10)?.toIntOrNull()
-                        )
+                        ),
+                        startRolePlayerId = parts.getOrNull(11)
+                            ?.toIntOrNull()?.takeIf { it >= 0 }
                     )
                 }
 
@@ -584,7 +592,9 @@ object Protocol {
                         obstacles = decodeObstacles(parts.getOrNull(10)),
                         arenaForm = ArenaForm.fromOrdinal(
                             parts.getOrNull(11)?.toIntOrNull()
-                        )
+                        ),
+                        startRolePlayerId = parts.getOrNull(12)
+                            ?.toIntOrNull()?.takeIf { it >= 0 }
                     )
                 }
 

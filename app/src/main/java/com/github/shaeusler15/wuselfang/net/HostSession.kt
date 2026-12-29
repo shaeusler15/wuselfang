@@ -15,6 +15,7 @@ import com.github.shaeusler15.wuselfang.core.GamePhase
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.Obstacle
 import com.github.shaeusler15.wuselfang.core.SafeIsland
+import com.github.shaeusler15.wuselfang.core.StartRoleChoice
 import com.github.shaeusler15.wuselfang.core.PlayerInput
 import com.github.shaeusler15.wuselfang.core.PlayerProfile
 import com.github.shaeusler15.wuselfang.core.PartySession
@@ -93,6 +94,8 @@ class HostSession(
         val cheatsEnabled: Boolean = true,
         /** Host-chosen arena form (v0.21.0). */
         val arenaForm: ArenaForm = ArenaForm.DEFAULT,
+        /** Host-chosen start role player, null = random. */
+        val startRolePlayerId: Int? = null,
         /** Freimal der laufenden Runde (null = keins). */
         val safeIsland: SafeIsland? = null,
         /** Hindernisse der laufenden Runde (leer = keine). */
@@ -210,7 +213,29 @@ class HostSession(
 
     fun setBotCount(count: Int) {
         synchronized(lock) {
-            state = state.copy(botCount = count.coerceIn(0, 8))
+            val clamped = count.coerceIn(0, 8)
+            // A chosen bot that no longer exists falls
+            // back to random instead of a stale choice.
+            val chosen = state.startRolePlayerId
+            state = state.copy(
+                botCount = clamped,
+                startRolePlayerId = if (
+                    chosen != null && chosen >= BOT_ID_BASE &&
+                    chosen - BOT_ID_BASE >= clamped
+                ) {
+                    null
+                } else {
+                    chosen
+                }
+            )
+        }
+        broadcastLobby()
+    }
+
+    /** Choose who starts with the special role, null = random. */
+    fun setStartRolePlayerId(playerId: Int?) {
+        synchronized(lock) {
+            state = state.copy(startRolePlayerId = playerId)
         }
         broadcastLobby()
     }
@@ -344,7 +369,9 @@ class HostSession(
                 all, actualMode.create(), state.roundSeconds.toDouble(),
                 random, modifiers = state.modifiers,
                 cheatsEnabled = state.cheatsEnabled,
-                arenaForm = state.arenaForm
+                arenaForm = state.arenaForm,
+                startRoleChoice =
+                    StartRoleChoice(state.startRolePlayerId)
             )
             game = newGame
             // Bereit-Phase + Countdown als eine Restzeit:
@@ -382,7 +409,9 @@ class HostSession(
                     baseFieldRadius = newGame.baseFieldRadius,
                     safeIsland = newGame.safeIsland,
                     obstacles = newGame.obstacles,
-                    arenaForm = newGame.arenaForm
+                    arenaForm = newGame.arenaForm,
+                    startRolePlayerId =
+                        state.startRolePlayerId
                 )
             )
             broadcastLocked(Protocol.Message.Snap(snapshotOf(newGame)))
@@ -609,7 +638,9 @@ class HostSession(
                         baseFieldRadius = currentGame.baseFieldRadius,
                         safeIsland = currentGame.safeIsland,
                         obstacles = currentGame.obstacles,
-                        arenaForm = currentGame.arenaForm
+                        arenaForm = currentGame.arenaForm,
+                        startRolePlayerId =
+                            state.startRolePlayerId
                     )
                 )
                 client.connection.send(Protocol.Message.Snap(snapshotOf(currentGame)))
@@ -656,6 +687,9 @@ class HostSession(
             if (!wasKnown) return
             // Aus der Party-Gesamtrangliste fallen.
             party?.removePlayer(client.id)
+            if (state.startRolePlayerId == client.id) {
+                state = state.copy(startRolePlayerId = null)
+            }
             val name = client.profile?.name
             val currentGame = game
             if (state.phase == NetPhase.RUNNING && currentGame != null) {
@@ -1192,7 +1226,8 @@ class HostSession(
             roundMode = state.roundMode,
             modifiers = state.modifiers,
             cheatsEnabled = state.cheatsEnabled,
-            arenaForm = state.arenaForm
+            arenaForm = state.arenaForm,
+            startRolePlayerId = state.startRolePlayerId
         )
 
     /**

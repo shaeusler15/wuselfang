@@ -1,0 +1,1 @@
+Der Host kann in der Lobby wählen, wer mit der Sonderrolle startet: Zufall, ein Mitspieler oder ein Bot – in jedem Modus und im Party-Mix.

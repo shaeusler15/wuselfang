@@ -24,7 +24,9 @@ class Game(
     /** Host-Schalter (v0.18.5): aus = keine Cheat-Effekte. */
     val cheatsEnabled: Boolean = true,
     /** Host-chosen arena form (v0.21.0). */
-    val arenaForm: ArenaForm = ArenaForm.DEFAULT
+    val arenaForm: ArenaForm = ArenaForm.DEFAULT,
+    /** Host-chosen starting special role (v0.22.0). */
+    val startRoleChoice: StartRoleChoice = StartRoleChoice.RANDOM
 ) {
     /** Vergangene Spielzeit in Sekunden. */
     var time: Double = 0.0

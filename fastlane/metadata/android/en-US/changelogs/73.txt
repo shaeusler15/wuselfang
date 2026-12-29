@@ -1,0 +1,1 @@
+The host can choose in the lobby who starts with the special role: random, a player, or a bot – in every mode and in Party Mix.
