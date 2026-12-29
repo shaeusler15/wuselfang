@@ -425,6 +425,24 @@ class SnackCameraTest {
         assertEquals(
             CameraMode.TOTAL, CameraMode.fromStored("TILT")
         )
+        // The in-game button cycles endlessly through all
+        // modes: 3D wraps back to total, never gets stuck.
+        assertEquals(
+            CameraMode.TOTAL, CameraMode.THREE_D.toggled()
+        )
+        var mode = CameraMode.TOTAL
+        val sequence = List(6) {
+            mode = mode.toggled()
+            mode
+        }
+        assertEquals(
+            listOf(
+                CameraMode.CLOSE, CameraMode.THREE_D,
+                CameraMode.TOTAL, CameraMode.CLOSE,
+                CameraMode.THREE_D, CameraMode.TOTAL
+            ),
+            sequence
+        )
     }
 
     @Test

@@ -6,6 +6,21 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.21.4] – 2026-12-29
+
+### Fixed
+
+- Camera button next to the close button now cycles
+  reliably and endlessly through all camera modes
+  (total, close, 3D, total, ...). Entering 3D used to
+  insert the 3D-control button between camera and close,
+  shifting the camera button left by one button width;
+  repeated taps on the same spot then hit the 3D-control
+  button instead, so the camera seemed stuck in 3D. The
+  3D-control button now sits at the far left of the
+  header, and the header row is top-aligned, so camera
+  and close keep a fixed position in every mode.
+
 ## [0.21.3] – 2026-12-29
 
 ### Fixed

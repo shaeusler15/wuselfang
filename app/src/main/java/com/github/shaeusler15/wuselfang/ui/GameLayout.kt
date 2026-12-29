@@ -384,10 +384,33 @@ private fun GameHeader(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            // Top-aligned so the camera/close buttons keep
+            // a fixed position even when the pills wrap to
+            // more rows during a round.
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
+        // The 3D-control button sits at the far left, not
+        // between camera and close: it only appears in 3D
+        // mode, and inserting it next to the camera used to
+        // shift the camera button left by one button width.
+        // Repeated taps on the same spot then hit the
+        // 3D-control button instead, so the camera seemed
+        // stuck in 3D instead of cycling on endlessly.
+        // At the far left it only shrinks the pill row;
+        // camera and close stay anchored at the right edge.
+        if (cameraMode == CameraMode.THREE_D &&
+            onCycleThreeDControl != null
+        ) {
+            HeaderIconButton(
+                text = threeDControlMode.emoji,
+                description = "3D-Steuerung: " +
+                    threeDControlMode.displayName,
+                tag = "three_d_control_button",
+                onClick = onCycleThreeDControl
+            )
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -434,17 +457,6 @@ private fun GameHeader(
                 description = "Kamera: ${cameraMode.displayName}",
                 tag = "camera_button",
                 onClick = onToggleCamera
-            )
-        }
-        if (cameraMode == CameraMode.THREE_D &&
-            onCycleThreeDControl != null
-        ) {
-            HeaderIconButton(
-                text = threeDControlMode.emoji,
-                description = "3D-Steuerung: " +
-                    threeDControlMode.displayName,
-                tag = "three_d_control_button",
-                onClick = onCycleThreeDControl
             )
         }
         if (exitLabel != null && onExit != null) {

@@ -9,7 +9,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
@@ -258,6 +260,17 @@ class JourneyTest {
         idle()
     }
 
+    /** Content description of the camera button, if present. */
+    private fun cameraDescription(): String? = try {
+        composeRule.onNodeWithTag("camera_button")
+            .fetchSemanticsNode()
+            ?.config
+            ?.getOrNull(SemanticsProperties.ContentDescription)
+            ?.firstOrNull()
+    } catch (e: AssertionError) {
+        null
+    }
+
     private fun clickText(text: String) {
         pumpUntil(15_000, "Text $text") { hasText(text) }
         scrollSemantics(
@@ -385,13 +398,59 @@ class JourneyTest {
         }
         val inGame = hasTag("camera_button")
         if (inGame) {
-            // Kein Wisch auf der Wurzel (v0.18.1): der konnte
-            // als Joystick-/Tab-Geste enden und den
-            // Abbrechen-Klick ins Leere laufen lassen.
-            clickTag("camera_button", scroll = false)
-            // Kamerawechsel muss sichtbar ankommen.
-            pumpUntil(10_000, "Kamera-Knopf nach Wechsel") {
-                hasTag("camera_button") && hasTag("exit_button")
+            // Camera button must cycle endlessly through
+            // all modes on repeated real touches at the
+            // SAME spot (regression: entering 3D inserted
+            // the 3D-control button between camera and
+            // close, shifting the camera left, so the next
+            // tap hit 3D-control and the camera seemed
+            // stuck). Six taps = two full cycles.
+            val descriptions = listOf(
+                "Kamera: Totale 🗺️",
+                "Kamera: Nah dran 🔍",
+                "Kamera: 3D 🧊"
+            )
+            val startIndex = descriptions.indexOf(
+                cameraDescription()
+            )
+            if (startIndex < 0) {
+                throw AssertionError(
+                    "Unknown camera description: " +
+                        cameraDescription()
+                )
+            }
+            val cameraNode = composeRule
+                .onNodeWithTag("camera_button")
+                .fetchSemanticsNode()
+                ?: throw AssertionError("camera_button gone")
+            val tapSpot = cameraNode.boundsInRoot.center
+            repeat(6) { step ->
+                composeRule.onRoot().performTouchInput {
+                    click(Offset(tapSpot.x, tapSpot.y))
+                }
+                idle()
+                val expected = descriptions[
+                    (startIndex + step + 1) % descriptions.size
+                ]
+                pumpUntil(
+                    10_000,
+                    "Kamera-Wechsel zu $expected"
+                ) { cameraDescription() == expected }
+                val center = composeRule
+                    .onNodeWithTag("camera_button")
+                    .fetchSemanticsNode()
+                    ?.boundsInRoot?.center
+                    ?: throw AssertionError(
+                        "camera_button gone after tap"
+                    )
+                if (kotlin.math.abs(center.x - tapSpot.x) > 1f ||
+                    kotlin.math.abs(center.y - tapSpot.y) > 1f
+                ) {
+                    throw AssertionError(
+                        "Camera button moved from $tapSpot " +
+                            "to $center in mode $expected"
+                    )
+                }
             }
             touchTag("exit_button")
             // Falls der erste Klick im Countdown/HUD-Umbau
