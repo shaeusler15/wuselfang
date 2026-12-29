@@ -262,11 +262,20 @@ class JourneyTest {
 
     /** Content description of the camera button, if present. */
     private fun cameraDescription(): String? = try {
-        composeRule.onNodeWithTag("camera_button")
+        // SemanticsConfiguration has no getOrNull in this
+        // Compose version; guard with `in` and then `get`,
+        // as the ScrollBy lookups above already do.
+        val config = composeRule.onNodeWithTag("camera_button")
             .fetchSemanticsNode()
             ?.config
-            ?.getOrNull(SemanticsProperties.ContentDescription)
-            ?.firstOrNull()
+        if (config != null &&
+            SemanticsProperties.ContentDescription in config
+        ) {
+            config[SemanticsProperties.ContentDescription]
+                .firstOrNull()
+        } else {
+            null
+        }
     } catch (e: AssertionError) {
         null
     }

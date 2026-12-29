@@ -6,6 +6,17 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.21.5] – 2026-12-29
+
+### Fixed
+
+- Compile error in `JourneyTest`: `cameraDescription()`
+  called `getOrNull` on `SemanticsConfiguration`, which
+  does not exist in this Compose version. It now guards
+  with `in` and then `get`, as the existing `ScrollBy`
+  lookups in the same file already do. Includes all
+  0.21.4 changes below.
+
 ## [0.21.4] – 2026-12-29
 
 ### Fixed

@@ -1,0 +1,1 @@
+Camera button now reliably cycles endlessly through all camera modes and stays in the same spot in every mode.

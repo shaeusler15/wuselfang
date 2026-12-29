@@ -1,0 +1,1 @@
+Kamera-Knopf schaltet jetzt zuverlässig endlos durch alle Kamera-Modi; er bleibt in jedem Modus an derselben Stelle.
