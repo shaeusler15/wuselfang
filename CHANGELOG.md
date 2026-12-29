@@ -6,6 +6,17 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.21.2] – 2026-12-29
+
+### Fixed
+
+- Compile error in `Game.kt`: the special-treat spawn
+  passed `arenaForm` positionally into
+  `SnackLogic.randomSnackPosition`, where it landed in
+  the `clusterCenter: Vec2?` parameter. Now passed as
+  the named `arenaForm` argument, so treats spawn inside
+  the selected arena shape.
+
 ## [0.21.1] – 2026-12-29
 
 ### Fixed

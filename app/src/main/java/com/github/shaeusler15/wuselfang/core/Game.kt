@@ -819,7 +819,8 @@ class Game(
                 time + Balance.TREAT_SPAWN_INTERVAL_SECONDS
             val pos = SnackLogic.randomSnackPosition(
                 fieldRadius, obstacles, safeIsland,
-                players.map { it.pos }, random, arenaForm
+                players.map { it.pos }, random,
+                arenaForm = arenaForm
             )
             if (pos != null) {
                 mutableSnacks += FieldSnack(
@@ -891,7 +892,8 @@ class Game(
             val center = if (cluster) {
                 SnackLogic.randomSnackPosition(
                     fieldRadius, obstacles, safeIsland,
-                    players.map { it.pos }, random
+                    players.map { it.pos }, random,
+                    arenaForm = arenaForm
                 )
             } else {
                 null
