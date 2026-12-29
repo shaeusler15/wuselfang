@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang.data
 
 import android.content.Context
+import com.github.shaeusler15.wuselfang.core.ArenaForm
 import com.github.shaeusler15.wuselfang.core.BackgroundSettings
 import com.github.shaeusler15.wuselfang.core.CameraMode
 import com.github.shaeusler15.wuselfang.core.Personality
@@ -103,7 +104,9 @@ data class StoredProfile(
      * Konfetti, Blinken und Hintergrund-Animation ruhen.
      * Standard aus; System-Animationsskala gilt weiter.
      */
-    val reducedMotion: Boolean = false
+    val reducedMotion: Boolean = false,
+    /** Host arena form choice (v0.21.0), persisted. */
+    val arenaForm: ArenaForm = ArenaForm.DEFAULT
 ) {
     val activeCheats: Set<Cheat> get() = profile.cheats
     /** Profil mit dem gespeicherten Fang-Effekt (für Spiel/Netz). */
@@ -197,7 +200,10 @@ class ProfileStore(context: Context) {
         ),
         cheatsEnabled = prefs.getBoolean(KEY_CHEATS_ENABLED, true),
         showLiveRank = prefs.getBoolean(KEY_SHOW_LIVE_RANK, true),
-        reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, false)
+        reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, false),
+        arenaForm = ArenaForm.fromStored(
+            prefs.getString(KEY_ARENA_FORM, null)
+        )
         )
     }
 
@@ -259,6 +265,7 @@ class ProfileStore(context: Context) {
             .putBoolean(KEY_CHEATS_ENABLED, stored.cheatsEnabled)
             .putBoolean(KEY_SHOW_LIVE_RANK, stored.showLiveRank)
             .putBoolean(KEY_REDUCED_MOTION, stored.reducedMotion)
+            .putString(KEY_ARENA_FORM, stored.arenaForm.name)
             .apply()
     }
 
@@ -362,5 +369,6 @@ class ProfileStore(context: Context) {
         const val KEY_CHEATS_ENABLED = "cheats_enabled"
         const val KEY_SHOW_LIVE_RANK = "show_live_rank"
         const val KEY_REDUCED_MOTION = "reduced_motion"
+        const val KEY_ARENA_FORM = "arena_form"
     }
 }

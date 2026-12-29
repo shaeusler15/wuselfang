@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -245,6 +246,18 @@ class JourneyTest {
         idle()
     }
 
+    /**
+     * Real touch click (not semantics): regression v0.21.0,
+     * the floating joystick layer used to swallow the tap
+     * on the close button; a semantics click masked that.
+     */
+    private fun touchTag(tag: String) {
+        pumpUntil(15_000, "Tag $tag") { hasTag(tag) }
+        composeRule.onNodeWithTag(tag)
+            .performTouchInput { click(center) }
+        idle()
+    }
+
     private fun clickText(text: String) {
         pumpUntil(15_000, "Text $text") { hasText(text) }
         scrollSemantics(
@@ -380,13 +393,13 @@ class JourneyTest {
             pumpUntil(10_000, "Kamera-Knopf nach Wechsel") {
                 hasTag("camera_button") && hasTag("exit_button")
             }
-            clickTag("exit_button", scroll = false)
+            touchTag("exit_button")
             // Falls der erste Klick im Countdown/HUD-Umbau
             // verpufft ist: einmal gezielt nachklicken,
             // statt 15 s auf Home zu warten (CI v0.18.0).
             if (hasTag("exit_button") &&
                 !hasTag("create_game_button")) {
-                clickTag("exit_button", scroll = false)
+                touchTag("exit_button")
             }
         } else {
             clickTag("thumb_back", scroll = false)

@@ -3,6 +3,7 @@ package com.github.shaeusler15.wuselfang.net
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.github.shaeusler15.wuselfang.core.ArenaForm
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.EndReason
 import com.github.shaeusler15.wuselfang.core.GameModeType
@@ -60,6 +61,8 @@ class ClientSession(private val profile: PlayerProfile) {
          */
         val modifiers: ModifierSettings = ModifierSettings.NONE,
         val cheatsEnabled: Boolean = true,
+        /** Host-chosen arena form (v0.21.0). */
+        val arenaForm: ArenaForm = ArenaForm.DEFAULT,
         /** Freimal der laufenden Runde (null = keins/alter Host). */
         val safeIsland: SafeIsland? = null,
         /** Hindernisse der laufenden Runde (leer = keine). */
@@ -341,7 +344,8 @@ class ClientSession(private val profile: PlayerProfile) {
                         partyRound = message.partyRound,
                         roundMode = message.roundMode,
                         modifiers = message.modifiers,
-                        cheatsEnabled = message.cheatsEnabled
+                        cheatsEnabled = message.cheatsEnabled,
+                        arenaForm = message.arenaForm
                     )
                 }
 
@@ -369,7 +373,8 @@ class ClientSession(private val profile: PlayerProfile) {
                         modifiers = message.modifiers,
                         safeIsland = message.safeIsland,
                         obstacles = message.obstacles,
-                        baseFieldRadius = message.baseFieldRadius
+                        baseFieldRadius = message.baseFieldRadius,
+                        arenaForm = message.arenaForm
                     )
                 }
 
@@ -384,7 +389,8 @@ class ClientSession(private val profile: PlayerProfile) {
                         safeIsland = message.snapshot.safeIsland,
                         obstacles = message.snapshot.obstacles,
                         baseFieldRadius =
-                            message.snapshot.baseFieldRadius
+                            message.snapshot.baseFieldRadius,
+                        arenaForm = message.snapshot.arenaForm
                     )
                 }
 

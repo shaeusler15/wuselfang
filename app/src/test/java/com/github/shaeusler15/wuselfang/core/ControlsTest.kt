@@ -58,6 +58,34 @@ class ControlsTest {
     }
 
     @Test
+    fun `Visual edge is full speed at every sensitivity`() {
+        // Regression v0.21.0: low sensitivity used to cap the
+        // speed at the visual joystick edge (~44% at 0.6).
+        for (sens in listOf(0.6f, 0.8f, 1.0f, 1.3f, 1.6f)) {
+            val edge = ControlLogic.joystickVector(
+                100.0, 0.0, 100.0, sensitivity = sens
+            )
+            assertEquals(
+                "sensitivity $sens", 1.0, edge.length, 0.001
+            )
+            val diagonal = ControlLogic.joystickVector(
+                71.0, 71.0, 100.0, sensitivity = sens
+            )
+            assertTrue(diagonal.length > 0.99)
+        }
+        // High sensitivity still reaches full speed early,
+        // low sensitivity stays finer in the middle.
+        val early = ControlLogic.joystickVector(
+            63.0, 0.0, 100.0, sensitivity = 1.6f
+        )
+        assertEquals(1.0, early.length, 0.001)
+        val calmMiddle = ControlLogic.joystickVector(
+            50.0, 0.0, 100.0, sensitivity = 0.6f
+        )
+        assertTrue(calmMiddle.length < 0.35)
+    }
+
+    @Test
     fun `Schneller Wisch wird erkannt mit Richtung`() {
         // 200 px in 100 ms nach rechts unten (Diagonal).
         val samples = listOf(

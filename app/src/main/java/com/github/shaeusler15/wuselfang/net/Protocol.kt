@@ -1,6 +1,7 @@
 package com.github.shaeusler15.wuselfang.net
 
 import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.ArenaForm
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.BodyShape
 import com.github.shaeusler15.wuselfang.core.CatchEffect
@@ -150,7 +151,9 @@ object Protocol {
         /** Spuren je Spieler-ID (Cheat, alter Host: leer). */
         val trails: Map<Int, List<Vec2>> = emptyMap(),
         /** Host-Cheat-Schalter der Runde. */
-        val cheatsEnabled: Boolean = true
+        val cheatsEnabled: Boolean = true,
+        /** Host-chosen arena form (v0.21.0, old host: rectangular). */
+        val arenaForm: ArenaForm = ArenaForm.DEFAULT
     )
 
     data class RankEntry(
@@ -221,7 +224,9 @@ object Protocol {
             /** Gewählte Modifier des Hosts (alter Host: keine). */
             val modifiers: ModifierSettings = ModifierSettings.NONE,
             /** Host: Cheats erlaubt? (alter Host: ja) */
-            val cheatsEnabled: Boolean = true
+            val cheatsEnabled: Boolean = true,
+            /** Host-chosen arena form (v0.21.0). */
+            val arenaForm: ArenaForm = ArenaForm.DEFAULT
         ) : Message
 
         data class Start(
@@ -245,7 +250,9 @@ object Protocol {
             /** Freimal-Insel dieser Runde (null = keins). */
             val safeIsland: SafeIsland? = null,
             /** Hindernisse dieser Runde (leer = keine). */
-            val obstacles: List<Obstacle> = emptyList()
+            val obstacles: List<Obstacle> = emptyList(),
+            /** Host-chosen arena form (v0.21.0). */
+            val arenaForm: ArenaForm = ArenaForm.DEFAULT
         ) : Message
 
         data class Snap(val snapshot: Snapshot) : Message
@@ -349,6 +356,7 @@ object Protocol {
             append('|').append(message.roundMode.ordinal)
             append('|').append(message.modifiers.toMask())
             append('|').append(if (message.cheatsEnabled) 1 else 0)
+            append('|').append(message.arenaForm.ordinal)
         }
 
         is Message.Start ->
@@ -359,7 +367,8 @@ object Protocol {
                 "|${message.modifiers.toMask()}" +
                 "|${fmt(message.baseFieldRadius)}" +
                 "|${encodeIsland(message.safeIsland)}" +
-                "|${encodeObstacles(message.obstacles)}"
+                "|${encodeObstacles(message.obstacles)}" +
+                "|${message.arenaForm.ordinal}"
 
         is Message.Snap -> buildString {
             val s = message.snapshot
@@ -398,6 +407,7 @@ object Protocol {
             append('|').append(encodeSnacks(s.snacks))
             append('|').append(encodeTrails(s.trails))
             append('|').append(if (s.cheatsEnabled) 1 else 0)
+            append('|').append(s.arenaForm.ordinal)
         }
 
         is Message.Caught -> "EVENT|CAUGHT|${message.catcherId}|" +
@@ -533,7 +543,10 @@ object Protocol {
                         botSkill, mode, partyRound, roundMode,
                         modifiers,
                         cheatsEnabled =
-                            parts.getOrNull(9) != "0"
+                            parts.getOrNull(9) != "0",
+                        arenaForm = ArenaForm.fromOrdinal(
+                            parts.getOrNull(10)?.toIntOrNull()
+                        )
                     )
                 }
 
@@ -568,7 +581,10 @@ object Protocol {
                             ?.takeIf { it.isFinite() && it > 0.0 }
                             ?: 0.0,
                         safeIsland = decodeIsland(parts.getOrNull(9)),
-                        obstacles = decodeObstacles(parts.getOrNull(10))
+                        obstacles = decodeObstacles(parts.getOrNull(10)),
+                        arenaForm = ArenaForm.fromOrdinal(
+                            parts.getOrNull(11)?.toIntOrNull()
+                        )
                     )
                 }
 
@@ -657,7 +673,10 @@ object Protocol {
                             trails =
                                 decodeTrails(parts.getOrNull(11)),
                             cheatsEnabled =
-                                parts.getOrNull(12) != "0"
+                                parts.getOrNull(12) != "0",
+                            arenaForm = ArenaForm.fromOrdinal(
+                                parts.getOrNull(13)?.toIntOrNull()
+                            )
                         )
                     )
                 }

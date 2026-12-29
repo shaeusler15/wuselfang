@@ -124,12 +124,13 @@ object SnackLogic {
         island: SafeIsland?,
         playerPositions: List<Vec2>,
         random: Random,
-        clusterCenter: Vec2? = null
+        clusterCenter: Vec2? = null,
+        arenaForm: ArenaForm = ArenaForm.DEFAULT
     ): Vec2? {
         val margin = Balance.PLAYER_RADIUS
 
         fun ok(pos: Vec2): Boolean {
-            if (!ArenaShape.contains(pos, fieldRadius, margin)) {
+            if (!ArenaShape.contains(pos, fieldRadius, margin, arenaForm)) {
                 return false
             }
             if (island != null && island.contains(pos)) return false
@@ -155,9 +156,9 @@ object SnackLogic {
             } else {
                 Vec2(
                     (random.nextDouble() * 2 - 1) *
-                        (ArenaShape.halfWidth(fieldRadius) - margin),
+                        (ArenaShape.halfWidth(fieldRadius, arenaForm) - margin),
                     (random.nextDouble() * 2 - 1) *
-                        (ArenaShape.halfHeight(fieldRadius) - margin)
+                        (ArenaShape.halfHeight(fieldRadius, arenaForm) - margin)
                 )
             }
             if (ok(pos)) return pos

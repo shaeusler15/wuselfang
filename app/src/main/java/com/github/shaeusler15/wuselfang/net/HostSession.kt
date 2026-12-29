@@ -3,6 +3,7 @@ package com.github.shaeusler15.wuselfang.net
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.github.shaeusler15.wuselfang.core.ArenaForm
 import com.github.shaeusler15.wuselfang.core.BotController
 import com.github.shaeusler15.wuselfang.core.NameHygiene
 import com.github.shaeusler15.wuselfang.core.BotSkill
@@ -48,7 +49,8 @@ class HostSession(
     // Nur für Tests abweichend: 0 = Runde startet ohne Countdown.
     private val countdownSeconds: Double = RoundCountdown.DURATION_SECONDS,
     initialModifiers: ModifierSettings = ModifierSettings.NONE,
-    initialCheatsEnabled: Boolean = true
+    initialCheatsEnabled: Boolean = true,
+    initialArenaForm: ArenaForm = ArenaForm.DEFAULT
 ) {
 
     data class State(
@@ -89,6 +91,8 @@ class HostSession(
         val modifiers: ModifierSettings = ModifierSettings.NONE,
         /** Host-Schalter: Cheats erlaubt? */
         val cheatsEnabled: Boolean = true,
+        /** Host-chosen arena form (v0.21.0). */
+        val arenaForm: ArenaForm = ArenaForm.DEFAULT,
         /** Freimal der laufenden Runde (null = keins). */
         val safeIsland: SafeIsland? = null,
         /** Hindernisse der laufenden Runde (leer = keine). */
@@ -110,7 +114,8 @@ class HostSession(
             botCount = initialBotCount.coerceIn(0, 8),
             botSkill = initialBotSkill, mode = initialMode,
             modifiers = initialModifiers,
-            cheatsEnabled = initialCheatsEnabled
+            cheatsEnabled = initialCheatsEnabled,
+            arenaForm = initialArenaForm
         )
     )
         private set
@@ -246,6 +251,14 @@ class HostSession(
         broadcastLobby()
     }
 
+    /** Set the arena form and sync it to the lobby. */
+    fun setArenaForm(form: ArenaForm) {
+        synchronized(lock) {
+            state = state.copy(arenaForm = form)
+        }
+        broadcastLobby()
+    }
+
     fun setBotSkill(skill: BotSkill) {
         synchronized(lock) {
             state = state.copy(botSkill = skill)
@@ -330,7 +343,8 @@ class HostSession(
             val newGame = Game(
                 all, actualMode.create(), state.roundSeconds.toDouble(),
                 random, modifiers = state.modifiers,
-                cheatsEnabled = state.cheatsEnabled
+                cheatsEnabled = state.cheatsEnabled,
+                arenaForm = state.arenaForm
             )
             game = newGame
             // Bereit-Phase + Countdown als eine Restzeit:
@@ -367,7 +381,8 @@ class HostSession(
                     modifiers = newGame.modifiers,
                     baseFieldRadius = newGame.baseFieldRadius,
                     safeIsland = newGame.safeIsland,
-                    obstacles = newGame.obstacles
+                    obstacles = newGame.obstacles,
+                    arenaForm = newGame.arenaForm
                 )
             )
             broadcastLocked(Protocol.Message.Snap(snapshotOf(newGame)))
@@ -593,7 +608,8 @@ class HostSession(
                         modifiers = currentGame.modifiers,
                         baseFieldRadius = currentGame.baseFieldRadius,
                         safeIsland = currentGame.safeIsland,
-                        obstacles = currentGame.obstacles
+                        obstacles = currentGame.obstacles,
+                        arenaForm = currentGame.arenaForm
                     )
                 )
                 client.connection.send(Protocol.Message.Snap(snapshotOf(currentGame)))
@@ -1164,7 +1180,8 @@ class HostSession(
         } else {
             emptyMap()
         },
-        cheatsEnabled = currentGame.cheatsEnabled
+        cheatsEnabled = currentGame.cheatsEnabled,
+        arenaForm = currentGame.arenaForm
     )
 
     private fun lobbyMessage(): Protocol.Message.Lobby =
@@ -1174,7 +1191,8 @@ class HostSession(
             partyRound = state.partyRound,
             roundMode = state.roundMode,
             modifiers = state.modifiers,
-            cheatsEnabled = state.cheatsEnabled
+            cheatsEnabled = state.cheatsEnabled,
+            arenaForm = state.arenaForm
         )
 
     /**

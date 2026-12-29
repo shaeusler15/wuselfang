@@ -1,0 +1,1 @@
+Fixed the close button in game. Joystick: the visual edge now always means full speed at every sensitivity. Arena shape choice: rectangular as now or round as before, in game settings and the host lobby, synced to all players.

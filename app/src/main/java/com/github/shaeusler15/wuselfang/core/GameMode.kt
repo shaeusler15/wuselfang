@@ -175,8 +175,8 @@ internal fun placePlayers(game: Game, catchers: List<PlayerState>) {
     runners.forEachIndexed { index, runner ->
         val angle = index * (2.0 * Math.PI / runners.size.coerceAtLeast(1)) - Math.PI / 2
         runner.pos = Vec2(
-            cos(angle) * ArenaShape.halfWidth(game.fieldRadius) * 0.72,
-            sin(angle) * ArenaShape.halfHeight(game.fieldRadius) * 0.72
+            cos(angle) * ArenaShape.halfWidth(game.fieldRadius, game.arenaForm) * 0.72,
+            sin(angle) * ArenaShape.halfHeight(game.fieldRadius, game.arenaForm) * 0.72
         )
         runner.vel = Vec2.ZERO
     }

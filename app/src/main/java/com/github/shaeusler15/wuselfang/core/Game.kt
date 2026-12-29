@@ -22,7 +22,9 @@ class Game(
     private val random: Random = Random.Default,
     val modifiers: ModifierSettings = ModifierSettings.NONE,
     /** Host-Schalter (v0.18.5): aus = keine Cheat-Effekte. */
-    val cheatsEnabled: Boolean = true
+    val cheatsEnabled: Boolean = true,
+    /** Host-chosen arena form (v0.21.0). */
+    val arenaForm: ArenaForm = ArenaForm.DEFAULT
 ) {
     /** Vergangene Spielzeit in Sekunden. */
     var time: Double = 0.0
@@ -88,7 +90,9 @@ class Game(
      * Position ist pro Runde zufällig, aber fest.
      */
     val safeIsland: SafeIsland? = if (modifiers.safeIsland) {
-        ModifierPlacement.placeSafeIsland(placementRadius(), random)
+        ModifierPlacement.placeSafeIsland(
+            placementRadius(), random, arenaForm
+        )
     } else {
         null
     }
@@ -99,7 +103,8 @@ class Game(
      */
     val obstacles: List<Obstacle> = if (modifiers.obstacles) {
         ModifierPlacement.placeObstacles(
-            players.size, placementRadius(), safeIsland, random
+            players.size, placementRadius(), safeIsland, random,
+            arenaForm
         )
     } else {
         emptyList()
@@ -359,9 +364,9 @@ class Game(
             val angle = random.nextDouble() * 2.0 * Math.PI
             val pos = ArenaShape.clamp(
                 Vec2(
-                    cos(angle) * ArenaShape.halfWidth(fieldRadius),
-                    sin(angle) * ArenaShape.halfHeight(fieldRadius)
-                ), fieldRadius, margin
+                    cos(angle) * ArenaShape.halfWidth(fieldRadius, arenaForm),
+                    sin(angle) * ArenaShape.halfHeight(fieldRadius, arenaForm)
+                ), fieldRadius, margin, arenaForm
             )
             if (free(pos)) return pos
         }
@@ -371,9 +376,9 @@ class Game(
             val angle = step * 2.0 * Math.PI / 72.0
             val pos = ArenaShape.clamp(
                 Vec2(
-                    cos(angle) * ArenaShape.halfWidth(fieldRadius),
-                    sin(angle) * ArenaShape.halfHeight(fieldRadius)
-                ), fieldRadius, margin
+                    cos(angle) * ArenaShape.halfWidth(fieldRadius, arenaForm),
+                    sin(angle) * ArenaShape.halfHeight(fieldRadius, arenaForm)
+                ), fieldRadius, margin, arenaForm
             )
             if (free(pos)) return pos
             step++
@@ -502,7 +507,8 @@ class Game(
         player.pos = ArenaShape.clamp(
             player.pos, fieldRadius,
             Balance.PLAYER_RADIUS *
-                CheatLogic.sizeFactor(activeCheats(player))
+                CheatLogic.sizeFactor(activeCheats(player)),
+            arenaForm
         )
     }
 
@@ -663,7 +669,7 @@ class Game(
         ) {
             val pos = ModifierPlacement.randomFreePosition(
                 fieldRadius, obstacles, safeIsland,
-                players.map { it.pos }, random
+                players.map { it.pos }, random, arenaForm
             )
             if (pos != null) {
                 val kind = PowerUpKind.entries[
@@ -813,7 +819,7 @@ class Game(
                 time + Balance.TREAT_SPAWN_INTERVAL_SECONDS
             val pos = SnackLogic.randomSnackPosition(
                 fieldRadius, obstacles, safeIsland,
-                players.map { it.pos }, random
+                players.map { it.pos }, random, arenaForm
             )
             if (pos != null) {
                 mutableSnacks += FieldSnack(
@@ -902,7 +908,8 @@ class Game(
                 val pos = SnackLogic.randomSnackPosition(
                     fieldRadius, obstacles, safeIsland,
                     players.map { it.pos }, random,
-                    clusterCenter = center
+                    clusterCenter = center,
+                    arenaForm = arenaForm
                 ) ?: break
                 mutableSnacks += FieldSnack(
                     id = nextSnackId++,
@@ -974,7 +981,9 @@ class Game(
         }
         var pos = player.pos + direction * (Balance.PLAYER_RADIUS + 3.0)
         // Im Feld bleiben, nicht in Hindernis/Freimal landen.
-        pos = ArenaShape.clamp(pos, fieldRadius, Balance.PLAYER_RADIUS)
+        pos = ArenaShape.clamp(
+            pos, fieldRadius, Balance.PLAYER_RADIUS, arenaForm
+        )
         if (obstacles.isNotEmpty()) {
             pos = resolveObstacleCollision(
                 pos, Vec2.ZERO, obstacles
@@ -989,7 +998,7 @@ class Game(
                 away
             }) * (island.radius + Balance.PLAYER_RADIUS + 1.0)
             pos = ArenaShape.clamp(
-                pos, fieldRadius, Balance.PLAYER_RADIUS
+                pos, fieldRadius, Balance.PLAYER_RADIUS, arenaForm
             )
         }
         mutableSnacks += FieldSnack(

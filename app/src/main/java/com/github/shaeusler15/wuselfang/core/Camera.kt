@@ -48,17 +48,18 @@ data class CameraView(
     val viewRadius: Double,
     val screenWidthPx: Double,
     val screenHeightPx: Double,
-    /** Totale: ganzes Arena-Rechteck einpassen (v0.18.5). */
-    val fitArenaRect: Boolean = false
+    /** Total view fits the whole arena form (v0.18.5). */
+    val fitArenaRect: Boolean = false,
+    val arenaForm: ArenaForm = ArenaForm.DEFAULT
 ) {
     /** Pixel pro Welt-Einheit. */
     val scale: Double
         get() = if (fitArenaRect) {
             minOf(
                 screenWidthPx /
-                    (2.0 * ArenaShape.halfWidth(viewRadius)),
+                    (2.0 * ArenaShape.halfWidth(viewRadius, arenaForm)),
                 screenHeightPx /
-                    (2.0 * ArenaShape.halfHeight(viewRadius))
+                    (2.0 * ArenaShape.halfHeight(viewRadius, arenaForm))
             ) / 1.01
         } else {
             val minSide = minOf(screenWidthPx, screenHeightPx)
@@ -115,21 +116,23 @@ object CameraLogic {
         ownPos: Vec2,
         baseFieldRadius: Double,
         screenWidthPx: Double,
-        screenHeightPx: Double
+        screenHeightPx: Double,
+        arenaForm: ArenaForm = ArenaForm.DEFAULT
     ): CameraView = when (mode) {
         CameraMode.TOTAL -> CameraView(
             Vec2.ZERO, baseFieldRadius.coerceAtLeast(1.0),
-            screenWidthPx, screenHeightPx, fitArenaRect = true
+            screenWidthPx, screenHeightPx, fitArenaRect = true,
+            arenaForm = arenaForm
         )
         CameraMode.CLOSE -> CameraView(
             ownPos, closeViewRadius(baseFieldRadius),
-            screenWidthPx, screenHeightPx
+            screenWidthPx, screenHeightPx, arenaForm = arenaForm
         )
         // 3D hat eigene Projektion (core/ThreeD.kt); die
         // 2D-Sicht dient nur Minimap/Rand-Pfeilen.
         CameraMode.THREE_D -> CameraView(
             ownPos, closeViewRadius(baseFieldRadius),
-            screenWidthPx, screenHeightPx
+            screenWidthPx, screenHeightPx, arenaForm = arenaForm
         )
     }
 
@@ -200,12 +203,16 @@ object CameraLogic {
      * Minimap-Kasten (Arena-Kreis füllt den Kasten).
      * Rückgabe als Anteil 0..1 von links/oben.
      */
-    fun minimapFraction(pos: Vec2, baseFieldRadius: Double): Vec2 {
+    fun minimapFraction(
+        pos: Vec2,
+        baseFieldRadius: Double,
+        arenaForm: ArenaForm = ArenaForm.DEFAULT
+    ): Vec2 {
         val r = baseFieldRadius.coerceAtLeast(1.0)
         return Vec2(
-            (0.5 + pos.x / (2.0 * ArenaShape.halfWidth(r)))
+            (0.5 + pos.x / (2.0 * ArenaShape.halfWidth(r, arenaForm)))
                 .coerceIn(0.0, 1.0),
-            (0.5 + pos.y / (2.0 * ArenaShape.halfHeight(r)))
+            (0.5 + pos.y / (2.0 * ArenaShape.halfHeight(r, arenaForm)))
                 .coerceIn(0.0, 1.0)
         )
     }

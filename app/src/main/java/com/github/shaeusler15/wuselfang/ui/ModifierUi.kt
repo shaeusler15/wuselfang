@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.ArenaForm
 import com.github.shaeusler15.wuselfang.core.GameModifier
 import com.github.shaeusler15.wuselfang.core.ModifierSettings
 import com.github.shaeusler15.wuselfang.core.Vec2
@@ -315,4 +317,66 @@ private fun DrawScope.drawBurstEmoji(
         ),
         alpha = alpha
     )
+}
+
+/**
+ * Arena form picker (v0.21.0): rectangular (current, uses the
+ * portrait screen) or round (the former circle). Host choice;
+ * clients see it in the lobby summary.
+ */
+@Composable
+fun ArenaFormPicker(
+    selected: ArenaForm,
+    onSelect: (ArenaForm) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        ArenaForm.entries.forEach { form ->
+            val isSelected = form == selected
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        if (isSelected) {
+                            MODIFIER_GREEN_BG
+                        } else {
+                            Color.White
+                        }
+                    )
+                    .border(
+                        1.5.dp,
+                        if (isSelected) {
+                            Color(0xFF8FD694)
+                        } else {
+                            MODIFIER_BORDER
+                        },
+                        RoundedCornerShape(18.dp)
+                    )
+                    .clickable { onSelect(form) }
+                    .testTag("arena_form_${form.name.lowercase()}")
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(form.emoji, fontSize = 30.sp)
+                Text(
+                    form.label,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MODIFIER_INK
+                )
+                Text(
+                    if (form == ArenaForm.ROUND) {
+                        "Wie früher, ein Kreis"
+                    } else {
+                        "Füllt den Bildschirm"
+                    },
+                    fontSize = 13.sp,
+                    color = MODIFIER_MUTED
+                )
+            }
+        }
+    }
 }

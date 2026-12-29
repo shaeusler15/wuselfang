@@ -370,7 +370,11 @@ object ModifierPlacement {
      * Abstandsregeln, danach deterministischer Winkel-Scan als
      * Fallback, damit es immer eine gültige Position gibt.
      */
-    fun placeSafeIsland(placementRadius: Double, random: Random): SafeIsland {
+    fun placeSafeIsland(
+        placementRadius: Double,
+        random: Random,
+        arenaForm: ArenaForm = ArenaForm.DEFAULT
+    ): SafeIsland {
         val radius = safeIslandRadiusFor(placementRadius)
         val margin = radius + Balance.ARENA_PLACEMENT_MARGIN
         val minCenterDistance =
@@ -378,18 +382,18 @@ object ModifierPlacement {
         repeat(200) {
             val pos = Vec2(
                 (random.nextDouble() * 2 - 1) *
-                    (ArenaShape.halfWidth(placementRadius) - margin),
+                    (ArenaShape.halfWidth(placementRadius, arenaForm) - margin),
                 (random.nextDouble() * 2 - 1) *
-                    (ArenaShape.halfHeight(placementRadius) - margin)
+                    (ArenaShape.halfHeight(placementRadius, arenaForm) - margin)
             )
-            if (ArenaShape.contains(pos, placementRadius, margin) &&
+            if (ArenaShape.contains(pos, placementRadius, margin, arenaForm) &&
                 pos.length >= minCenterDistance - 1e-9
             ) {
                 return SafeIsland(pos, radius)
             }
         }
         return SafeIsland(
-            Vec2(0.0, ArenaShape.halfHeight(placementRadius) * 0.55),
+            Vec2(0.0, ArenaShape.halfHeight(placementRadius, arenaForm) * 0.55),
             radius
         )
     }
@@ -405,7 +409,8 @@ object ModifierPlacement {
         playerCount: Int,
         placementRadius: Double,
         island: SafeIsland?,
-        random: Random
+        random: Random,
+        arenaForm: ArenaForm = ArenaForm.DEFAULT
     ): List<Obstacle> {
         val wanted = obstacleCountFor(playerCount)
         val placed = mutableListOf<Obstacle>()
@@ -417,7 +422,8 @@ object ModifierPlacement {
             }
             val radius = obstacleRadiusFor(placementRadius, kind)
             val obstacle = placeOneObstacle(
-                radius, kind, placementRadius, island, placed, random
+                radius, kind, placementRadius, island, placed, random,
+                arenaForm
             )
             if (obstacle != null) placed += obstacle
         }
@@ -442,13 +448,14 @@ object ModifierPlacement {
         placementRadius: Double,
         island: SafeIsland?,
         placed: List<Obstacle>,
-        random: Random
+        random: Random,
+        arenaForm: ArenaForm = ArenaForm.DEFAULT
     ): Obstacle? {
         val margin = radius + Balance.ARENA_PLACEMENT_MARGIN
         val minCenterDistance = radius + Balance.PLAYER_RADIUS + 0.5
 
         fun hardOk(pos: Vec2): Boolean {
-            if (!ArenaShape.contains(pos, placementRadius, margin)) {
+            if (!ArenaShape.contains(pos, placementRadius, margin, arenaForm)) {
                 return false
             }
             if (pos.length < minCenterDistance - 1e-9) return false
@@ -482,9 +489,9 @@ object ModifierPlacement {
         repeat(300) {
             val pos = Vec2(
                 (random.nextDouble() * 2 - 1) *
-                    (ArenaShape.halfWidth(placementRadius) - margin),
+                    (ArenaShape.halfWidth(placementRadius, arenaForm) - margin),
                 (random.nextDouble() * 2 - 1) *
-                    (ArenaShape.halfHeight(placementRadius) - margin)
+                    (ArenaShape.halfHeight(placementRadius, arenaForm) - margin)
             )
             if (softOk(pos)) return Obstacle(pos, radius, kind)
         }
@@ -499,8 +506,8 @@ object ModifierPlacement {
             while (ring <= 4) {
                 val f = ring / 4.0
                 val pos = Vec2(
-                    cos(angle) * ArenaShape.halfWidth(placementRadius) * f,
-                    sin(angle) * ArenaShape.halfHeight(placementRadius) * f
+                    cos(angle) * ArenaShape.halfWidth(placementRadius, arenaForm) * f,
+                    sin(angle) * ArenaShape.halfHeight(placementRadius, arenaForm) * f
                 )
                 if (hardOk(pos)) {
                     var score = pos.length - minCenterDistance
@@ -541,12 +548,13 @@ object ModifierPlacement {
         obstacles: List<Obstacle>,
         island: SafeIsland?,
         playerPositions: List<Vec2>,
-        random: Random
+        random: Random,
+        arenaForm: ArenaForm = ArenaForm.DEFAULT
     ): Vec2? {
         val margin = Balance.PLAYER_RADIUS * 1.5
 
         fun ok(pos: Vec2, playerGap: Double): Boolean {
-            if (!ArenaShape.contains(pos, fieldRadius, margin)) {
+            if (!ArenaShape.contains(pos, fieldRadius, margin, arenaForm)) {
                 return false
             }
             if (island != null &&
@@ -569,9 +577,9 @@ object ModifierPlacement {
         repeat(200) {
             val pos = Vec2(
                 (random.nextDouble() * 2 - 1) *
-                    (ArenaShape.halfWidth(fieldRadius) - margin),
+                    (ArenaShape.halfWidth(fieldRadius, arenaForm) - margin),
                 (random.nextDouble() * 2 - 1) *
-                    (ArenaShape.halfHeight(fieldRadius) - margin)
+                    (ArenaShape.halfHeight(fieldRadius, arenaForm) - margin)
             )
             if (ok(pos, Balance.POWER_UP_PLAYER_GAP)) return pos
         }
@@ -583,8 +591,8 @@ object ModifierPlacement {
             while (ring <= 4) {
                 val f = ring / 4.0
                 val pos = Vec2(
-                    cos(angle) * ArenaShape.halfWidth(fieldRadius) * f,
-                    sin(angle) * ArenaShape.halfHeight(fieldRadius) * f
+                    cos(angle) * ArenaShape.halfWidth(fieldRadius, arenaForm) * f,
+                    sin(angle) * ArenaShape.halfHeight(fieldRadius, arenaForm) * f
                 )
                 if (ok(pos, Balance.POWER_UP_PICKUP_DISTANCE + 1.0)) {
                     return pos

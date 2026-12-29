@@ -73,6 +73,7 @@ import com.github.shaeusler15.wuselfang.core.ThreeDControlMode
 import com.github.shaeusler15.wuselfang.core.CameraView
 import com.github.shaeusler15.wuselfang.core.FieldSnack
 import com.github.shaeusler15.wuselfang.core.SnackKind
+import com.github.shaeusler15.wuselfang.core.ArenaForm
 import com.github.shaeusler15.wuselfang.core.ArenaShape
 import com.github.shaeusler15.wuselfang.core.preferredInput
 import com.github.shaeusler15.wuselfang.core.CatchEffect
@@ -231,6 +232,7 @@ fun GameScreen(
     partyTotals: List<Pair<Int, Double>> = emptyList(),
     /** Gewählte Extras (Schrumpfen/Freimal/Hindernisse/Power-ups). */
     modifiers: ModifierSettings = ModifierSettings.NONE,
+    arenaForm: ArenaForm = ArenaForm.DEFAULT,
     /** Eltern-Timer für die Kopfzeile, falls aktiv (v0.7.4). */
     parentTimerText: String? = null,
     parentTimerAlert: Boolean = false,
@@ -261,7 +263,8 @@ fun GameScreen(
             players = listOf(human) + botPlayers(botCount),
             mode = mode.create(),
             roundSeconds = roundSeconds.toDouble(),
-            modifiers = modifiers
+            modifiers = modifiers,
+            arenaForm = arenaForm
         )
     }
     val botController = remember { BotController(skill = botSkill) }
@@ -824,6 +827,7 @@ fun GameScreen(
         fieldRadius = game.fieldRadius,
         baseFieldRadius = game.baseFieldRadius,
         modifiers = game.modifiers,
+        arenaForm = game.arenaForm,
         safeIsland = game.safeIsland,
         obstacles = game.obstacles,
         powerUp = game.powerUp?.let { star ->
@@ -1017,6 +1021,7 @@ fun ArenaCanvas(
     effectTime: Double = time,
     baseFieldRadius: Double = fieldRadius,
     modifiers: ModifierSettings = ModifierSettings.NONE,
+    arenaForm: ArenaForm = ArenaForm.DEFAULT,
     safeIsland: SafeIsland? = null,
     obstacles: List<Obstacle> = emptyList(),
     powerUp: RenderPowerUp? = null,
@@ -1044,6 +1049,7 @@ fun ArenaCanvas(
             baseFieldRadius = maxOf(baseFieldRadius, fieldRadius),
             ownId = ownId,
             time = time,
+            arenaForm = arenaForm,
             modifier = modifier.fillMaxSize(),
             onTouchInput = onTouchInput,
             controlMode = threeDControlMode,
@@ -1138,7 +1144,8 @@ fun ArenaCanvas(
                             baseFieldRadius =
                                 displayRadiusState.value,
                             screenWidthPx = size.width.toDouble(),
-                            screenHeightPx = size.height.toDouble()
+                            screenHeightPx = size.height.toDouble(),
+                            arenaForm = arenaForm
                         )
                         val ownPx = view.worldToScreen(ownPos).toOffset()
                         val delta = position - ownPx
@@ -1173,7 +1180,8 @@ fun ArenaCanvas(
             ownPos = cameraCenter ?: ownPos,
             baseFieldRadius = displayRadius,
             screenWidthPx = size.width.toDouble(),
-            screenHeightPx = size.height.toDouble()
+            screenHeightPx = size.height.toDouble(),
+            arenaForm = arenaForm
         )
         val groundY = 1f
         val scale = view.scale.toFloat()
@@ -1199,12 +1207,20 @@ fun ArenaCanvas(
             style: androidx.compose.ui.graphics.drawscope.DrawStyle? =
                 null
         ) {
-            val halfW = radius * ArenaShape.HALF_WIDTH_FACTOR.toFloat()
-            val halfH = radius * ArenaShape.HALF_HEIGHT_FACTOR.toFloat()
+            val halfW = radius *
+                (ArenaShape.halfWidth(1.0, arenaForm)).toFloat()
+            val halfH = radius *
+                (ArenaShape.halfHeight(1.0, arenaForm)).toFloat()
             val corner = androidx.compose.ui.geometry.CornerRadius(
                 28f, 28f
             )
-            if (style == null) {
+            if (arenaForm == ArenaForm.ROUND) {
+                if (style == null) {
+                    drawCircle(color, radius, at)
+                } else {
+                    drawCircle(color, radius, at, style = style)
+                }
+            } else if (style == null) {
                 drawRoundRect(
                     color = color,
                     topLeft = Offset(at.x - halfW, at.y - halfH),
@@ -1271,7 +1287,7 @@ fun ArenaCanvas(
                         gx * step + ((gx * 31 + gy * 17) % 5) * step * 0.07,
                         gy * step + ((gx * 13 + gy * 29) % 5) * step * 0.07
                     )
-                    if (ArenaShape.contains(world, displayRadius * 0.94) &&
+                    if (ArenaShape.contains(world, displayRadius * 0.94, form = arenaForm) &&
                         (cameraMode != CameraMode.CLOSE ||
                             view.isVisible(world, marginPx = 30.0))
                     ) {
@@ -1299,14 +1315,14 @@ fun ArenaCanvas(
         val flowerColors = listOf(Color(0xFFFFAFCC), Color(0xFFFFD93D), Color.White)
         flowers.forEach { (pos, colorIndex) ->
             if (cameraMode == CameraMode.CLOSE &&
-                !view.isVisible(Vec2(pos.x * ArenaShape.halfWidth(displayRadius), pos.y * ArenaShape.halfHeight(displayRadius)), marginPx = 40.0)
+                !view.isVisible(Vec2(pos.x * ArenaShape.halfWidth(displayRadius, arenaForm), pos.y * ArenaShape.halfHeight(displayRadius, arenaForm)), marginPx = 40.0)
             ) {
                 return@forEach
             }
             val px = toPx(
                 Vec2(
-                    pos.x * ArenaShape.halfWidth(displayRadius),
-                    pos.y * ArenaShape.halfHeight(displayRadius)
+                    pos.x * ArenaShape.halfWidth(displayRadius, arenaForm),
+                    pos.y * ArenaShape.halfHeight(displayRadius, arenaForm)
                 )
             )
             // Blümchen mit fünf Blütenblättern, dezent.
@@ -1329,9 +1345,9 @@ fun ArenaCanvas(
             val base = toPx(
                 Vec2(
                     kotlin.math.cos(angle) *
-                        ArenaShape.halfWidth(displayRadius) * 0.965,
+                        ArenaShape.halfWidth(displayRadius, arenaForm) * 0.965,
                     sin(angle) *
-                        ArenaShape.halfHeight(displayRadius) * 0.965
+                        ArenaShape.halfHeight(displayRadius, arenaForm) * 0.965
                 )
             )
             val tip = Offset(
@@ -1355,22 +1371,49 @@ fun ArenaCanvas(
         ) {
             val lostRing = Path().apply {
                 fillType = PathFillType.EvenOdd
-                addRect(
-                    Rect(
-                        center.x - displayPx * 0.8f,
-                        center.y - displayPx * 1.2f,
-                        center.x + displayPx * 0.8f,
-                        center.y + displayPx * 1.2f
+                val outerHalfW = displayPx *
+                    ArenaShape.halfWidth(1.0, arenaForm).toFloat()
+                val outerHalfH = displayPx *
+                    ArenaShape.halfHeight(1.0, arenaForm).toFloat()
+                val innerHalfW = fieldPx *
+                    ArenaShape.halfWidth(1.0, arenaForm).toFloat()
+                val innerHalfH = fieldPx *
+                    ArenaShape.halfHeight(1.0, arenaForm).toFloat()
+                if (arenaForm == ArenaForm.ROUND) {
+                    addOval(
+                        Rect(
+                            center.x - outerHalfW,
+                            center.y - outerHalfH,
+                            center.x + outerHalfW,
+                            center.y + outerHalfH
+                        )
                     )
-                )
-                addRect(
-                    Rect(
-                        center.x - fieldPx * 0.8f,
-                        center.y - fieldPx * 1.2f,
-                        center.x + fieldPx * 0.8f,
-                        center.y + fieldPx * 1.2f
+                    addOval(
+                        Rect(
+                            center.x - innerHalfW,
+                            center.y - innerHalfH,
+                            center.x + innerHalfW,
+                            center.y + innerHalfH
+                        )
                     )
-                )
+                } else {
+                    addRect(
+                        Rect(
+                            center.x - outerHalfW,
+                            center.y - outerHalfH,
+                            center.x + outerHalfW,
+                            center.y + outerHalfH
+                        )
+                    )
+                    addRect(
+                        Rect(
+                            center.x - innerHalfW,
+                            center.y - innerHalfH,
+                            center.x + innerHalfW,
+                            center.y + innerHalfH
+                        )
+                    )
+                }
             }
             drawPath(
                 lostRing,
@@ -1987,7 +2030,7 @@ fun ArenaCanvas(
         if (cameraMode == CameraMode.CLOSE) {
             drawMinimap(
                 players, snacks, ownId, displayRadius, density,
-                textMeasurer
+                textMeasurer, arenaForm
             )
             drawEdgeArrows(
                 players, view, ownId, time, density, textMeasurer
@@ -2641,11 +2684,17 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMinimap(
     ownId: Int,
     baseRadius: Double,
     density: Float,
-    textMeasurer: TextMeasurer
+    textMeasurer: TextMeasurer,
+    arenaForm: ArenaForm = ArenaForm.DEFAULT
 ) {
     val mapHeight = (min(size.width, size.height) * 0.30f)
         .coerceIn(84f * density, 150f * density)
-    val mapSize = mapHeight * 2f / 3f
+    // Round arena gets a square minimap, rectangular keeps 2:3.
+    val mapSize = if (arenaForm == ArenaForm.ROUND) {
+        mapHeight
+    } else {
+        mapHeight * 2f / 3f
+    }
     val origin = Offset(10f * density, 10f * density)
     val corner = CornerRadius(14f * density, 14f * density)
     drawRoundRect(
@@ -2661,16 +2710,27 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMinimap(
         cornerRadius = corner,
         style = Stroke(width = 2f)
     )
-    // Arena-Rechteck in der Minimap.
-    drawRoundRect(
-        color = Color(0xFFB8E4C0).copy(alpha = 0.30f),
-        topLeft = origin,
-        size = Size(mapSize, mapHeight),
-        cornerRadius = corner
-    )
+    // Arena form in the minimap.
+    if (arenaForm == ArenaForm.ROUND) {
+        drawCircle(
+            color = Color(0xFFB8E4C0).copy(alpha = 0.30f),
+            radius = mapSize / 2f,
+            center = Offset(
+                origin.x + mapSize / 2f,
+                origin.y + mapHeight / 2f
+            )
+        )
+    } else {
+        drawRoundRect(
+            color = Color(0xFFB8E4C0).copy(alpha = 0.30f),
+            topLeft = origin,
+            size = Size(mapSize, mapHeight),
+            cornerRadius = corner
+        )
+    }
     fun mapPx(world: Vec2): Offset {
         val fraction = CameraLogic.minimapFraction(
-            world, baseRadius
+            world, baseRadius, arenaForm
         )
         return Offset(
             origin.x + (fraction.x * mapSize).toFloat(),

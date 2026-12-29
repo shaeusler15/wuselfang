@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.github.shaeusler15.wuselfang.core.Accessory
+import com.github.shaeusler15.wuselfang.core.ArenaForm
 import com.github.shaeusler15.wuselfang.core.ArenaShape
 import com.github.shaeusler15.wuselfang.core.Balance
 import com.github.shaeusler15.wuselfang.core.CameraLogic
@@ -71,6 +72,7 @@ fun ThreeDArenaCanvas(
     baseFieldRadius: Double,
     ownId: Int,
     time: Double,
+    arenaForm: ArenaForm = ArenaForm.DEFAULT,
     modifier: Modifier = Modifier,
     /** Feld-Touch (feste Steuerung) wie in 2D, Bildschirm-Vektor. */
     onTouchInput: (Vec2) -> Unit = {},
@@ -210,21 +212,21 @@ fun ThreeDArenaCanvas(
         // Boden: Basis-Scheibe (dunkler bei Schrumpfen) +
         // Spielfeld-Scheibe + Ringe.
         drawGroundDisc(
-            camera, baseFieldRadius, Color(0xFF7FBF6E)
+            camera, baseFieldRadius, Color(0xFF7FBF6E), arenaForm
         )
         if (fieldRadius < baseFieldRadius - 0.5) {
             drawGroundDisc(
-                camera, fieldRadius, Color(0xFF9BD97E)
+                camera, fieldRadius, Color(0xFF9BD97E), arenaForm
             )
         }
         for (ring in listOf(0.72, 0.45, 0.2)) {
             drawGroundRing(
                 camera, baseFieldRadius * ring,
-                Color.White.copy(alpha = 0.18f), 2f
+                Color.White.copy(alpha = 0.18f), 2f, arenaForm
             )
         }
         drawGroundRing(
-            camera, fieldRadius, Color.White, 5f
+            camera, fieldRadius, Color.White, 5f, arenaForm
         )
 
         // Alle Objekte tiefensortiert (Maler-Algorithmus).
@@ -276,7 +278,7 @@ fun ThreeDArenaCanvas(
         )
         drawMinimap(
             players, snacks, ownId, baseFieldRadius, density,
-            textMeasurer
+            textMeasurer, arenaForm
         )
         drawEdgeArrows(
             players, view, ownId, time, density, textMeasurer
@@ -287,17 +289,25 @@ fun ThreeDArenaCanvas(
 private fun DrawScope.groundPolygon(
     camera: ThreeDCamera,
     radius: Double,
+    arenaForm: ArenaForm = ArenaForm.DEFAULT,
     segments: Int = 56
 ): Path {
     val path = Path()
     var started = false
-    // Rechteck-Umriss (v0.18.5) statt Scheibe.
-    val hw = ArenaShape.halfWidth(radius)
-    val hh = ArenaShape.halfHeight(radius)
-    val corners = listOf(
-        Vec2(-hw, -hh), Vec2(hw, -hh),
-        Vec2(hw, hh), Vec2(-hw, hh), Vec2(-hw, -hh)
-    )
+    // Outline follows the chosen arena form (v0.21.0).
+    val hw = ArenaShape.halfWidth(radius, arenaForm)
+    val hh = ArenaShape.halfHeight(radius, arenaForm)
+    val corners = if (arenaForm == ArenaForm.ROUND) {
+        (0..segments).map { step ->
+            val angle = step * 2.0 * Math.PI / segments
+            Vec2(cos(angle) * hw, sin(angle) * hh)
+        }
+    } else {
+        listOf(
+            Vec2(-hw, -hh), Vec2(hw, -hh),
+            Vec2(hw, hh), Vec2(-hw, hh), Vec2(-hw, -hh)
+        )
+    }
     for (corner in corners) {
         val point = camera.project(
             Vec3(corner.x, corner.y, 0.0)
@@ -320,19 +330,21 @@ private fun DrawScope.groundPolygon(
 private fun DrawScope.drawGroundDisc(
     camera: ThreeDCamera,
     radius: Double,
-    color: Color
+    color: Color,
+    arenaForm: ArenaForm = ArenaForm.DEFAULT
 ) {
-    drawPath(groundPolygon(camera, radius), color)
+    drawPath(groundPolygon(camera, radius, arenaForm), color)
 }
 
 private fun DrawScope.drawGroundRing(
     camera: ThreeDCamera,
     radius: Double,
     color: Color,
-    width: Float
+    width: Float,
+    arenaForm: ArenaForm = ArenaForm.DEFAULT
 ) {
     drawPath(
-        groundPolygon(camera, radius), color,
+        groundPolygon(camera, radius, arenaForm), color,
         style = Stroke(width = width)
     )
 }

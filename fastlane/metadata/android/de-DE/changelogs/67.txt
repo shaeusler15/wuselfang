@@ -1,0 +1,1 @@
+Schließen-Knopf im Spiel repariert. Joystick: Am Rand gibt es jetzt bei jeder Empfindlichkeit volle Geschwindigkeit. Arena-Form wählbar: eckig wie jetzt oder rund wie früher, in den Spiel-Einstellungen und der Host-Lobby, für alle Mitspieler gleich.

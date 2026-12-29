@@ -1374,6 +1374,18 @@ private fun GameSettingsScreen(
             }
 
             SettingsGroup(
+                icon = "🏟️", title = "Arena",
+                subtitle = stored.arenaForm.displayName
+            ) {
+                ArenaFormPicker(
+                    selected = stored.arenaForm,
+                    onSelect = {
+                        onChange(stored.copy(arenaForm = it))
+                    }
+                )
+            }
+
+            SettingsGroup(
                 icon = "🎁", title = "Extras",
                 subtitle = if (stored.modifiers.anyEnabled) {
                     stored.modifiers.emojiSummary()

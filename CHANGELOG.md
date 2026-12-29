@@ -6,6 +6,39 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.21.0] – 2026-12-29
+
+### Behoben
+
+- Schließen-Knopf (✕) im Spiel funktioniert wieder: Die
+  Kopfzeile lag im Hochformat unter der
+  Floating-Joystick-Ebene, die den Tipp abfing, bevor der
+  Knopf klicken konnte. Kopfzeile liegt jetzt wie im
+  Querformat über der Steuer-Ebene; die Journey-Testreise
+  tippt den Knopf jetzt echt per Touch statt per
+  Semantics-Klick (der den Fehler verdeckt hatte).
+- Joystick-Empfindlichkeit: Am sichtbaren Joystick-Rand
+  gibt es jetzt bei jeder Empfindlichkeit volle
+  Geschwindigkeit. Vorher wurde die Auslenkung mit der
+  Empfindlichkeit multipliziert, bei niedriger
+  Empfindlichkeit waren am Rand nur ca. 44 % Tempo
+  erreichbar. Empfindlichkeit ändert jetzt nur noch
+  Kurve/Reichweite (hoch = Vollgas vor dem Rand,
+  niedrig = feiner in der Mitte, Vollgas am Rand),
+  nie die Höchstgeschwindigkeit.
+
+### Hinzugefügt
+
+- Arena-Form wählbar in den Spiel-Einstellungen und in
+  der Host-Lobby: Eckig ▭ (wie jetzt, füllt den
+  Bildschirm) oder Rund ⭕ (wie früher, ein Kreis).
+  Auswahl bleibt gespeichert, der Host gibt sie an alle
+  Mitspieler weiter (Lobby, Start, Snapshot; alte
+  Versionen sehen weiter eckig). Simulation, Platzierung
+  (Insel/Hindernisse/Power-ups/Naschen), Bots, Kameras
+  (Totale/Nah dran/3D), Schrumpf-Rand und Minimap
+  folgen der gewählten Form.
+
 ## [0.20.0] – 2026-12-26
 
 ### Hinzugefügt

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -21,8 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -111,25 +117,23 @@ fun GameLayout(
         ).dp
 
         if (!landscape) {
+            // Close-button fix (v0.21.0): the header used to sit
+            // under the full-screen floating joystick layer,
+            // whose awaitFirstDown consumed the tap before the
+            // close/camera buttons underneath could click.
+            // The header is now drawn after (above) that layer,
+            // like in landscape; a measured spacer keeps the
+            // arena below it. Non-button header areas have no
+            // pointer input, so steering still passes through.
+            val density = LocalDensity.current
+            var headerHeight by remember {
+                mutableStateOf(96.dp)
+            }
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    GameHeader(
-                        hud = hud,
-                        pills = pills,
-                        hintText = hintText,
-                        hintAlert = hintAlert,
-                        parentTimerText = parentTimerText,
-                        parentTimerAlert = parentTimerAlert,
-                        compact = compact,
-                        cameraMode = cameraMode,
-                        onToggleCamera = onToggleCamera,
-                        threeDControlMode = threeDControlMode,
-                        onCycleThreeDControl =
-                            onCycleThreeDControl,
-                        exitLabel = exitLabel,
-                        onExit = onExit,
-                        modifier = Modifier.padding(
-                            start = 8.dp, end = 8.dp, top = 4.dp
+                    Spacer(
+                        modifier = Modifier.height(
+                            headerHeight + 4.dp
                         )
                     )
                     // Arena direkt unter der Kopfzeile, fast
@@ -202,6 +206,32 @@ fun GameLayout(
                         )
                     }
                 }
+                GameHeader(
+                    hud = hud,
+                    pills = pills,
+                    hintText = hintText,
+                    hintAlert = hintAlert,
+                    parentTimerText = parentTimerText,
+                    parentTimerAlert = parentTimerAlert,
+                    compact = compact,
+                    cameraMode = cameraMode,
+                    onToggleCamera = onToggleCamera,
+                    threeDControlMode = threeDControlMode,
+                    onCycleThreeDControl =
+                        onCycleThreeDControl,
+                    exitLabel = exitLabel,
+                    onExit = onExit,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(
+                            start = 8.dp, end = 8.dp, top = 4.dp
+                        )
+                        .onSizeChanged { size ->
+                            headerHeight = with(density) {
+                                size.height.toDp()
+                            }
+                        }
+                )
             }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {

@@ -867,6 +867,13 @@ private fun WuselfangApp() {
                         stored = newStored
                         store.save(newStored)
                     },
+                    initialArenaForm = stored.arenaForm,
+                    onArenaFormChange = { form ->
+                        val newStored =
+                            stored.copy(arenaForm = form)
+                        stored = newStored
+                        store.save(newStored)
+                    },
                     canStartRound = { canStartNewRound() },
                     parentTimerText = parentTimerText,
                     parentTimerAlert = parentTimerAlert,
@@ -941,6 +948,7 @@ private fun WuselfangApp() {
                         botCount = stored.botCount,
                         mode = party?.currentMode ?: stored.gameMode,
                         modifiers = stored.modifiers,
+                        arenaForm = stored.arenaForm,
                         parentTimerText = parentTimerText,
                         parentTimerAlert = parentTimerAlert,
                         partyRound = party?.roundNumber ?: 0,

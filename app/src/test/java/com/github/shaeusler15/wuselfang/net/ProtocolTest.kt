@@ -591,4 +591,43 @@ class ProtocolTest {
         assertEquals(2, decoded.snapshot.trails[0]?.size)
         assertEquals(false, decoded.snapshot.cheatsEnabled)
     }
+
+    @Test
+    fun `Arena form syncs in lobby start and snapshot`() {
+        val round =
+            com.github.shaeusler15.wuselfang.core.ArenaForm.ROUND
+        val lobby = Protocol.Message.Lobby(
+            90, 2, emptyList(), arenaForm = round
+        )
+        assertEquals(lobby, Protocol.decode(Protocol.encode(lobby)))
+        val start = Protocol.Message.Start(
+            90, 55.0, arenaForm = round
+        )
+        assertEquals(start, Protocol.decode(Protocol.encode(start)))
+        val snap = Protocol.Message.Snap(
+            Protocol.Snapshot(
+                time = 1.0, timeLeft = 89.0, fieldRadius = 55.0,
+                players = emptyList(), arenaForm = round
+            )
+        )
+        assertEquals(snap, Protocol.decode(Protocol.encode(snap)))
+        // Old host without the field: rectangular default.
+        val oldLobby = Protocol.decode(
+            "LOBBY|90|2||1|0|0|0|31|1"
+        ) as Protocol.Message.Lobby
+        assertEquals(
+            com.github.shaeusler15.wuselfang.core.ArenaForm
+                .RECTANGULAR,
+            oldLobby.arenaForm
+        )
+        // Broken ordinal falls back instead of crashing.
+        val broken = Protocol.decode(
+            "LOBBY|90|2||1|0|0|0|31|1|99"
+        ) as Protocol.Message.Lobby
+        assertEquals(
+            com.github.shaeusler15.wuselfang.core.ArenaForm
+                .RECTANGULAR,
+            broken.arenaForm
+        )
+    }
 }

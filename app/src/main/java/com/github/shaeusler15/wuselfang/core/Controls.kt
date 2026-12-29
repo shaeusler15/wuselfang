@@ -92,10 +92,25 @@ object ControlLogic {
     const val CURVE_EXPONENT = 1.35
 
     /**
-     * Joystick-Vektor aus Daumen-Versatz (px) und Radius (px).
-     * Totzone, sanfte Beschleunigungskurve und Empfindlichkeit
-     * (höher = weniger Weg für Vollgas). Richtung bleibt erhalten,
-     * Stärke 0..1.
+     * Joystick vector from thumb offset (px) and radius (px).
+     *
+     * Sensitivity statement (v0.21.0): the intention was
+     * "higher sensitivity = less travel for full speed, lower
+     * sensitivity = more travel and finer control". The old
+     * implementation multiplied the deflection by the
+     * sensitivity before the curve, so at low sensitivity the
+     * visual edge of the joystick only reached about 44% speed
+     * (0.6 sensitivity) and full speed was unreachable, because
+     * the knob cannot travel past its visual edge. Only the
+     * fastest setting felt as expected.
+     *
+     * Fix and recommendation: keep sensitivity as a curve /
+     * reach setting, never as a speed cap. The curve value at
+     * the visual edge is normalized to exactly 1 for every
+     * sensitivity, so the edge always means full speed. High
+     * sensitivity still reaches full speed before the edge;
+     * low sensitivity stays finer in the middle and only
+     * reaches full speed at the edge.
      */
     fun joystickVector(
         dx: Double,
@@ -108,13 +123,23 @@ object ControlLogic {
             ControlSettings.MIN_SENSITIVITY.toDouble(),
             ControlSettings.MAX_SENSITIVITY.toDouble()
         )
-        val raw = hypot(dx, dy) / radiusPx * sens
-        if (raw <= DEAD_ZONE) return Vec2.ZERO
-        val scaled = ((raw - DEAD_ZONE) / (1.0 - DEAD_ZONE))
-            .coerceIn(0.0, 1.0)
-        val strength = scaled.pow(CURVE_EXPONENT)
+        fun curve(raw: Double): Double {
+            if (raw <= DEAD_ZONE) return 0.0
+            val scaled = ((raw - DEAD_ZONE) / (1.0 - DEAD_ZONE))
+                .coerceIn(0.0, 1.0)
+            return scaled.pow(CURVE_EXPONENT)
+        }
         val length = hypot(dx, dy)
         if (length == 0.0) return Vec2.ZERO
+        val deflection = length / radiusPx
+        val edgeValue = curve(sens)
+        val strength = if (edgeValue > 0.0) {
+            (curve(deflection * sens) / edgeValue)
+                .coerceIn(0.0, 1.0)
+        } else {
+            0.0
+        }
+        if (strength <= 0.0) return Vec2.ZERO
         return Vec2(dx / length * strength, dy / length * strength)
     }
 

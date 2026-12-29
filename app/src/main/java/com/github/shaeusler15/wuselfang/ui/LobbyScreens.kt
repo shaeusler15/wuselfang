@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.shaeusler15.wuselfang.core.ArenaForm
 import com.github.shaeusler15.wuselfang.core.BotSkill
 import com.github.shaeusler15.wuselfang.core.AccessibilityLogic
 import com.github.shaeusler15.wuselfang.core.NameHygiene
@@ -105,6 +106,8 @@ fun HostScreen(
     onModifiersChange: (ModifierSettings) -> Unit = {},
     initialCheatsEnabled: Boolean = true,
     onCheatsEnabledChange: (Boolean) -> Unit = {},
+    initialArenaForm: ArenaForm = ArenaForm.DEFAULT,
+    onArenaFormChange: (ArenaForm) -> Unit = {},
     /** Familienabsprache: neue Runde nur mit Restzeit. */
     canStartRound: () -> Boolean = { true },
     /** Spielzeit für die Kopfzeile, falls aktiv (v0.7.4). */
@@ -133,7 +136,8 @@ fun HostScreen(
             initialBotCount = initialBotCount,
             initialMode = initialMode,
             initialModifiers = initialModifiers,
-            initialCheatsEnabled = initialCheatsEnabled
+            initialCheatsEnabled = initialCheatsEnabled,
+            initialArenaForm = initialArenaForm
         )
     }
     val advertiser = remember { GameAdvertiser(context.applicationContext) }
@@ -217,6 +221,10 @@ fun HostScreen(
                 session.setCheatsEnabled(enabled)
                 onCheatsEnabledChange(enabled)
             },
+            onArenaForm = { form ->
+                session.setArenaForm(form)
+                onArenaFormChange(form)
+            },
             onStart = { if (canStartRound()) session.startRound() },
             startEnabled = canStartRound(),
             parentTimerText = parentTimerText,
@@ -240,6 +248,7 @@ fun HostScreen(
             mode = state.roundMode,
             partyRound = state.partyRound,
             modifiers = state.modifiers,
+            arenaForm = state.arenaForm,
             lastEffect = state.lastEffect,
             message = state.message,
             joystickSide = joystickSide,
@@ -320,6 +329,7 @@ private fun HostLobby(
     onMode: (GameModeType) -> Unit,
     onModifiers: (ModifierSettings) -> Unit,
     onCheatsEnabled: (Boolean) -> Unit = {},
+    onArenaForm: (ArenaForm) -> Unit = {},
     onStart: () -> Unit,
     startEnabled: Boolean = true,
     parentTimerText: String? = null,
@@ -569,11 +579,12 @@ private fun HostLobby(
                             } else {
                                 ""
                             }) +
-                            if (state.cheatsEnabled) {
+                            (if (state.cheatsEnabled) {
                                 " · Cheats 🕹️"
                             } else {
                                 " · Cheats aus"
-                            },
+                            }) +
+                            " · Arena ${state.arenaForm.displayName}",
                         fontSize = 14.sp,
                         color = Color(0xFF6B5B4A),
                         maxLines = 1,
@@ -592,6 +603,12 @@ private fun HostLobby(
             if (settingsOpen) {
                 Text("Spielmodus 🎮", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
                 ModePicker(selected = state.mode, onSelect = onMode)
+
+                Text("Arena 🏟️", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
+                ArenaFormPicker(
+                    selected = state.arenaForm,
+                    onSelect = onArenaForm
+                )
 
                 Text("Extras 🎁", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = GREEN_DARK)
                 Text(
@@ -839,6 +856,7 @@ fun JoinScreen(
             mode = state.roundMode,
             partyRound = state.partyRound,
             modifiers = state.modifiers,
+            arenaForm = state.arenaForm,
             lastEffect = state.lastEffect,
             message = null,
             joystickSide = joystickSide,
@@ -1135,11 +1153,12 @@ private fun ClientLobby(
                 Spacer(modifier = Modifier.height(8.dp))
                 ModifierSummary(modifiers = state.modifiers)
                 Text(
-                    if (state.cheatsEnabled) {
+                    (if (state.cheatsEnabled) {
                         "Cheats: an 🕹️"
                     } else {
                         "Cheats: aus"
-                    },
+                    }) +
+                        " · Arena: ${state.arenaForm.displayName}",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = INK
@@ -1323,6 +1342,7 @@ private fun NetGameView(
     partyRound: Int = 0,
     /** Modifier der laufenden Runde (Snapshot ist die Wahrheit). */
     modifiers: ModifierSettings = ModifierSettings.NONE,
+    arenaForm: ArenaForm = ArenaForm.DEFAULT,
     lastEffect: NetEffectEvent? = null,
     message: String?,
     joystickSide: JoystickSide,
@@ -1799,6 +1819,7 @@ private fun NetGameView(
         baseFieldRadius = snap?.baseFieldRadius
             ?.takeIf { it > 0.0 } ?: snap?.fieldRadius ?: 55.0,
         modifiers = snap?.modifiers ?: modifiers,
+        arenaForm = snap?.arenaForm ?: arenaForm,
         safeIsland = snap?.safeIsland,
         obstacles = snap?.obstacles ?: emptyList(),
         powerUp = snap?.powerUp?.let { star ->
