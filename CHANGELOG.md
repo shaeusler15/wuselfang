@@ -6,6 +6,17 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.21.3] – 2026-12-29
+
+### Fixed
+
+- Corrected the arena-form protocol test expectation:
+  start and snapshot now explicitly use
+  `baseFieldRadius = 55.0`, matching the value decoded
+  from the wire instead of relying on the `0.0` default
+  (snapshot decoding falls back to the current field
+  radius when no positive base radius is sent).
+
 ## [0.21.2] – 2026-12-29
 
 ### Fixed

@@ -601,13 +601,14 @@ class ProtocolTest {
         )
         assertEquals(lobby, Protocol.decode(Protocol.encode(lobby)))
         val start = Protocol.Message.Start(
-            90, 55.0, arenaForm = round
+            90, 55.0, baseFieldRadius = 55.0, arenaForm = round
         )
         assertEquals(start, Protocol.decode(Protocol.encode(start)))
         val snap = Protocol.Message.Snap(
             Protocol.Snapshot(
                 time = 1.0, timeLeft = 89.0, fieldRadius = 55.0,
-                players = emptyList(), arenaForm = round
+                players = emptyList(), baseFieldRadius = 55.0,
+                arenaForm = round
             )
         )
         assertEquals(snap, Protocol.decode(Protocol.encode(snap)))
