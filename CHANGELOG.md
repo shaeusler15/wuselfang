@@ -6,6 +6,20 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.21.1] – 2026-12-29
+
+### Fixed
+
+- Synced the local build configuration with the merged
+  toolchain update (PR #6) so pushing this version does
+  not downgrade it again: Android Gradle Plugin 8.13.2,
+  Kotlin/Compose plugin 2.5.0, core-ktx 1.17.0,
+  compileSdk 36 (targetSdk stays 35), Gradle 8.14.3 in
+  CI. Migrated `jvmTarget` from the deprecated
+  `kotlinOptions` block to the typed
+  `kotlin.compilerOptions` DSL. Includes all 0.21.0
+  changes below.
+
 ## [0.21.0] – 2026-12-29
 
 ### Behoben

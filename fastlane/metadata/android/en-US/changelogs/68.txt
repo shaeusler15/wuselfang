@@ -1,0 +1,1 @@
+Same as 0.21.0, plus build configuration synced to the current toolchain (AGP 8.13.2, Kotlin 2.5.0) so nothing is downgraded.
