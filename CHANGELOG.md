@@ -6,6 +6,24 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.23.0] – 2026-12-30
+
+### Added
+
+- Seasonal atmosphere in the children's room: the
+  window now shows simulated weather for the season
+  and time of day (snow in winter, rain in autumn,
+  sun in summer, moon and stars at night, dawn and
+  dusk glow), cute birds visit in spring and summer,
+  falling leaves in autumn and blossom petals in
+  spring. At Christmas (1–26 Dec) string lights, a
+  wreath and gifts appear; around Easter an egg
+  garland, painted eggs and a little bunny. No
+  internet or weather service - the weather is a
+  gentle simulation from the calendar day. Respects
+  reduced motion and animations off (calm still
+  picture).
+
 ## [0.22.0] – 2026-12-29
 
 ### Added

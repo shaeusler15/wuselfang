@@ -29,6 +29,10 @@ import com.github.shaeusler15.wuselfang.core.BackgroundTheme
 import com.github.shaeusler15.wuselfang.core.RoomKind
 import com.github.shaeusler15.wuselfang.core.RoomAssetCamera
 import com.github.shaeusler15.wuselfang.core.RoomParallax
+import com.github.shaeusler15.wuselfang.core.SeasonalAtmosphere
+import com.github.shaeusler15.wuselfang.core.SeasonalAtmosphereLogic
+import androidx.compose.ui.geometry.Rect
+import java.util.Calendar
 import com.github.shaeusler15.wuselfang.R
 import kotlin.math.PI
 import kotlin.math.sin
@@ -74,6 +78,9 @@ fun AppBackground(
         )
     }
     var timeSec by remember { mutableFloatStateOf(0f) }
+    // Seasonal window atmosphere (v0.23.0): simulated
+    // from the local date/time, no internet needed.
+    val atmosphere = remember { currentSeasonalAtmosphere() }
     val animate = settings.animated && !reduced &&
         systemScale > 0f && !LocalReducedMotion.current
     LaunchedEffect(animate) {
@@ -108,7 +115,7 @@ fun AppBackground(
         Canvas(modifier = modifier) {
             val veil = if (reduced) 0.55f else 0.05f
             if (bitmap != null) {
-                drawRoomAsset(bitmap, position, veil)
+                drawRoomAsset(bitmap, position, veil, atmosphere, timeSec)
             } else {
                 RoomKind.entries.forEachIndexed { index, kind ->
                     val offset = RoomParallax.roomOffsetPx(
@@ -120,6 +127,19 @@ fun AppBackground(
                         }
                     }
                 }
+                // Canvas fallback window (cozy corner).
+                val offset = RoomParallax.roomOffsetPx(
+                    0, position, size.width
+                )
+                drawSeasonalAtmosphere(
+                    atmosphere, timeSec,
+                    Rect(
+                        offset + size.width * 0.065f,
+                        size.height * 0.135f,
+                        offset + size.width * 0.375f,
+                        size.height * 0.445f
+                    )
+                )
             }
         }
         return
@@ -157,7 +177,9 @@ private fun rememberRoomBitmap(): ImageBitmap? {
 private fun DrawScope.drawRoomAsset(
     bitmap: ImageBitmap,
     pagePosition: Float,
-    veilAlpha: Float
+    veilAlpha: Float,
+    atmosphere: SeasonalAtmosphere? = null,
+    timeSec: Float = 0f
 ) {
     if (size.width <= 0f || size.height <= 0f) return
     val crop = RoomAssetCamera.cropForPage(
@@ -180,12 +202,39 @@ private fun DrawScope.drawRoomAsset(
             size.height.toInt().coerceAtLeast(1)
         )
     )
+    if (atmosphere != null) {
+        // Map the panorama window glass into screen space
+        // through the same crop, so weather/birds/decor
+        // sit exactly in the window while panning.
+        val windowRect = Rect(
+            left = (PANORAMA_WINDOW.left - crop.left) /
+                crop.width * size.width,
+            top = (PANORAMA_WINDOW.top - crop.top) /
+                crop.height * size.height,
+            right = (PANORAMA_WINDOW.right - crop.left) /
+                crop.width * size.width,
+            bottom = (PANORAMA_WINDOW.bottom - crop.top) /
+                crop.height * size.height
+        )
+        drawSeasonalAtmosphere(atmosphere, timeSec, windowRect)
+    }
     if (veilAlpha > 0f) {
         drawRect(
             color = Color(0xFFFFF9EC).copy(alpha = veilAlpha),
             size = size
         )
     }
+}
+
+/** Current local date/time as seasonal atmosphere. */
+private fun currentSeasonalAtmosphere(): SeasonalAtmosphere {
+    val now = Calendar.getInstance()
+    return SeasonalAtmosphereLogic.forDateTime(
+        year = now.get(Calendar.YEAR),
+        month = now.get(Calendar.MONTH) + 1,
+        day = now.get(Calendar.DAY_OF_MONTH),
+        hour = now.get(Calendar.HOUR_OF_DAY)
+    )
 }
 
 /** Kleine Vorschau eines Themas für die Auswahl-Chips. */
@@ -202,7 +251,11 @@ fun BackgroundPreview(
     Canvas(modifier = modifier) {
         if (theme == BackgroundTheme.ROOMS) {
             if (bitmap != null) {
-                drawRoomAsset(bitmap, pagePosition = 0f, veilAlpha = 0f)
+                drawRoomAsset(
+                    bitmap, pagePosition = 0f, veilAlpha = 0f,
+                    atmosphere = currentSeasonalAtmosphere(),
+                    timeSec = 14f
+                )
             } else {
                 drawRoom(RoomKind.STAGE, timeSec = 14f, veilAlpha = 0f)
             }
