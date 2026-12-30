@@ -160,13 +160,17 @@ Auf dem Podium bekommt **jeder** einen freundlichen Titel –
 vom Fang-Profi bis zum Gute-Laune-Wusel. Im Album steht auch
 **Unsere Woche**: Runden, Fänge und Beiträge der Familie,
 freundlich statt harter Rangliste. Und der Hintergrund ist
-wählbar: 🌅 Sonnenuntergang, 🏔️ Berge, 🏜️ Wüste, 🌿 Wiese oder
-🏠 Räume – dann ist der Hintergrund EIN gemütliches
-Kinderzimmer als Panorama (Bett/Fenster, Schrank/Spiegel,
-Bücherregal, Spielkonsole) und die Tabs fahren als ruhiger
-Parallax-Schwenk durch die Bereiche desselben Raums; die
-Karten sind leicht transparent, damit der Raum durchscheint,
-bleiben aber immer gut lesbar. Leicht animiert (Einstellungen → Hintergrund,
+wählbar als Raum-Variante für die Zielgruppe: 🧸 Kinderzimmer
+(Panorama, die Tabs fahren als ruhiger Parallax-Schwenk durch
+Bett/Fenster, Schrank/Spiegel, Bücherregal und Spielkonsole),
+🎸 Jugendzimmer Jungs, 🌸 Jugendzimmer Mädchen, 🛋️ Wohnzimmer,
+🧶 Großeltern, 🎮 Gamer-Zimmer, 🌿 Naturzimmer, 🍼 Babyzimmer
+oder 😎 Cool & neutral. Jedes Zimmer hat ein echtes Fenster
+mit Wetter nach Jahreszeit und Tageszeit, Vögeln im Frühling
+und Sommer, Weihnachts- und Osterdeko – inklusive Glasscheibe
+mit Spiegelung, beschlagenen Ecken, Frost und Regentropfen.
+Die Karten sind leicht transparent, damit der Raum
+durchscheint, bleiben aber immer gut lesbar. Leicht animiert (Einstellungen → Hintergrund,
 Animation dort auch abschaltbar; im Spiel bleibt er ruhig, damit
 die Arena im Fokus steht).
 

@@ -557,6 +557,42 @@ Modi bis zum Podium als Journey.
   Rundenende die App verlässt (Identität in der
   Rangliste eingefroren, Protokoll rückwärtskompatibel).
 
+### Raum-Varianten, Glasfenster, Release-Log (v0.24.0, Simon 2026-12-30)
+
+- Release-Log in der App: Optionen → „Was ist neu?“,
+  jede Version mit Datum, Titel und lesbaren Highlights,
+  neueste zuerst und offen, ältere aufklappbar
+  (`core/ReleaseLog.kt`, Test: neuester Eintrag ist die
+  laufende Version). Jede neue Version trägt einen
+  Eintrag oben ein.
+- Landschafts-Hintergründe (Sonnenuntergang/Berge/Wüste/
+  Wiese) entfernt. Hintergrund ist immer eine
+  Raum-Variante je Zielgruppe: Kinderzimmer (Panorama),
+  Jugendzimmer Jungs, Jugendzimmer Mädchen, Wohnzimmer
+  (Erwachsene), Großeltern, Gamer-Zimmer, Naturzimmer,
+  Babyzimmer, Cool & neutral. Canvas-Räume mit Fenster,
+  Vorhängen, Möbeln, weichen Schatten und Tab-Akzent
+  (`ui/RoomVariants.kt`), Auswahl als 3er-Gitter mit
+  Vorschau in den Optionen. Migration gespeicherter
+  Werte: ROOMS→Kinderzimmer, SUNSET→Wohnzimmer,
+  MOUNTAINS→Cool & neutral, DESERT→Großeltern,
+  MEADOW→Naturzimmer, unbekannt→Kinderzimmer.
+- Fenster ist eine echte Glasscheibe (Simons Kritik:
+  zu digital/stumpf, keine Scheibe sichtbar):
+  diagonale Reflexionsbänder, Glanzstreifen, innerer
+  Kantenschatten, Rahmen mit Tiefe und Messinggriff,
+  Fensterbank mit Schatten und Schnee im Winter,
+  warmes Licht, das in den Raum fällt, Kondenswasser
+  mit Tropfen und Wischbogen bei Kälte, Frostfarn im
+  Winter, Regentropfen mit Rinnsalen auf der Scheibe,
+  nachts spiegelt sich der warme Raum. Draußen
+  geschichtet und niedlicher: ferne Hügel, schattierte
+  Wolken, Sonnenstrahlen, Mondkrater, Baum mit
+  geschichtetem Laub (Blüten/Äpfel/goldene Blätter/
+  Schneekappen), Vögel mit Federhaube, Flügelbögen,
+  Augenglanz, Füßen und Schatten. Glas-Logik rein und
+  getestet (`core/WindowGlass.kt`).
+
 ### Räume + Transparenz + Multiplayer-Audit (v0.14.0, Simon 2026-12-25)
 
 - Alle Flächen im Menü leicht transparent (Karten,

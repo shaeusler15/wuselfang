@@ -1,40 +1,54 @@
 package com.github.shaeusler15.wuselfang.core
 
 /**
- * Wählbare animierte Hintergründe (v0.7.5, Simons
- * Entscheidung „Alle vier Hintergründe wählbar bauen“):
- * per Canvas gezeichnet, keine Bilddateien. Reine Logik
- * für Tests; gezeichnet wird in ui/AppBackground.kt.
+ * Selectable room backgrounds (v0.24.0, Simon): the old
+ * landscape themes (sunset, mountains, desert, meadow)
+ * are gone. Every background is now a cozy room variant
+ * for a target group, each with a real window showing
+ * the seasonal atmosphere. The children's room keeps
+ * Simon's approved panorama picture; the other rooms are
+ * drawn on canvas (ui/RoomVariants.kt), no foreign
+ * assets. Pure logic for tests; drawing lives in ui/.
  */
 enum class BackgroundTheme(val emoji: String, val label: String) {
-    SUNSET("🌅", "Sonnenuntergang"),
-    MOUNTAINS("🏔️", "Berge"),
-    DESERT("🏜️", "Wüste"),
-    MEADOW("🌿", "Wiese"),
-
-    /**
-     * Räume (v0.14.0, Simons Wunsch nach den Magic-Sort-
-     * Screenshots): Jede Menüseite ist ein eigener Raum,
-     * beim Durchschalten der Tabs betritt man ihn und der
-     * Hintergrund wechselt sanft mit (siehe [RoomKind]).
-     * Eigene Canvas-Zeichnung, keine fremden Assets.
-     */
-    ROOMS("🏠", "Räume");
+    CHILDREN("🧸", "Kinderzimmer"),
+    TEEN_BOY("🎸", "Jugendzimmer Jungs"),
+    TEEN_GIRL("🌸", "Jugendzimmer Mädchen"),
+    ADULTS("🛋️", "Wohnzimmer"),
+    GRANDPARENTS("🧶", "Großeltern"),
+    GAMER("🎮", "Gamer-Zimmer"),
+    NATURE("🌿", "Naturzimmer"),
+    BABY("🍼", "Babyzimmer"),
+    COOL("😎", "Cool & neutral");
 
     companion object {
-        /** Standard ist der Sonnenuntergang. */
-        val DEFAULT = SUNSET
+        /** Default is the children's room panorama. */
+        val DEFAULT = CHILDREN
 
-        /** Unbekannter/fehlender Wert fällt auf den Standard. */
+        /**
+         * Stored value to theme, including the v0.24.0
+         * migration: the removed landscape themes land in
+         * the closest room variant instead of resetting,
+         * and the old ROOMS choice becomes the children's
+         * room it always showed.
+         */
         fun fromStored(name: String?): BackgroundTheme =
-            entries.firstOrNull { it.name == name } ?: DEFAULT
+            when (name) {
+                "ROOMS" -> CHILDREN
+                "SUNSET" -> ADULTS
+                "MOUNTAINS" -> COOL
+                "DESERT" -> GRANDPARENTS
+                "MEADOW" -> NATURE
+                else -> entries.firstOrNull { it.name == name }
+                    ?: DEFAULT
+            }
     }
 }
 
 /**
- * Hintergrund-Auswahl plus Animations-Schalter (Default an).
- * Animation läuft nur im Vordergrund und wird im Spiel
- * stark reduziert (Arena bleibt Fokus).
+ * Background choice plus animation switch (default on).
+ * Animation only runs in the foreground and is strongly
+ * reduced in game (the arena stays the focus).
  */
 data class BackgroundSettings(
     val theme: BackgroundTheme = BackgroundTheme.DEFAULT,

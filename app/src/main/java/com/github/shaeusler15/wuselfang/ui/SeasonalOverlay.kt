@@ -13,21 +13,26 @@ import com.github.shaeusler15.wuselfang.core.DayPart
 import com.github.shaeusler15.wuselfang.core.Season
 import com.github.shaeusler15.wuselfang.core.SeasonalAtmosphere
 import com.github.shaeusler15.wuselfang.core.SeasonalHoliday
+import com.github.shaeusler15.wuselfang.core.WindowGlassLogic
 import com.github.shaeusler15.wuselfang.core.WindowWeather
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Seasonal atmosphere overlay for the children's room
- * panorama (v0.23.0): weather and time of day outside
- * the window, cute birds in spring/summer, Christmas
- * lights / Easter eggs in season. Everything is drawn
- * with soft alpha over the panorama, subtle and cozy,
- * and it follows the same clock as the background:
- * when animations or reduced motion are off, timeSec
- * stays still and the scene is a calm still picture.
- * Date logic: core/SeasonalAtmosphere.kt.
+ * Seasonal atmosphere overlay for every room variant
+ * (v0.23.0, glass pane v0.24.0 after Simon found the
+ * effect too digital and blunt and missed the pane):
+ * weather and time of day outside a real glass window
+ * with reflections, condensation, frost ferns and
+ * raindrops on the glass, warm light spilling over the
+ * sill, cute detailed birds in spring/summer, and
+ * Christmas lights / Easter eggs in season. Soft,
+ * layered and cozy instead of flat shapes; it follows
+ * the background clock, so with animations or reduced
+ * motion off the scene is a calm still picture.
+ * Date logic: core/SeasonalAtmosphere.kt, glass state:
+ * core/WindowGlass.kt.
  */
 
 /** Window glass area in panorama image fractions. */
@@ -54,6 +59,7 @@ internal fun DrawScope.drawSeasonalAtmosphere(
         windowRect.bottom > 0f && windowRect.top < size.height
     ) {
         drawWindowScene(atmosphere, timeSec, windowRect)
+        drawLightSpill(atmosphere, windowRect)
         drawWindowSillDecoration(atmosphere, timeSec, windowRect)
     }
     when (atmosphere.holiday) {
@@ -109,6 +115,30 @@ private fun DrawScope.drawWindowScene(
             Season.AUTUMN -> Color(0xFFE8A15C)
             Season.WINTER -> Color(0xFFF7FBFF)
         }
+        // Distant soft hills for depth, hazier than the
+        // near ground.
+        val farHill = Path().apply {
+            moveTo(rect.left, rect.bottom)
+            lineTo(rect.left, rect.bottom - rect.height * 0.34f)
+            quadraticBezierTo(
+                rect.left + rect.width * 0.35f,
+                rect.bottom - rect.height * 0.46f,
+                rect.center.x,
+                rect.bottom - rect.height * 0.36f
+            )
+            quadraticBezierTo(
+                rect.left + rect.width * 0.78f,
+                rect.bottom - rect.height * 0.27f,
+                rect.right,
+                rect.bottom - rect.height * 0.38f
+            )
+            lineTo(rect.right, rect.bottom)
+            close()
+        }
+        drawPath(
+            farHill,
+            color = ground.copy(alpha = 0.35f)
+        )
         val groundTop = rect.bottom - rect.height * 0.20f
         val hill = Path().apply {
             moveTo(rect.left, rect.bottom)
@@ -133,7 +163,7 @@ private fun DrawScope.drawWindowScene(
                 atmosphere.weather == WindowWeather.CLEAR ||
                 atmosphere.weather == WindowWeather.CLOUDY
             ) {
-                drawWindowSun(rect)
+                drawWindowSun(timeSec, rect)
             }
         }
         if (atmosphere.weather == WindowWeather.CLOUDY ||
@@ -162,32 +192,512 @@ private fun DrawScope.drawWindowScene(
         if (atmosphere.birds) {
             drawCuteBirds(timeSec, rect)
         }
-        // Soft glass sheen so it still reads as a window.
-        drawRect(
-            brush = Brush.linearGradient(
+        // The pane itself, over the outside scene:
+        // reflections, condensation, frost, raindrops.
+        drawGlassPane(atmosphere, timeSec, rect)
+    }
+    drawWindowFrame(atmosphere, rect)
+}
+
+/**
+ * The glass pane (v0.24.0): a slight blue-green tint,
+ * two soft diagonal reflection bands that drift almost
+ * imperceptibly, a bright specular streak, inner edge
+ * shadow so the pane sits in the frame, fogged corners
+ * with condensation droplets in the cold, frost ferns
+ * in winter, and raindrops with runnels while it rains.
+ * After dark the warm room mirrors in the glass.
+ */
+private fun DrawScope.drawGlassPane(
+    atmosphere: SeasonalAtmosphere,
+    timeSec: Float,
+    rect: Rect
+) {
+    val glass = WindowGlassLogic.forAtmosphere(atmosphere)
+    // Faint glass tint over everything outside.
+    drawRect(
+        color = Color(0xFFBFE3E8).copy(alpha = 0.10f),
+        topLeft = rect.topLeft, size = rect.size
+    )
+    // Diagonal reflection bands, soft edges, slow drift.
+    val drift = sin(timeSec * 0.05f) * rect.width * 0.03f
+    val bandAlpha = 0.16f * glass.reflection
+    for (band in 0 until 2) {
+        val offsetX = rect.left + rect.width *
+            (0.08f + band * 0.30f) + drift
+        val bandW = rect.width * (0.20f - band * 0.07f)
+        val path = Path().apply {
+            moveTo(offsetX, rect.bottom)
+            lineTo(offsetX + bandW, rect.bottom)
+            lineTo(offsetX + bandW + rect.width * 0.42f, rect.top)
+            lineTo(offsetX + rect.width * 0.42f, rect.top)
+            close()
+        }
+        drawPath(
+            path = path,
+            brush = Brush.horizontalGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.14f),
+                    Color.Transparent,
+                    Color.White.copy(alpha = bandAlpha),
                     Color.Transparent
                 ),
-                start = rect.topLeft,
-                end = Offset(rect.center.x, rect.bottom)
-            ),
-            topLeft = rect.topLeft,
-            size = rect.size
+                startX = offsetX,
+                endX = offsetX + bandW + rect.width * 0.42f
+            )
         )
     }
-    // Window cross bars back on top of the scene.
-    val bar = Color(0xFFB08968)
+    // Specular streak near the top-left corner.
+    drawLine(
+        color = Color.White.copy(
+            alpha = 0.35f * glass.reflection
+        ),
+        start = Offset(
+            rect.left + rect.width * 0.10f,
+            rect.top + rect.height * 0.30f
+        ),
+        end = Offset(
+            rect.left + rect.width * 0.34f,
+            rect.top + rect.height * 0.06f
+        ),
+        strokeWidth = (rect.width * 0.018f).coerceAtLeast(1.5f),
+        cap = androidx.compose.ui.graphics.StrokeCap.Round
+    )
+    // Warm room mirrored after dark: a soft lamp glow
+    // and its little shade silhouette in the pane.
+    if (glass.warmReflection) {
+        val lamp = Offset(
+            rect.left + rect.width * 0.78f,
+            rect.top + rect.height * 0.62f
+        )
+        drawCircle(
+            color = Color(0xFFFFC98A).copy(alpha = 0.20f),
+            radius = rect.width * 0.30f, center = lamp
+        )
+        drawCircle(
+            color = Color(0xFFFFE3B3).copy(alpha = 0.28f),
+            radius = rect.width * 0.15f, center = lamp
+        )
+        val shade = Path().apply {
+            moveTo(lamp.x - rect.width * 0.09f, lamp.y)
+            lineTo(lamp.x + rect.width * 0.09f, lamp.y)
+            lineTo(
+                lamp.x + rect.width * 0.055f,
+                lamp.y - rect.height * 0.09f
+            )
+            lineTo(
+                lamp.x - rect.width * 0.055f,
+                lamp.y - rect.height * 0.09f
+            )
+            close()
+        }
+        drawPath(
+            shade,
+            color = Color(0xFFFFF3D6).copy(alpha = 0.35f)
+        )
+    }
+    if (glass.condensation > 0f) {
+        drawCondensation(glass.condensation, rect)
+    }
+    if (glass.frost) {
+        drawFrostFerns(rect)
+    }
+    if (glass.raindrops) {
+        drawRaindropsOnGlass(timeSec, rect)
+    }
+    // Inner edge shadow: the pane sits deep in the frame.
+    val edge = rect.width * 0.05f
+    drawRect(
+        brush = Brush.horizontalGradient(
+            listOf(
+                Color(0xFF4A3826).copy(alpha = 0.22f),
+                Color.Transparent
+            ),
+            startX = rect.left, endX = rect.left + edge
+        ),
+        topLeft = rect.topLeft, size = Size(edge, rect.height)
+    )
+    drawRect(
+        brush = Brush.horizontalGradient(
+            listOf(
+                Color.Transparent,
+                Color(0xFF4A3826).copy(alpha = 0.22f)
+            ),
+            startX = rect.right - edge, endX = rect.right
+        ),
+        topLeft = Offset(rect.right - edge, rect.top),
+        size = Size(edge, rect.height)
+    )
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(
+                Color(0xFF4A3826).copy(alpha = 0.20f),
+                Color.Transparent
+            ),
+            startY = rect.top, endY = rect.top + edge
+        ),
+        topLeft = rect.topLeft, size = Size(rect.width, edge)
+    )
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(
+                Color.Transparent,
+                Color(0xFF4A3826).copy(alpha = 0.24f)
+            ),
+            startY = rect.bottom - edge, endY = rect.bottom
+        ),
+        topLeft = Offset(rect.left, rect.bottom - edge),
+        size = Size(rect.width, edge)
+    )
+}
+
+/** Fogged corners with tiny condensation droplets. */
+private fun DrawScope.drawCondensation(
+    amount: Float,
+    rect: Rect
+) {
+    val corners = listOf(
+        rect.topLeft, Offset(rect.right, rect.top),
+        Offset(rect.left, rect.bottom),
+        Offset(rect.right, rect.bottom)
+    )
+    for (corner in corners) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.42f * amount),
+                    Color.Transparent
+                ),
+                center = corner,
+                radius = rect.width * 0.55f
+            ),
+            radius = rect.width * 0.55f,
+            center = corner
+        )
+    }
+    // Droplets gather near the edges, each with a
+    // bright top-left sparkle so it reads as water.
+    for (i in 0 until 34) {
+        val edgeBias = frac(sin(i * 91.7f) * 711.3f)
+        val along = frac(sin(i * 149.3f) * 27183.1f)
+        val nearLeft = i % 2 == 0
+        val x = if (nearLeft) {
+            rect.left + edgeBias * edgeBias * rect.width * 0.30f
+        } else {
+            rect.right - edgeBias * edgeBias * rect.width * 0.30f
+        }
+        val y = rect.top + along * rect.height
+        val r = rect.width * (0.008f + (i % 3) * 0.005f) + 0.8f
+        drawCircle(
+            color = Color.White.copy(alpha = 0.35f * amount),
+            radius = r, center = Offset(x, y)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.8f * amount),
+            radius = r * 0.35f,
+            center = Offset(x - r * 0.3f, y - r * 0.3f)
+        )
+    }
+    // One clear wiped arc, as if a finger drew in the fog.
+    drawArc(
+        color = Color.White.copy(alpha = 0.10f * amount),
+        startAngle = 200f, sweepAngle = 120f,
+        useCenter = false,
+        topLeft = Offset(
+            rect.center.x - rect.width * 0.22f,
+            rect.center.y - rect.height * 0.16f
+        ),
+        size = Size(rect.width * 0.44f, rect.height * 0.32f),
+        style = Stroke(
+            width = (rect.width * 0.05f).coerceAtLeast(3f),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    )
+}
+
+/** Frost ferns creeping in from the lower corners. */
+private fun DrawScope.drawFrostFerns(rect: Rect) {
+    val color = Color.White.copy(alpha = 0.75f)
+    val corners = listOf(
+        Offset(rect.left, rect.bottom) to 1f,
+        Offset(rect.right, rect.bottom) to -1f,
+        Offset(rect.left, rect.top) to 1f
+    )
+    for ((corner, dirX) in corners) {
+        val dirY = if (corner.y > rect.center.y) -1f else 1f
+        for (stem in 0 until 5) {
+            val angle = (0.25f + stem * 0.28f)
+            val length = rect.width * (0.34f - stem * 0.035f)
+            val end = Offset(
+                corner.x + dirX * cos(angle) * length,
+                corner.y + dirY * sin(angle) * length * 0.8f
+            )
+            drawLine(
+                color = color, start = corner, end = end,
+                strokeWidth = 1.4f,
+                cap = androidx.compose.ui.graphics
+                    .StrokeCap.Round
+            )
+            // Little side fronds along each stem.
+            for (step in 1..4) {
+                val t = step / 5f
+                val base = Offset(
+                    corner.x + (end.x - corner.x) * t,
+                    corner.y + (end.y - corner.y) * t
+                )
+                val frond = length * 0.16f * (1f - t * 0.6f)
+                for (side in -1..1 step 2) {
+                    drawLine(
+                        color = color.copy(alpha = 0.55f),
+                        start = base,
+                        end = Offset(
+                            base.x + dirX * frond * 0.7f,
+                            base.y + side * frond * 0.7f
+                        ),
+                        strokeWidth = 1f,
+                        cap = androidx.compose.ui.graphics
+                            .StrokeCap.Round
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Raindrops on the pane, some running down in trails. */
+private fun DrawScope.drawRaindropsOnGlass(
+    timeSec: Float,
+    rect: Rect
+) {
+    for (i in 0 until 30) {
+        val seedX = frac(sin(i * 149.3f) * 27183.1f)
+        val seedY = frac(sin(i * 83.9f) * 15431.7f)
+        val x = rect.left + seedX * rect.width
+        val y = rect.top + seedY * rect.height
+        val r = rect.width * (0.012f + (i % 4) * 0.006f) + 1f
+        // Soft shadow under the drop, bright sparkle on top.
+        drawCircle(
+            color = Color(0xFF5B7A8C).copy(alpha = 0.35f),
+            radius = r, center = Offset(x + r * 0.25f, y + r * 0.35f)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.45f),
+            radius = r, center = Offset(x, y)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.9f),
+            radius = r * 0.32f,
+            center = Offset(x - r * 0.3f, y - r * 0.35f)
+        )
+    }
+    // A few drops run down, leaving a fading trail.
+    for (i in 0 until 5) {
+        val seedX = frac(sin(i * 211.3f) * 9182.7f)
+        val run = frac(seedX * 3f + timeSec * 0.03f * (1 + i % 3))
+        val x = rect.left + (0.12f + seedX * 0.76f) * rect.width
+        val y = rect.top + run * rect.height * 0.92f
+        val r = rect.width * 0.02f + 1.2f
+        drawLine(
+            color = Color.White.copy(alpha = 0.30f),
+            start = Offset(x, y - rect.height * 0.14f),
+            end = Offset(x, y),
+            strokeWidth = r * 0.8f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.55f),
+            radius = r, center = Offset(x, y)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.95f),
+            radius = r * 0.32f,
+            center = Offset(x - r * 0.3f, y - r * 0.35f)
+        )
+    }
+}
+
+/**
+ * Frame with depth: outer drop shadow on the wall,
+ * wooden frame with light top edge and dark inner
+ * bevel, cross bars with highlight, and a sill with
+ * its own shadow (snow piled on it in winter).
+ */
+private fun DrawScope.drawWindowFrame(
+    atmosphere: SeasonalAtmosphere,
+    rect: Rect
+) {
+    val frameW = (rect.width * 0.07f).coerceAtLeast(3f)
+    // Drop shadow of the whole window on the wall.
+    drawRoundRect(
+        color = Color(0xFF5B4632).copy(alpha = 0.20f),
+        topLeft = Offset(
+            rect.left - frameW + rect.width * 0.02f,
+            rect.top - frameW + rect.height * 0.025f
+        ),
+        size = Size(
+            rect.width + frameW * 2f,
+            rect.height + frameW * 2f
+        ),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(frameW * 0.8f, frameW * 0.8f)
+    )
+    // Wooden frame.
+    drawRoundRect(
+        color = Color(0xFFB08968),
+        topLeft = Offset(rect.left - frameW, rect.top - frameW),
+        size = Size(
+            rect.width + frameW * 2f,
+            rect.height + frameW * 2f
+        ),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(frameW * 0.7f, frameW * 0.7f),
+        style = Stroke(width = frameW)
+    )
+    // Light catching the top and left frame edges.
+    drawLine(
+        color = Color(0xFFE8CBA8).copy(alpha = 0.9f),
+        start = Offset(rect.left - frameW, rect.top - frameW),
+        end = Offset(rect.right + frameW, rect.top - frameW),
+        strokeWidth = frameW * 0.35f
+    )
+    drawLine(
+        color = Color(0xFFE8CBA8).copy(alpha = 0.6f),
+        start = Offset(rect.left - frameW, rect.top - frameW),
+        end = Offset(rect.left - frameW, rect.bottom + frameW),
+        strokeWidth = frameW * 0.35f
+    )
+    // Cross bars with a highlight on one side.
     val barW = (rect.width * 0.045f).coerceAtLeast(2f)
+    val bar = Color(0xFFB08968)
     drawRect(
         color = bar,
         topLeft = Offset(rect.center.x - barW / 2f, rect.top),
         size = Size(barW, rect.height)
     )
     drawRect(
+        color = Color(0xFFE8CBA8).copy(alpha = 0.8f),
+        topLeft = Offset(rect.center.x - barW / 2f, rect.top),
+        size = Size(barW * 0.35f, rect.height)
+    )
+    drawRect(
         color = bar,
         topLeft = Offset(rect.left, rect.center.y - barW / 2f),
         size = Size(rect.width, barW)
+    )
+    drawRect(
+        color = Color(0xFFE8CBA8).copy(alpha = 0.8f),
+        topLeft = Offset(rect.left, rect.center.y - barW / 2f),
+        size = Size(rect.width, barW * 0.35f)
+    )
+    // Little brass handle on the right bar.
+    val handle = Offset(
+        rect.center.x + barW * 1.1f, rect.center.y
+    )
+    drawCircle(
+        color = Color(0xFF8A5A38), radius = barW * 0.55f,
+        center = handle
+    )
+    drawLine(
+        color = Color(0xFFC9A227),
+        start = handle,
+        end = handle + Offset(barW * 0.4f, barW * 1.5f),
+        strokeWidth = barW * 0.45f,
+        cap = androidx.compose.ui.graphics.StrokeCap.Round
+    )
+    // Sill: board, front edge, shadow below.
+    val sillY = rect.bottom + frameW
+    val sillH = (rect.height * 0.035f).coerceAtLeast(3f)
+    drawRect(
+        color = Color(0xFF5B4632).copy(alpha = 0.18f),
+        topLeft = Offset(
+            rect.left - frameW * 1.5f, sillY + sillH
+        ),
+        size = Size(rect.width + frameW * 3f, sillH * 0.9f)
+    )
+    drawRoundRect(
+        color = Color(0xFFC99B6A),
+        topLeft = Offset(rect.left - frameW * 1.6f, sillY),
+        size = Size(rect.width + frameW * 3.2f, sillH),
+        cornerRadius = androidx.compose.ui.geometry
+            .CornerRadius(sillH * 0.4f, sillH * 0.4f)
+    )
+    drawLine(
+        color = Color(0xFFE8CBA8).copy(alpha = 0.9f),
+        start = Offset(rect.left - frameW * 1.6f, sillY),
+        end = Offset(rect.right + frameW * 1.6f, sillY),
+        strokeWidth = sillH * 0.3f
+    )
+    // Snow piled on the sill in winter.
+    if (WindowGlassLogic.forAtmosphere(atmosphere)
+            .snowOnSill
+    ) {
+        for (i in 0 until 5) {
+            val cx = rect.left + rect.width *
+                (0.08f + i * 0.21f)
+            drawOval(
+                color = Color.White.copy(alpha = 0.95f),
+                topLeft = Offset(
+                    cx - rect.width * 0.13f,
+                    sillY - sillH * 0.75f
+                ),
+                size = Size(rect.width * 0.26f, sillH * 1.1f)
+            )
+        }
+    }
+}
+
+/**
+ * Light spilling from the window into the room: a warm
+ * trapezoid under the sill in the evening, cool daylight
+ * by day, moonlight at night. Very soft, so cards and
+ * text above stay readable.
+ */
+private fun DrawScope.drawLightSpill(
+    atmosphere: SeasonalAtmosphere,
+    rect: Rect
+) {
+    val (color, alpha) = when (atmosphere.dayPart) {
+        DayPart.DAY -> Color(0xFFFFF3C4) to 0.16f
+        DayPart.DAWN -> Color(0xFFFFD9B0) to 0.20f
+        DayPart.DUSK -> Color(0xFFFFB27D) to 0.24f
+        DayPart.NIGHT -> Color(0xFFB9CBE8) to 0.12f
+    }
+    val top = rect.bottom + rect.height * 0.04f
+    val bottom = (rect.bottom + rect.height * 0.85f)
+        .coerceAtMost(size.height)
+    if (bottom <= top) return
+    val spread = rect.width * 0.35f
+    val path = Path().apply {
+        moveTo(rect.left, top)
+        lineTo(rect.right, top)
+        lineTo(rect.right + spread, bottom)
+        lineTo(rect.left - spread, bottom)
+        close()
+    }
+    drawPath(
+        path = path,
+        brush = Brush.verticalGradient(
+            listOf(
+                color.copy(alpha = alpha),
+                Color.Transparent
+            ),
+            startY = top, endY = bottom
+        )
+    )
+    // Bright pool right under the sill.
+    drawOval(
+        brush = Brush.radialGradient(
+            listOf(
+                color.copy(alpha = alpha * 1.2f),
+                Color.Transparent
+            ),
+            center = Offset(rect.center.x, top),
+            radius = rect.width * 0.75f
+        ),
+        topLeft = Offset(
+            rect.center.x - rect.width * 0.75f,
+            top - rect.height * 0.10f
+        ),
+        size = Size(rect.width * 1.5f, rect.height * 0.42f)
     )
 }
 
@@ -198,51 +708,190 @@ private fun DrawScope.drawOutsideTree(
     val trunkX = rect.left + rect.width * 0.24f
     val baseY = rect.bottom - rect.height * 0.10f
     val treeH = rect.height * 0.42f
-    drawRect(
-        color = Color(0xFF8A5A38),
-        topLeft = Offset(trunkX - rect.width * 0.018f, baseY - treeH * 0.45f),
-        size = Size(rect.width * 0.036f, treeH * 0.45f)
+    // Soft shadow the tree casts on the ground.
+    drawOval(
+        color = Color(0xFF3E5E3A).copy(alpha = 0.20f),
+        topLeft = Offset(
+            trunkX - rect.width * 0.05f,
+            baseY - rect.height * 0.018f
+        ),
+        size = Size(rect.width * 0.34f, rect.height * 0.045f)
+    )
+    // Tapered trunk with a branch and bark shading.
+    val trunk = Path().apply {
+        moveTo(trunkX - rect.width * 0.022f, baseY)
+        lineTo(
+            trunkX - rect.width * 0.010f,
+            baseY - treeH * 0.52f
+        )
+        lineTo(
+            trunkX + rect.width * 0.010f,
+            baseY - treeH * 0.52f
+        )
+        lineTo(trunkX + rect.width * 0.022f, baseY)
+        close()
+    }
+    drawPath(trunk, color = Color(0xFF8A5A38))
+    drawLine(
+        color = Color(0xFF6E4527),
+        start = Offset(trunkX, baseY - treeH * 0.34f),
+        end = Offset(
+            trunkX + rect.width * 0.10f,
+            baseY - treeH * 0.58f
+        ),
+        strokeWidth = rect.width * 0.016f,
+        cap = androidx.compose.ui.graphics.StrokeCap.Round
     )
     val crown = when (atmosphere.season) {
         Season.SPRING -> Color(0xFFA8E063)
         Season.SUMMER -> Color(0xFF57A773)
         Season.AUTUMN -> Color(0xFFE07840)
-        Season.WINTER -> Color(0xFFDCEBF5)
+        Season.WINTER -> Color(0xFFB9D2E4)
+    }
+    val crownDark = when (atmosphere.season) {
+        Season.SPRING -> Color(0xFF7FB069)
+        Season.SUMMER -> Color(0xFF3E7C4F)
+        Season.AUTUMN -> Color(0xFFC65D3B)
+        Season.WINTER -> Color(0xFF8FB3CC)
     }
     val crownCenter = Offset(trunkX, baseY - treeH * 0.72f)
     val r = rect.width * 0.17f
-    drawCircle(crown.copy(alpha = 0.95f), r, crownCenter)
-    drawCircle(
-        crown.copy(alpha = 0.9f), r * 0.72f,
-        crownCenter + Offset(-r * 0.65f, r * 0.35f)
+    // Layered foliage clusters: dark underlayer, main
+    // crown, sunlit top - reads round instead of flat.
+    val clusters = listOf(
+        Triple(0f, 0.18f, 1.0f),
+        Triple(-0.68f, 0.42f, 0.72f),
+        Triple(0.68f, 0.42f, 0.72f),
+        Triple(-0.38f, -0.30f, 0.78f),
+        Triple(0.38f, -0.30f, 0.78f),
+        Triple(0f, -0.52f, 0.72f)
     )
+    for ((dx, dy, scale) in clusters) {
+        drawCircle(
+            crownDark.copy(alpha = 0.9f), r * scale,
+            crownCenter + Offset(r * dx, r * dy + r * 0.10f)
+        )
+    }
+    for ((dx, dy, scale) in clusters) {
+        drawCircle(
+            crown.copy(alpha = 0.95f), r * scale * 0.92f,
+            crownCenter + Offset(r * dx, r * dy)
+        )
+    }
+    // Sunlit sparkle on the upper-left foliage.
     drawCircle(
-        crown.copy(alpha = 0.9f), r * 0.72f,
-        crownCenter + Offset(r * 0.65f, r * 0.35f)
+        Color.White.copy(alpha = 0.20f), r * 0.55f,
+        crownCenter + Offset(-r * 0.35f, -r * 0.45f)
     )
-    if (atmosphere.season == Season.SPRING) {
-        // Blossom dots.
-        for (i in 0 until 7) {
-            val angle = i * 2.4f
-            drawCircle(
-                color = Color(0xFFFFC7D9),
-                radius = r * 0.14f,
-                center = crownCenter + Offset(
-                    cos(angle) * r * 0.7f, sin(angle) * r * 0.55f
+    when (atmosphere.season) {
+        Season.SPRING -> {
+            // Blossom clusters with tiny darker hearts.
+            for (i in 0 until 9) {
+                val angle = i * 2.4f
+                val center = crownCenter + Offset(
+                    cos(angle) * r * 0.78f,
+                    sin(angle) * r * 0.62f
                 )
-            )
+                drawCircle(
+                    color = Color(0xFFFFC7D9),
+                    radius = r * 0.15f, center = center
+                )
+                drawCircle(
+                    color = Color(0xFFE58BB1),
+                    radius = r * 0.06f, center = center
+                )
+            }
+        }
+        Season.SUMMER -> {
+            // Little red apples hiding in the leaves.
+            for (i in 0 until 6) {
+                val angle = i * 1.9f + 0.6f
+                val center = crownCenter + Offset(
+                    cos(angle) * r * 0.72f,
+                    sin(angle) * r * 0.58f
+                )
+                drawCircle(
+                    color = Color(0xFFE63946),
+                    radius = r * 0.10f, center = center
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.7f),
+                    radius = r * 0.035f,
+                    center = center - Offset(r * 0.03f, r * 0.03f)
+                )
+            }
+        }
+        Season.AUTUMN -> {
+            // Golden leaf clusters among the orange.
+            for (i in 0 until 8) {
+                val angle = i * 2.1f
+                drawCircle(
+                    color = Color(0xFFF2C14E).copy(alpha = 0.85f),
+                    radius = r * 0.16f,
+                    center = crownCenter + Offset(
+                        cos(angle) * r * 0.75f,
+                        sin(angle) * r * 0.60f
+                    )
+                )
+            }
+        }
+        Season.WINTER -> {
+            // Snow caps resting on top of the crown.
+            for ((dx, dy, scale) in clusters) {
+                drawOval(
+                    color = Color.White.copy(alpha = 0.95f),
+                    topLeft = crownCenter + Offset(
+                        r * dx - r * scale * 0.62f,
+                        r * dy - r * scale * 0.92f
+                    ),
+                    size = Size(
+                        r * scale * 1.24f, r * scale * 0.42f
+                    )
+                )
+            }
         }
     }
 }
 
-private fun DrawScope.drawWindowSun(rect: Rect) {
+private fun DrawScope.drawWindowSun(
+    timeSec: Float,
+    rect: Rect
+) {
     val center = Offset(
         rect.left + rect.width * 0.74f,
         rect.top + rect.height * 0.20f
     )
     val r = rect.width * 0.13f
-    drawCircle(Color(0xFFFFD93D).copy(alpha = 0.30f), r * 1.8f, center)
+    // Slowly turning soft rays and a warm halo.
+    for (i in 0 until 8) {
+        val angle = timeSec * 0.05f + i * PI.toFloat() / 4f
+        drawLine(
+            color = Color(0xFFFFD93D).copy(alpha = 0.35f),
+            start = center + Offset(
+                cos(angle) * r * 1.25f, sin(angle) * r * 1.25f
+            ),
+            end = center + Offset(
+                cos(angle) * r * 1.65f, sin(angle) * r * 1.65f
+            ),
+            strokeWidth = r * 0.16f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(
+                Color(0xFFFFE9A3).copy(alpha = 0.55f),
+                Color.Transparent
+            ),
+            center = center, radius = r * 2.4f
+        ),
+        radius = r * 2.4f, center = center
+    )
     drawCircle(Color(0xFFFFD93D), r, center)
+    drawCircle(
+        Color(0xFFFFF3C4), r * 0.72f,
+        center - Offset(r * 0.18f, r * 0.18f)
+    )
 }
 
 private fun DrawScope.drawLowSun(rect: Rect) {
@@ -251,8 +900,21 @@ private fun DrawScope.drawLowSun(rect: Rect) {
         rect.bottom - rect.height * 0.30f
     )
     val r = rect.width * 0.15f
-    drawCircle(Color(0xFFFF9E5E).copy(alpha = 0.35f), r * 1.9f, center)
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(
+                Color(0xFFFFB27D).copy(alpha = 0.55f),
+                Color.Transparent
+            ),
+            center = center, radius = r * 2.6f
+        ),
+        radius = r * 2.6f, center = center
+    )
     drawCircle(Color(0xFFFFB27D), r, center)
+    drawCircle(
+        Color(0xFFFFD9A8), r * 0.7f,
+        center - Offset(r * 0.15f, r * 0.15f)
+    )
 }
 
 private fun DrawScope.drawMoonInWindow(rect: Rect) {
@@ -267,6 +929,18 @@ private fun DrawScope.drawMoonInWindow(rect: Rect) {
         Color(0xFF26355F), r * 0.82f,
         center + Offset(r * 0.55f, -r * 0.25f)
     )
+    // Craters on the lit crescent.
+    for ((dx, dy, scale) in listOf(
+        Triple(-0.42f, -0.30f, 0.16f),
+        Triple(-0.55f, 0.18f, 0.12f),
+        Triple(-0.28f, 0.48f, 0.10f)
+    )) {
+        drawCircle(
+            color = Color(0xFFE8D98A).copy(alpha = 0.8f),
+            radius = r * scale,
+            center = center + Offset(r * dx, r * dy)
+        )
+    }
 }
 
 private fun DrawScope.drawStarsInWindow(timeSec: Float, rect: Rect) {
@@ -301,6 +975,12 @@ private fun DrawScope.drawWindowClouds(
         val cy = rect.top + rect.height * (0.14f + i * 0.13f)
         val s = rect.width * (0.16f - i * 0.02f)
         val color = shade.copy(alpha = alpha)
+        // Shaded underside first, bright lobes on top.
+        drawOval(
+            Color(0xFFA9BFD0).copy(alpha = alpha * 0.55f),
+            Offset(cx - s * 1.4f, cy - s * 0.18f),
+            Size(s * 2.8f, s * 0.8f)
+        )
         drawOval(
             color, Offset(cx - s * 1.5f, cy - s * 0.4f),
             Size(s * 3f, s * 0.85f)
@@ -420,8 +1100,34 @@ private fun DrawScope.drawCuteBirds(timeSec: Float, rect: Rect) {
             flap = sin(timeSec * 7f + i * 2f)
         )
     }
-    // One bird sitting on the sill, gently bobbing.
+    // One bird sitting on the sill, gently bobbing,
+    // with a soft shadow and tiny feet on the wood.
     val bob = sin(timeSec * 2.2f) * rect.height * 0.006f
+    drawOval(
+        color = Color(0xFF5B4632).copy(alpha = 0.20f),
+        topLeft = Offset(
+            rect.left + rect.width * 0.72f,
+            rect.bottom - rect.height * 0.012f
+        ),
+        size = Size(rect.width * 0.17f, rect.height * 0.018f)
+    )
+    for (foot in -1..1 step 2) {
+        drawLine(
+            color = Color(0xFFF29B38),
+            start = Offset(
+                rect.left + rect.width * 0.80f +
+                    foot * rect.width * 0.022f,
+                rect.bottom - rect.height * 0.018f + bob
+            ),
+            end = Offset(
+                rect.left + rect.width * 0.80f +
+                    foot * rect.width * 0.030f,
+                rect.bottom - rect.height * 0.002f
+            ),
+            strokeWidth = rect.width * 0.008f + 1f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }
     drawBird(
         center = Offset(
             rect.left + rect.width * 0.80f,
@@ -465,8 +1171,41 @@ private fun DrawScope.drawBird(
         topLeft = Offset(center.x - size * 0.42f, wingY - size * 0.22f),
         size = Size(size * 0.8f, size * 0.45f)
     )
+    // Wing feather arcs.
+    for (feather in 0 until 3) {
+        drawArc(
+            color = Color.White.copy(alpha = 0.35f),
+            startAngle = 15f, sweepAngle = 130f,
+            useCenter = false,
+            topLeft = Offset(
+                center.x - size * (0.38f - feather * 0.10f),
+                wingY - size * (0.20f - feather * 0.05f)
+            ),
+            size = Size(
+                size * (0.72f - feather * 0.14f),
+                size * 0.40f
+            ),
+            style = Stroke(width = size * 0.045f)
+        )
+    }
     // Head, eye, cheek and beak.
     val head = center + Offset(size * 0.55f, -size * 0.42f)
+    // Two little crest feathers.
+    for (crest in 0 until 2) {
+        drawLine(
+            color = color,
+            start = head + Offset(
+                -size * 0.08f + crest * size * 0.16f,
+                -size * 0.36f
+            ),
+            end = head + Offset(
+                -size * 0.20f + crest * size * 0.20f,
+                -size * 0.62f
+            ),
+            strokeWidth = size * 0.09f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }
     drawCircle(color, size * 0.42f, head)
     drawCircle(
         Color.White, size * 0.16f,
@@ -475,6 +1214,10 @@ private fun DrawScope.drawBird(
     drawCircle(
         Color(0xFF3B2F2F), size * 0.09f,
         head + Offset(size * 0.18f, -size * 0.08f)
+    )
+    drawCircle(
+        Color.White, size * 0.035f,
+        head + Offset(size * 0.21f, -size * 0.12f)
     )
     drawCircle(
         Color(0xFFFFB3C1).copy(alpha = 0.9f), size * 0.14f,

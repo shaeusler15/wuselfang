@@ -6,71 +6,114 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Wählbare Hintergründe (v0.7.5): vier Themen,
- * Sonnenuntergang als Standard, Fallback bei
- * unbekanntem gespeicherten Wert, Animation Default an.
+ * Room backgrounds (v0.24.0, Simon): nine room variants
+ * for target groups instead of the old landscapes,
+ * children's room as default, migration of stored
+ * landscape choices into the closest room, fallback for
+ * unknown values, animation default on.
  */
 class BackgroundTest {
 
     @Test
-    fun `fuenf Themen mit Sonnenuntergang als Standard`() {
-        assertEquals(5, BackgroundTheme.entries.size)
+    fun `nine room variants with childrens room default`() {
+        assertEquals(9, BackgroundTheme.entries.size)
         assertEquals(
-            BackgroundTheme.SUNSET, BackgroundTheme.DEFAULT
+            BackgroundTheme.CHILDREN, BackgroundTheme.DEFAULT
         )
         assertEquals(
-            BackgroundTheme.SUNSET,
+            BackgroundTheme.CHILDREN,
             BackgroundSettings().theme
         )
         assertTrue(BackgroundSettings().animated)
+        // Every target group Simon asked for is present.
+        for (theme in listOf(
+            BackgroundTheme.CHILDREN,
+            BackgroundTheme.TEEN_BOY,
+            BackgroundTheme.TEEN_GIRL,
+            BackgroundTheme.ADULTS,
+            BackgroundTheme.GRANDPARENTS,
+            BackgroundTheme.GAMER,
+            BackgroundTheme.NATURE,
+            BackgroundTheme.BABY,
+            BackgroundTheme.COOL
+        )) {
+            assertTrue(theme.label.isNotBlank())
+            assertTrue(theme.emoji.isNotBlank())
+        }
     }
 
     @Test
-    fun `gespeicherte Auswahl wird gelesen`() {
+    fun `stored room choice is read back`() {
         for (theme in BackgroundTheme.entries) {
             assertEquals(
                 theme, BackgroundTheme.fromStored(theme.name)
             )
             assertEquals(
                 theme,
-                BackgroundSettings.fromStored(theme.name, true).theme
+                BackgroundSettings.fromStored(theme.name, true)
+                    .theme
             )
         }
     }
 
     @Test
-    fun `unbekannter Wert faellt auf Standard zurueck`() {
+    fun `removed landscapes migrate to closest room`() {
         assertEquals(
-            BackgroundTheme.SUNSET,
+            BackgroundTheme.CHILDREN,
+            BackgroundTheme.fromStored("ROOMS")
+        )
+        assertEquals(
+            BackgroundTheme.ADULTS,
+            BackgroundTheme.fromStored("SUNSET")
+        )
+        assertEquals(
+            BackgroundTheme.COOL,
+            BackgroundTheme.fromStored("MOUNTAINS")
+        )
+        assertEquals(
+            BackgroundTheme.GRANDPARENTS,
+            BackgroundTheme.fromStored("DESERT")
+        )
+        assertEquals(
+            BackgroundTheme.NATURE,
+            BackgroundTheme.fromStored("MEADOW")
+        )
+    }
+
+    @Test
+    fun `unknown value falls back to childrens room`() {
+        assertEquals(
+            BackgroundTheme.CHILDREN,
             BackgroundTheme.fromStored(null)
         )
         assertEquals(
-            BackgroundTheme.SUNSET,
+            BackgroundTheme.CHILDREN,
             BackgroundTheme.fromStored("")
         )
         assertEquals(
-            BackgroundTheme.SUNSET,
+            BackgroundTheme.CHILDREN,
             BackgroundTheme.fromStored("GALAXIE")
         )
     }
 
     @Test
-    fun `Animations-Schalter bleibt erhalten`() {
+    fun `animation switch survives migration`() {
         assertFalse(
-            BackgroundSettings.fromStored("DESERT", false).animated
+            BackgroundSettings.fromStored("DESERT", false)
+                .animated
         )
         assertEquals(
-            BackgroundTheme.DESERT,
+            BackgroundTheme.GRANDPARENTS,
             BackgroundSettings.fromStored("DESERT", false).theme
         )
         assertTrue(
-            BackgroundSettings.fromStored("MEADOW", true).animated
+            BackgroundSettings.fromStored("MEADOW", true)
+                .animated
         )
     }
 
     @Test
-    fun `Raeume je Tab zugeordnet`() {
-        // v0.14.0: Durchschalten = Raum betreten.
+    fun `room area per tab`() {
         assertEquals(
             RoomKind.STAGE, RoomKind.forTab(MainTab.HOME)
         )
@@ -81,11 +124,8 @@ class BackgroundTest {
             RoomKind.COLLECTION, RoomKind.forTab(MainTab.ALBUM)
         )
         assertEquals(
-            RoomKind.WORKSHOP, RoomKind.forTab(MainTab.SETTINGS)
-        )
-        assertEquals(
-            BackgroundTheme.ROOMS,
-            BackgroundTheme.fromStored("ROOMS")
+            RoomKind.WORKSHOP,
+            RoomKind.forTab(MainTab.SETTINGS)
         )
     }
 

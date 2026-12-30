@@ -404,7 +404,7 @@ class ScreenshotTest {
                 Box(Modifier.size(size.first.dp, size.second.dp)) {
                     AppBackground(
                         settings = BackgroundSettings(
-                            theme = BackgroundTheme.ROOMS,
+                            theme = BackgroundTheme.CHILDREN,
                             animated = false
                         ),
                         reduced = false,
@@ -414,7 +414,7 @@ class ScreenshotTest {
                     ProfileScreen(
                         stored = StoredProfile(
                             background = BackgroundSettings(
-                                theme = BackgroundTheme.ROOMS,
+                                theme = BackgroundTheme.CHILDREN,
                                 animated = false
                             )
                         ),
@@ -587,6 +587,32 @@ class ScreenshotTest {
     }
 
     @Test(timeout = 90000)
+    fun raumVariantenAlleZielgruppen() {
+        // Room variants (v0.24.0): every target-group
+        // room with its window, one screenshot each.
+        composeRule.mainClock.autoAdvance = false
+        var theme by mutableStateOf(BackgroundTheme.CHILDREN)
+        composeRule.setContent {
+            Box(Modifier.size(400.dp, 700.dp)) {
+                AppBackground(
+                    settings = BackgroundSettings(
+                        theme = theme, animated = false
+                    ),
+                    reduced = false,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        for (variant in BackgroundTheme.entries) {
+            theme = variant
+            composeRule.mainClock.advanceTimeBy(
+                300, ignoreFrameDuration = true
+            )
+            save("raum-variante-${variant.name.lowercase()}")
+        }
+    }
+
+    @Test(timeout = 90000)
     fun kinderzimmerParallaxZwischenstaende() {
         // Ein setContent pro Test (Compose-Regel):
         // früher hingen diese Gruppen an
@@ -602,7 +628,7 @@ class ScreenshotTest {
             Box(Modifier.size(400.dp, 700.dp)) {
                 AppBackground(
                     settings = BackgroundSettings(
-                        theme = BackgroundTheme.ROOMS,
+                        theme = BackgroundTheme.CHILDREN,
                         animated = false
                     ),
                     reduced = false,

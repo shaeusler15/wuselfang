@@ -1818,67 +1818,95 @@ internal fun SettingsScreen(
                     " · still"
                 }
         ) {
-            // Fünf Themen mit Vorschau (v0.7.5, Räume v0.14.0),
-            // wirkt sofort auf der ganzen App.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BackgroundTheme.entries.forEach { theme ->
-                    val selected = stored.background.theme == theme
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment =
-                            Alignment.CenterHorizontally,
-                        verticalArrangement =
-                            Arrangement.spacedBy(4.dp)
+            // Room variants with preview (v0.24.0): nine
+            // rooms for different target groups, three
+            // per row, applied to the whole app at once.
+            BackgroundTheme.entries.chunked(3)
+                .forEach { rowThemes ->
+                    Row(
+                        horizontalArrangement =
+                            Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(64.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(
-                                    width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) {
-                                        Color(0xFF2E7D4F)
-                                    } else {
-                                        Color(0xFFD8CFC0)
-                                    },
-                                    shape = RoundedCornerShape(14.dp)
-                                )
-                                .clickable {
-                                    feedback?.play(SoundId.CLICK)
-                                    onChange(
-                                        stored.copy(
-                                            background =
-                                                stored.background.copy(
-                                                    theme = theme
+                        rowThemes.forEach { theme ->
+                            val selected =
+                                stored.background.theme == theme
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment =
+                                    Alignment.CenterHorizontally,
+                                verticalArrangement =
+                                    Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(64.dp)
+                                        .clip(
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .border(
+                                            width = if (selected) {
+                                                3.dp
+                                            } else {
+                                                1.dp
+                                            },
+                                            color = if (selected) {
+                                                Color(0xFF2E7D4F)
+                                            } else {
+                                                Color(0xFFD8CFC0)
+                                            },
+                                            shape =
+                                                RoundedCornerShape(
+                                                    14.dp
                                                 )
                                         )
+                                        .clickable {
+                                            feedback?.play(
+                                                SoundId.CLICK
+                                            )
+                                            onChange(
+                                                stored.copy(
+                                                    background =
+                                                        stored
+                                                            .background
+                                                            .copy(
+                                                                theme =
+                                                                    theme
+                                                            )
+                                                )
+                                            )
+                                        }
+                                ) {
+                                    BackgroundPreview(
+                                        theme = theme,
+                                        modifier =
+                                            Modifier.fillMaxSize()
                                     )
                                 }
-                        ) {
-                            BackgroundPreview(
-                                theme = theme,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                                Text(
+                                    text = "${theme.emoji} " +
+                                        theme.label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) {
+                                        FontWeight.ExtraBold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
+                                    color = Color(0xFF3B2F2F),
+                                    maxLines = 2
+                                )
+                            }
                         }
-                        Text(
-                            text = "${theme.emoji} ${theme.label}",
-                            fontSize = 11.sp,
-                            fontWeight = if (selected) {
-                                FontWeight.ExtraBold
-                            } else {
-                                FontWeight.Normal
-                            },
-                            color = Color(0xFF3B2F2F),
-                            maxLines = 2
-                        )
+                        // Keep the last row aligned.
+                        repeat(3 - rowThemes.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
-            }
             SettingsToggleRow(
                 title = "Hintergrund-Animation",
                 subtitle = if (stored.background.animated) {
-                    "Wolken & Vögel bewegen sich langsam"
+                    "Wetter, Vögel & Licht bewegen sich langsam"
                 } else {
                     "Still – spart Akku"
                 },
@@ -1987,6 +2015,8 @@ internal fun SettingsScreen(
         }
 
         HelpPrivacySection()
+
+        ReleaseLogSection()
 
         SettingsNavRow(
             icon = "👨‍👩‍👧",

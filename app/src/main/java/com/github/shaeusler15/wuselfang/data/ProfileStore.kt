@@ -72,7 +72,7 @@ data class StoredProfile(
     val controls: ControlSettings = ControlSettings(),
     /**
      * Wählbarer animierter Hintergrund (v0.7.5): vier
-     * Themen, Sonnenuntergang Standard, Animation an.
+     * Room variants, children's room default, animation on.
      */
     val background: BackgroundSettings = BackgroundSettings(),
     /**

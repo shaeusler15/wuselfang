@@ -6,6 +6,39 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.24.0] – 2026-12-30
+
+### Added
+
+- In-app release log ("Was ist neu?") in the options:
+  every version with date, title and readable highlights,
+  newest first and open, older versions expandable.
+- Room variants for target groups replace the landscape
+  backgrounds: children's room (panorama), teen room for
+  boys, teen room for girls, living room for adults,
+  grandparents, gamer room, nature room, baby room and
+  cool & neutral. Each room has a window with the
+  seasonal atmosphere. Stored landscape choices migrate
+  to the closest room (sunset to living room, mountains
+  to cool & neutral, desert to grandparents, meadow to
+  nature room, rooms to children's room).
+
+### Changed
+
+- The seasonal window is now a real glass pane instead
+  of a flat picture: diagonal reflections, specular
+  streak, inner edge shadow, frame with depth and a
+  brass handle, sill with shadow and snow in winter,
+  warm light spilling into the room, condensation with
+  droplets and a wiped arc in the cold, frost ferns in
+  winter, raindrops with runnels on the glass while it
+  rains, and the warm room mirrored in the pane after
+  dark. Outside is layered and cuter: distant hills,
+  shaded clouds, sun rays, moon craters, a tree with
+  layered foliage, blossom/apples/golden leaves/snow
+  caps by season, and birds with crest, feather arcs,
+  eye sparkle, feet and shadow.
+
 ## [0.23.0] – 2026-12-30
 
 ### Added
