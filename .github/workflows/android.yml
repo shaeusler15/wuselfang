@@ -16,6 +16,11 @@ on:
         required: false
         type: boolean
         default: false
+      bootstrap_wrapper:
+        description: "Einmalig: Gradle-Wrapper erzeugen und committen (v0.24.1)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,27 +36,27 @@ jobs:
 
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Java 17 einrichten
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Gradle einrichten
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          gradle-version: "8.14.3"
+          gradle-version: "8.14.9"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Debug-APK bauen
         run: gradle :app:assembleDebug --stacktrace
 
       - name: APK als Artefakt hochladen
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wuselfang-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
@@ -63,24 +68,24 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Java 17 einrichten
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
       - name: Gradle einrichten
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          gradle-version: "8.14.3"
+          gradle-version: "8.14.9"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Lint, Unit-Tests, Coverage
-        run: gradle :app:lintDebug :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport --stacktrace
+        run: gradle :app:lintDebug :app:testDebugUnitTest :app:verifyCoreCoverage --stacktrace
       - name: Lint- und Coverage-Berichte
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wuselfang-quality-reports
           path: |
@@ -98,11 +103,11 @@ jobs:
       security-events: write
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Trivy Vulnerability-, Secret- und Misconfig-Scan
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -114,12 +119,12 @@ jobs:
           exit-code: "1"
       - name: Trivy-Ergebnisse in GitHub Security
         if: always()
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: trivy-results.sarif
       - name: SBOM erzeugen (CycloneDX)
         if: always()
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -128,7 +133,7 @@ jobs:
           exit-code: "0"
       - name: SBOM als Artefakt
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wuselfang-sbom
           path: wuselfang-sbom.cdx.json
@@ -145,20 +150,20 @@ jobs:
 
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Java 17 einrichten
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Gradle einrichten
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          gradle-version: "8.14.3"
+          gradle-version: "8.14.9"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Version ermitteln und prüfen
@@ -200,7 +205,7 @@ jobs:
           sha256sum wuselfang.apk > wuselfang.apk.sha256
 
       - name: Release-APK als Artefakt sichern
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wuselfang-release-apk
           path: |
@@ -250,20 +255,20 @@ jobs:
         shard: [0, 1, 2, 3]
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Java 17 einrichten
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Gradle einrichten
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          gradle-version: "8.14.3"
+          gradle-version: "8.14.9"
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: KVM aktivieren
@@ -273,7 +278,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Emulator-Tests (Journeys + Screenshots)
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           arch: x86_64
@@ -283,7 +288,7 @@ jobs:
             gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace && adb install -r app/build/outputs/apk/debug/app-debug.apk && adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk && adb shell am instrument -w -e numShards 4 -e shardIndex ${{ matrix.shard }} -e additionalTestOutputDir /sdcard/Android/data/com.github.shaeusler15.wuselfang/files com.github.shaeusler15.wuselfang.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log; mkdir -p screenshots; adb pull /sdcard/Android/data/com.github.shaeusler15.wuselfang/files/screenshots/. screenshots/ || true; ls -la screenshots/ || true; test -s instrument.log && ! grep -Eq 'FAILURES!!!|Process crashed|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|No tests found' instrument.log && grep -Eq '^OK \([0-9]+ tests?\)' instrument.log
       - name: Instrument-Log als Artefakt
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wuselfang-instrument-log-${{ matrix.shard }}
           path: instrument.log
@@ -292,9 +297,52 @@ jobs:
 
       - name: Screenshots als Artefakt
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wuselfang-screenshots-${{ matrix.shard }}
           path: screenshots/
           if-no-files-found: ignore
           retention-days: 14
+
+  # One-time bootstrap (v0.24.1): the wrapper JAR is
+  # binary and cannot travel through the text snapshot
+  # push, so CI generates the wrapper with the pinned
+  # Gradle and commits only the four wrapper paths.
+  # Manual dispatch on main only; afterwards the
+  # stage-B workflow switches every job to ./gradlew
+  # and this job is removed again.
+  wrapper-bootstrap:
+    if: inputs.bootstrap_wrapper && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Java 17 einrichten
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "8.14.9"
+      - name: Wrapper erzeugen und pruefen
+        run: |
+          gradle wrapper --gradle-version 8.14.9 --distribution-type bin
+          ./gradlew --version
+      - name: Wrapper-JAR validieren
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Nur Wrapper-Dateien committen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradlew gradlew.bat gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties
+          if git diff --cached --quiet; then
+            echo "Wrapper already committed, nothing to do."
+          else
+            git commit -m "Add Gradle wrapper 8.14.9"
+            git push
+          fi
