@@ -12,8 +12,8 @@ android {
         applicationId = "com.github.shaeusler15.wuselfang"
         minSdk = 26
         targetSdk = 35
-        versionCode = 75
-        versionName = "0.24.0"
+        versionCode = 76
+        versionName = "0.24.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -113,4 +113,82 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+// Core coverage gate (v0.24.1 pipeline fix): the pure
+// game logic in core/ is where regressions hurt most,
+// so its line coverage from the unit tests must stay
+// at or above 60%. UI/net/data are reported but not
+// gated. The actual value is printed on every run so
+// the floor can be raised once it is known in CI.
+tasks.register("verifyCoreCoverage") {
+    group = "verification"
+    description =
+        "Fails if core/ line coverage is below 60%."
+    dependsOn("createDebugUnitTestCoverageReport")
+    val report = layout.buildDirectory.file(
+        "reports/coverage/test/debug/report.xml"
+    )
+    inputs.file(report)
+    doLast {
+        val file = report.get().asFile
+        check(file.isFile) {
+            "Coverage report missing: $file"
+        }
+        val factory =
+            javax.xml.parsers.DocumentBuilderFactory
+                .newInstance()
+        // JaCoCo XML carries a DOCTYPE; never fetch
+        // the external DTD (offline, no XXE).
+        factory.setFeature(
+            "http://apache.org/xml/features/" +
+                "nonvalidating/load-external-dtd",
+            false
+        )
+        factory.isExpandEntityReferences = false
+        val doc = factory.newDocumentBuilder()
+            .parse(file)
+        val packages =
+            doc.getElementsByTagName("package")
+        var missed = 0L
+        var covered = 0L
+        for (i in 0 until packages.length) {
+            val pkg = packages.item(i)
+                as org.w3c.dom.Element
+            if (pkg.getAttribute("name") !=
+                "com/github/shaeusler15/" +
+                "wuselfang/core"
+            ) {
+                continue
+            }
+            val counters = pkg.childNodes
+            for (j in 0 until counters.length) {
+                val node = counters.item(j)
+                if (node !is org.w3c.dom.Element ||
+                    node.tagName != "counter" ||
+                    node.getAttribute("type") != "LINE"
+                ) {
+                    continue
+                }
+                missed += node.getAttribute("missed")
+                    .toLong()
+                covered += node.getAttribute("covered")
+                    .toLong()
+            }
+        }
+        val total = missed + covered
+        check(total > 0) {
+            "No core/ lines in coverage report"
+        }
+        val percent = covered * 100.0 / total
+        println(
+            "core/ line coverage: " +
+                "%.1f%% (%d/%d lines, gate 60%%)"
+                    .format(percent, covered, total)
+        )
+        check(percent >= 60.0) {
+            "core/ line coverage %.1f%% is below " +
+                "the 60%% gate".format(percent)
+        }
+    }
 }

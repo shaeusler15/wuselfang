@@ -1,0 +1,1 @@
+Maintenance update with no visible change: safer, stricter build pipeline (pinned actions, newer Gradle, coverage gate for the game logic, Gradle wrapper).

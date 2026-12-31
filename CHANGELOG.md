@@ -6,6 +6,26 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.24.1] – 2026-12-30
+
+### Changed
+
+- Pipeline fix only, no visible app change. Every
+  GitHub Action is pinned to a full commit SHA with a
+  version comment (Dependabot keeps the pins current);
+  `upload-sarif` moved from v3 to the same v4.39.7 as
+  CodeQL init/analyze. Gradle updated 8.14.3 -> 8.14.9
+  (latest patch of the 8.14 line: AGP 8.13.2 breaks on
+  Gradle 9.6+, Kotlin 2.5.0 supports 8.14-9.8.1, and
+  JaCoCo stays on the proven default; Gradle 9 needs
+  the AGP 9 major step first). New `verifyCoreCoverage`
+  gate: unit-test line coverage of `core/` must stay
+  at or above 60%, the actual value is printed in CI.
+  Gradle wrapper bootstrapped by a one-time manual
+  workflow job (the wrapper JAR is binary and cannot
+  travel through the text snapshot push), then every
+  job builds via `./gradlew` with wrapper validation.
+
 ## [0.24.0] – 2026-12-30
 
 ### Added

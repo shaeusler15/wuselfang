@@ -1,6 +1,6 @@
 # Pipeline und lokale Checks
 
-Stand 2026-12-26. Ziel: übliche Android-Qualität, aber schlank
+Stand 2026-12-30 (v0.24.1 Pipeline-Fix). Ziel: übliche Android-Qualität, aber schlank
 für eine kleine Open-Source-Kinder-App ohne Server.
 
 ## Was jetzt läuft (lokal vorbereitet)
@@ -22,7 +22,7 @@ gegen doppelte PR-Läufe, Gradle-Cache (PRs lesen nur),
 Release-Version per Env statt Shell-Interpolation.
 
 Lokal derselbe Check ohne Emulator: `scripts/local-check.sh`
-(Lint, Tests, Coverage, Debug-APK, Trivy falls installiert).
+(Lint, Tests, Core-Coverage-Gate, Debug-APK, Trivy falls installiert).
 
 ## Bewusst nicht / später
 
@@ -30,21 +30,27 @@ Lokal derselbe Check ohne Emulator: `scripts/local-check.sh`
   echten Fehler ab; ein Regelwerk, das nur weggeklickt wird,
   hilft nicht. Wenn Stil-Drift nervt: ktlint als reiner
   Format-Check, einmal formatieren, fertig.
-- **Coverage-Schwelle:** Bericht ja, Gate nein. Erst Ist-Wert
-  sehen, dann ggf. Mindestwert nur für `core`.
+- **Coverage-Schwelle:** erledigt v0.24.1:
+  `verifyCoreCoverage` verlangt >= 60 % Line-Coverage
+  nur für `core/` (Unit-Tests, JaCoCo-XML), Ist-Wert
+  steht im CI-Log; Schwelle danach ggf. anheben.
 - **OWASP Dependency-Check:** nicht zusätzlich zu Trivy +
   Dependabot (doppelt, langsame NVD-DB). Ein Scanner reicht.
-- **Action-SHA-Pinning:** sinnvoll, aber alle Pins auf einmal
-  per Tool (z. B. `pinact`) erzeugen und Dependabot pflegt sie;
-  nicht halb von Hand. Bis dahin Major-Tags + Dependabot.
-- **Gradle Wrapper:** größter offener Punkt. `gradlew` +
-  `gradle/wrapper/gradle-wrapper.jar` fehlen; die JAR ist binär
-  und geht nicht über den Text-Snapshot-Push. Einmalig lokal
-  `gradle wrapper --gradle-version 8.9` und die Dateien
-  hochladen, danach CI auf `./gradlew` umstellen. Wichtig für
-  F-Droid-Reproduzierbarkeit. Danach optional
-  Dependency-Verification (`gradle/verification-metadata.xml`,
-  Checksums/Signaturen) und Version Catalog.
+- **Action-SHA-Pinning:** erledigt v0.24.1: alle Actions
+  auf volle Commit-SHAs mit Versions-Kommentar gepinnt,
+  Dependabot (github-actions, monatlich) pflegt sie.
+- **Gradle Wrapper:** v0.24.1 per Bootstrap-Job: manuell
+  `bootstrap_wrapper` dispatchen, CI erzeugt Wrapper
+  8.14.9 (JAR ist binär, geht nicht über Text-Snapshot),
+  validiert und committet nur die vier Wrapper-Pfade.
+  Danach Stage-B-Workflow: alle Jobs `./gradlew` +
+  `wrapper-validation`, Bootstrap-Job wieder raus.
+  Gradle bleibt bewusst 8.14.9 (neuester 8.14-Patch):
+  AGP 8.13.2 bricht auf Gradle 9.6+, Kotlin 2.5.0 kann
+  8.14-9.8.1; Gradle 9.x erst mit AGP-9-Major-Schritt.
+  Danach optional Dependency-Verification und
+  Version Catalog.
+
 - **Emulator schneller:** Sharding ist drin (4 parallel,
   Simon 2026-12-26: maximal sinnvoll parallelisieren).
   Nach dem ersten Lauf mit 4 Shards Zeiten vergleichen:

@@ -1,0 +1,1 @@
+Pflege-Update ohne sichtbare Änderung: sicherere und strengere Bau-Pipeline (gepinnte Actions, neueres Gradle, Coverage-Gate für die Spiellogik, Gradle-Wrapper).

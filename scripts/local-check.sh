@@ -9,12 +9,12 @@ elif command -v gradle >/dev/null 2>&1; then
   GRADLE=gradle
 else
   echo "Kein Gradle gefunden. Einmalig Wrapper erzeugen:"
-  echo "  gradle wrapper --gradle-version 8.14.3"
+  echo "  gradle wrapper --gradle-version 8.14.9"
   exit 1
 fi
 
 "$GRADLE" :app:lintDebug :app:testDebugUnitTest \
-  :app:createDebugUnitTestCoverageReport :app:assembleDebug
+  :app:verifyCoreCoverage :app:assembleDebug
 
 if command -v trivy >/dev/null 2>&1; then
   trivy fs --scanners vuln,secret,misconfig \
