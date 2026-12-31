@@ -59,7 +59,11 @@ release pages.
    core-ktx 1.17.0 -> 1.20.0.** targetSdk stays 35.
    Watch: new lint rules for API 37, core-ktx
    behaviour changes.
-4. **activity-compose 1.9.3 -> 1.13.1.**
+4. **v0.24.5 (prepared): activity-compose
+   1.9.3 -> 1.13.1.** compileSdk stays 37,
+   targetSdk stays 35, other libraries unchanged.
+   Watch: activity result / back handling and
+   Compose integration behaviour.
 5. **Compose BOM 2024.12.01 -> 2026.12.00 +
    compileSdkMinor 1** (own step, screenshot
    tests are the proof; expect API migrations

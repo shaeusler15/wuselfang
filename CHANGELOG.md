@@ -6,6 +6,17 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.24.5] – 2026-12-31
+
+### Changed
+
+- Toolchain step 4 of the major chain (see
+  `docs/TOOLCHAIN.md`), patch only, no visible app
+  change: activity-compose 1.9.3 -> 1.13.1.
+  compileSdk stays 37, targetSdk stays 35, other
+  libraries unchanged. Next step: Compose BOM
+  2026.12.00 + compileSdkMinor 1, as its own patch.
+
 ## [0.24.4] – 2026-12-31
 
 ### Changed

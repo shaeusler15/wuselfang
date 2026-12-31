@@ -20,6 +20,16 @@ object ReleaseLog {
 
     val entries: List<ReleaseLogEntry> = listOf(
         ReleaseLogEntry(
+            version = "0.24.5",
+            date = "31.12.2026",
+            title = "Werkstatt-Pflege",
+            highlights = listOf(
+                "🔧 Keine sichtbare Änderung: Das " +
+                    "Bau-Werkzeug wurde weiter vorsichtig " +
+                    "aktualisiert, Schritt für Schritt."
+            )
+        ),
+        ReleaseLogEntry(
             version = "0.24.4",
             date = "31.12.2026",
             title = "Werkstatt-Pflege",
