@@ -49,14 +49,16 @@ release pages.
    changes; wrapper JAR/scripts on main are
    reused. No workflow change needed (stage B
    already builds via `./gradlew`).
-2. **v0.24.3 (prepared): AGP 8.13.2 -> 9.5.3 +
+2. **v0.24.3 (done): AGP 8.13.2 -> 9.5.3 +
    Gradle 9.5.1 -> 9.6.0 + built-in Kotlin** (remove
    kotlin-android plugin, keep Compose plugin
    2.5.0). compileSdk stays 36, libraries
    unchanged. Watch: new DSL defaults, lint
    rules, R8 defaults, coverage report path.
-3. **compileSdk 36 -> 37 + core-ktx
-   1.17.0 -> 1.20.0.** targetSdk stays 35.
+3. **v0.24.4 (prepared): compileSdk 36 -> 37 +
+   core-ktx 1.17.0 -> 1.20.0.** targetSdk stays 35.
+   Watch: new lint rules for API 37, core-ktx
+   behaviour changes.
 4. **activity-compose 1.9.3 -> 1.13.1.**
 5. **Compose BOM 2024.12.01 -> 2026.12.00 +
    compileSdkMinor 1** (own step, screenshot

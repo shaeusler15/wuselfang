@@ -315,7 +315,7 @@ Konto, keine neuen Dependencies fürs Netzwerk.
 
 Setup: Gradle 9.6.0 (wrapper), Android Gradle Plugin 9.5.3
 (built-in Kotlin), Kotlin 2.5.0 via Compose plugin,
-Compose BOM 2024.12.01, compileSdk 36, minSdk 26, Java 17.
+Compose BOM 2024.12.01, compileSdk 37, minSdk 26, Java 17.
 
 ```bash
 gradle :app:testDebugUnitTest :app:assembleDebug

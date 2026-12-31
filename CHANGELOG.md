@@ -6,6 +6,18 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.24.4] – 2026-12-31
+
+### Changed
+
+- Toolchain step 3 of the major chain (see
+  `docs/TOOLCHAIN.md`), patch only, no visible app
+  change: compileSdk 36 -> 37 and core-ktx
+  1.17.0 -> 1.20.0 (core-ktx 1.20 needs compileSdk
+  37 and AGP 9.1+, both in place after step 2).
+  targetSdk stays 35 until its own behaviour review.
+  Next step: activity-compose 1.13.1, as its own patch.
+
 ## [0.24.3] – 2026-12-31
 
 ### Changed
