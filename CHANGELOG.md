@@ -6,6 +6,21 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.24.2] – 2026-12-31
+
+### Changed
+
+- Toolchain step 1 of the major chain (see
+  `docs/TOOLCHAIN.md`), patch only, no visible app
+  change: Gradle wrapper 8.14.9 -> 9.5.1. AGP stays
+  8.13.2 (it breaks on Gradle 9.6+, which removed an
+  internal API it uses, so 9.5.1 is the highest safe
+  Gradle for now), Kotlin stays 2.5.0 (fully
+  compatible with Gradle 8.14-9.8.1), compileSdk
+  stays 36, targetSdk stays 35, libraries unchanged.
+  Next step: AGP 9.5.3 + Gradle 9.6.0 with built-in
+  Kotlin, as its own patch.
+
 ## [0.24.1] – 2026-12-30
 
 ### Changed

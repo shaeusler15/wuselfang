@@ -1,6 +1,6 @@
 # Pipeline und lokale Checks
 
-Stand 2026-12-30 (v0.24.1 Pipeline-Fix). Ziel: übliche Android-Qualität, aber schlank
+Stand 2026-12-31 (v0.24.2, Toolchain-Kette Schritt 1). Ziel: übliche Android-Qualität, aber schlank
 für eine kleine Open-Source-Kinder-App ohne Server.
 
 ## Was jetzt läuft (lokal vorbereitet)
@@ -45,9 +45,10 @@ Lokal derselbe Check ohne Emulator: `scripts/local-check.sh`
   validiert und committet nur die vier Wrapper-Pfade.
   Danach Stage-B-Workflow: alle Jobs `./gradlew` +
   `wrapper-validation`, Bootstrap-Job wieder raus.
-  Gradle bleibt bewusst 8.14.9 (neuester 8.14-Patch):
-  AGP 8.13.2 bricht auf Gradle 9.6+, Kotlin 2.5.0 kann
-  8.14-9.8.1; Gradle 9.x erst mit AGP-9-Major-Schritt.
+  Gradle 9.5.1 ab v0.24.2 (Schritt 1 der
+  Toolchain-Kette, `docs/TOOLCHAIN.md`): AGP 8.13.2
+  bricht auf Gradle 9.6+, Kotlin 2.5.0 kann
+  8.14-9.8.1; AGP 9.5.3 + Gradle 9.6.0 ist Schritt 2.
   Danach optional Dependency-Verification und
   Version Catalog.
 

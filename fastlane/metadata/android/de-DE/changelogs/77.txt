@@ -1,0 +1,1 @@
+Pflege-Update ohne sichtbare Änderung: Bau-Werkzeug Gradle vorsichtig auf 9.5.1 aktualisiert (Schritt 1 der Toolchain-Kette).

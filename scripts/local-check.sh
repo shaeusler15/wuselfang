@@ -9,7 +9,7 @@ elif command -v gradle >/dev/null 2>&1; then
   GRADLE=gradle
 else
   echo "Kein Gradle gefunden. Einmalig Wrapper erzeugen:"
-  echo "  gradle wrapper --gradle-version 8.14.9"
+  echo "  gradle wrapper --gradle-version 9.5.1"
   exit 1
 fi
 
