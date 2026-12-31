@@ -41,7 +41,7 @@ release pages.
 
 ## Steps
 
-1. **v0.24.2 (prepared): Gradle wrapper
+1. **v0.24.2 (done): Gradle wrapper
    8.14.9 -> 9.5.1 only.** Highest Gradle AGP
    8.13.2 survives; proves Gradle 9 (daemon, JaCoCo
    coverage gate, lint, emulator) before AGP
@@ -49,8 +49,8 @@ release pages.
    changes; wrapper JAR/scripts on main are
    reused. No workflow change needed (stage B
    already builds via `./gradlew`).
-2. **AGP 8.13.2 -> 9.5.3 + Gradle 9.5.1 ->
-   9.6.0 + built-in Kotlin** (remove
+2. **v0.24.3 (prepared): AGP 8.13.2 -> 9.5.3 +
+   Gradle 9.5.1 -> 9.6.0 + built-in Kotlin** (remove
    kotlin-android plugin, keep Compose plugin
    2.5.0). compileSdk stays 36, libraries
    unchanged. Watch: new DSL defaults, lint

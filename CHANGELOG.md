@@ -6,6 +6,24 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.24.3] – 2026-12-31
+
+### Changed
+
+- Toolchain step 2 of the major chain (see
+  `docs/TOOLCHAIN.md`), patch only, no visible app
+  change: AGP 8.13.2 -> 9.5.3 and Gradle wrapper
+  9.5.1 -> 9.6.0 (AGP 9.5 needs Gradle 9.6.0+).
+  AGP 9 built-in Kotlin: `org.jetbrains.kotlin.android`
+  removed from root and app build files; the Compose
+  compiler plugin 2.5.0 stays and aligns the Kotlin
+  Gradle plugin to 2.5.0 (AGP 9.0-9.5 would otherwise
+  default to KGP 2.2.10). No kapt in this project,
+  `kotlin { compilerOptions }` already had the new
+  shape. compileSdk stays 36, targetSdk stays 35,
+  libraries unchanged. Next step: compileSdk 37 +
+  core-ktx 1.20.0, as its own patch.
+
 ## [0.24.2] – 2026-12-31
 
 ### Changed

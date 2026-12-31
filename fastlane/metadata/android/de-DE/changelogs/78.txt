@@ -1,0 +1,1 @@
+Pflege-Update ohne sichtbare Änderung: Bau-Werkzeug auf AGP 9.5.3 und Gradle 9.6.0 aktualisiert (Schritt 2 der Toolchain-Kette).

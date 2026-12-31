@@ -313,7 +313,8 @@ Bild-Assets für die Wusel), host-autoritative Simulation über TCP im
 LAN, Discovery per mDNS/NSD mit Raumcode-Fallback. Kein Server, kein
 Konto, keine neuen Dependencies fürs Netzwerk.
 
-Setup: Gradle 9.5.1 (wrapper), Android Gradle Plugin 8.13.2, Kotlin 2.5.0,
+Setup: Gradle 9.6.0 (wrapper), Android Gradle Plugin 9.5.3
+(built-in Kotlin), Kotlin 2.5.0 via Compose plugin,
 Compose BOM 2024.12.01, compileSdk 36, minSdk 26, Java 17.
 
 ```bash
