@@ -50,7 +50,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.platform.LocalDensity
@@ -307,7 +307,7 @@ fun GameScreen(
 
     // Runde pausiert, wenn die App in den Hintergrund geht – sonst
     // stehen die Figuren beim Zurückkommen woanders.
-    val activity = LocalContext.current as? androidx.activity.ComponentActivity
+    val activity = LocalActivity.current as? androidx.activity.ComponentActivity
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {

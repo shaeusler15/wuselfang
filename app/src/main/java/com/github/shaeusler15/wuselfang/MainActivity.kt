@@ -1,5 +1,6 @@
 package com.github.shaeusler15.wuselfang
 
+import androidx.activity.compose.LocalActivity
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -324,7 +325,7 @@ private fun WuselfangApp() {
         onDispose { musicPlayer.stop() }
     }
     var appForeground by remember { mutableStateOf(true) }
-    val activity = context as? ComponentActivity
+    val activity = LocalActivity.current as? ComponentActivity
     DisposableEffect(activity) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {

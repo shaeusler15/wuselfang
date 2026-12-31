@@ -6,13 +6,17 @@ plugins {
 android {
     namespace = "com.github.shaeusler15.wuselfang"
     compileSdk = 37
+    // Compose 1.13 (BOM 2026.12.00) and
+    // activity-compose 1.13.1 require compiling
+    // against SDK 37.1; targetSdk stays 35.
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.github.shaeusler15.wuselfang"
         minSdk = 26
         targetSdk = 35
-        versionCode = 80
-        versionName = "0.24.5"
+        versionCode = 81
+        versionName = "0.24.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -96,7 +100,7 @@ kotlin {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.core:core-ktx:1.20.0")

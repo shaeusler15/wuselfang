@@ -55,19 +55,25 @@ release pages.
    2.5.0). compileSdk stays 36, libraries
    unchanged. Watch: new DSL defaults, lint
    rules, R8 defaults, coverage report path.
-3. **v0.24.4 (prepared): compileSdk 36 -> 37 +
+3. **v0.24.4 (done): compileSdk 36 -> 37 +
    core-ktx 1.17.0 -> 1.20.0.** targetSdk stays 35.
    Watch: new lint rules for API 37, core-ktx
    behaviour changes.
-4. **v0.24.5 (prepared): activity-compose
-   1.9.3 -> 1.13.1.** compileSdk stays 37,
-   targetSdk stays 35, other libraries unchanged.
-   Watch: activity result / back handling and
-   Compose integration behaviour.
-5. **Compose BOM 2024.12.01 -> 2026.12.00 +
-   compileSdkMinor 1** (own step, screenshot
-   tests are the proof; expect API migrations
-   such as clipboard/resources if lint asks).
+4. **v0.24.5: activity-compose
+   1.9.3 -> 1.13.1.** CI failed: activity 1.13.1
+   is built against the Compose 1.13 generation,
+   so with the old BOM the emulator hit a
+   FlowRow NoSuchMethodError, and the new
+   activity lint rejected casting LocalContext
+   to an activity. Lesson: activity-compose and
+   the Compose BOM move together, not in
+   separate steps.
+5. **v0.24.6 (prepared): Compose BOM
+   2024.12.01 -> 2026.12.00 + compileSdkMinor 1**
+   combined with the v0.24.5 fix (LocalActivity
+   in GameScreen/MainActivity), patch only. Screenshot tests
+   are the proof; expect API migrations such as
+   clipboard/resources if lint asks.
 
 After the chain: re-check CodeQL Kotlin support
 (still paused, Kotlin 2.5.0 unsupported), Gradle

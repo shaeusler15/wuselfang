@@ -6,6 +6,26 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.24.6] – 2026-12-31
+
+### Fixed
+
+- Toolchain step 5 combined into this patch fix:
+  v0.24.5 CI failed because activity-compose
+  1.13.1 is built against the Compose 1.13
+  generation, while the old Compose BOM
+  2024.12.01 shipped an older foundation whose
+  FlowRow binary signature no longer matched
+  (emulator NoSuchMethodError), and the new
+  activity lint rejected casting LocalContext to
+  an activity. Fix properly instead of reverting
+  activity-compose: Compose BOM
+  2024.12.01 -> 2026.12.00, compileSdkMinor 1
+  (Compose 1.13 requires compiling against SDK
+  37.1; targetSdk stays 35), and GameScreen/MainActivity
+  now use LocalActivity. Patch only, no visible app
+  change.
+
 ## [0.24.5] – 2026-12-31
 
 ### Changed
