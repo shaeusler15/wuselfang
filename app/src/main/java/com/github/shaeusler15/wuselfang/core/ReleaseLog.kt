@@ -20,6 +20,23 @@ object ReleaseLog {
 
     val entries: List<ReleaseLogEntry> = listOf(
         ReleaseLogEntry(
+            version = "0.25.0",
+            date = "02.01.2027",
+            title = "Wintermorgen",
+            highlights = listOf(
+                "❄️ Neuer Hintergrund „Wintermorgen“ in " +
+                    "den Optionen: ein gemütliches Zimmer " +
+                    "am Wintermorgen, draußen ein " +
+                    "verschneites Dorf im Sonnenaufgang " +
+                    "und drei Wusel auf der Fensterbank, " +
+                    "die mit einer Meise hinausschauen.",
+                "🪟 Beim Wischen zwischen den Tabs fährt " +
+                    "das Bild als ruhiger Schwenk mit, und " +
+                    "auf der Scheibe liegen weiter Wetter " +
+                    "und Glas-Effekte nach Jahreszeit."
+            )
+        ),
+        ReleaseLogEntry(
             version = "0.24.6",
             date = "31.12.2026",
             title = "Werkstatt-Pflege",

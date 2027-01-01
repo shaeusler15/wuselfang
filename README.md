@@ -164,8 +164,10 @@ wählbar als Raum-Variante für die Zielgruppe: 🧸 Kinderzimmer
 (Panorama, die Tabs fahren als ruhiger Parallax-Schwenk durch
 Bett/Fenster, Schrank/Spiegel, Bücherregal und Spielkonsole),
 🎸 Jugendzimmer Jungs, 🌸 Jugendzimmer Mädchen, 🛋️ Wohnzimmer,
-🧶 Großeltern, 🎮 Gamer-Zimmer, 🌿 Naturzimmer, 🍼 Babyzimmer
-oder 😎 Cool & neutral. Jedes Zimmer hat ein echtes Fenster
+🧶 Großeltern, 🎮 Gamer-Zimmer, 🌿 Naturzimmer, 🍼 Babyzimmer,
+😎 Cool & neutral oder ❄️ Wintermorgen (gemütliches Zimmer
+mit großem Fenster, verschneitem Dorf im Sonnenaufgang und
+Wuseln auf der Fensterbank, ebenfalls als Parallax-Schwenk). Jedes Zimmer hat ein echtes Fenster
 mit Wetter nach Jahreszeit und Tageszeit, Vögeln im Frühling
 und Sommer, Weihnachts- und Osterdeko – inklusive Glasscheibe
 mit Spiegelung, beschlagenen Ecken, Frost und Regentropfen.

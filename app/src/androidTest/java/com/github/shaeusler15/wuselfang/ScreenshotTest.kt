@@ -655,6 +655,41 @@ class ScreenshotTest {
     }
 
     @Test(timeout = 90000)
+    fun wintermorgenParallaxZwischenstaende() {
+        // Winter morning picture (v0.25.0): tabs pan
+        // across bed/lamp, curtain, window with the
+        // Wusel on the sill and the bird, 75% parallax.
+        composeRule.mainClock.autoAdvance = false
+        var roomPos by mutableStateOf(0f)
+        composeRule.setContent {
+            Box(Modifier.size(400.dp, 700.dp)) {
+                AppBackground(
+                    settings = BackgroundSettings(
+                        theme =
+                            BackgroundTheme.WINTER_MORNING,
+                        animated = false
+                    ),
+                    reduced = false,
+                    modifier = Modifier.fillMaxSize(),
+                    roomPosition = roomPos
+                )
+            }
+        }
+        for ((pos, name) in listOf(
+            0f to "wintermorgen-home",
+            1f to "wintermorgen-wusel",
+            2f to "wintermorgen-album",
+            3f to "wintermorgen-optionen"
+        )) {
+            roomPos = pos
+            composeRule.mainClock.advanceTimeBy(
+                300, ignoreFrameDuration = true
+            )
+            save(name)
+        }
+    }
+
+    @Test(timeout = 90000)
     fun lobbyExtrasLayoutStabil() {
         composeRule.mainClock.autoAdvance = false
         // Lobby-Extras togglen: Layout darf nicht springen.

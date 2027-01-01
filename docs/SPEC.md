@@ -557,6 +557,24 @@ Modi bis zum Podium als Journey.
   Rundenende die App verlässt (Identität in der
   Rangliste eingefroren, Protokoll rückwärtskompatibel).
 
+### Wintermorgen-Hintergrund (v0.25.0, Simon 2027-01-02)
+
+- Zehnte Raum-Variante „Wintermorgen“ ❄️ nach Simons
+  Neujahrsbild: gemütliches Zimmer, großes Fenster,
+  verschneites Dorf im Sonnenaufgang, drei Wusel und
+  eine Meise auf der Fensterbank. Schriftzug unten im
+  Original für das Asset weggeschnitten (1792×1050
+  WebP, Herkunft in `docs/ASSETS.md`).
+- Tabs fahren wie beim Kinderzimmer-Panorama als
+  75-%-Parallax-Schwenk über das Bild
+  (`RoomAssetCamera`/`RoomParallax`); Karten bleiben
+  55/96 deckend. Jahreszeiten-Atmosphäre als Wetter-
+  Partikel + Glasscheibe über dem gemalten Fenster
+  (`paintedWindow`), ohne das gemalte Draußen zu
+  übermalen; Weihnachts-/Oster-Girlande wie sonst.
+- Binäres Asset: Upload per GitHub-Weboberfläche vor
+  dem Snapshot-Push (Text-Snapshot kann kein WebP).
+
 ### Raum-Varianten, Glasfenster, Release-Log (v0.24.0, Simon 2026-12-30)
 
 - Release-Log in der App: Optionen → „Was ist neu?“,

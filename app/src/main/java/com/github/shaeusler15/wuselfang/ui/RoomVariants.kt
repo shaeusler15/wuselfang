@@ -96,6 +96,14 @@ private fun paletteFor(theme: BackgroundTheme): RoomPalette =
             Color(0xFF5A6B73), Color(0xFF9FB3BA),
             Color(0xFF2F3E46), Color(0xFF84A98C)
         )
+        // Canvas fallback only; the painted winter
+        // morning picture is the real background.
+        BackgroundTheme.WINTER_MORNING -> RoomPalette(
+            Color(0xFFFFF6E8), Color(0xFFF7E3C8),
+            Color(0xFFD9B48A), Color(0xFFBE9668),
+            Color(0xFFF3E7D3), Color(0xFFF1E4CE),
+            Color(0xFFB08968), Color(0xFFE8CFA8)
+        )
     }
 
 /** Window glass area of a canvas room, in screen space. */
@@ -168,6 +176,8 @@ internal fun DrawScope.drawRoomVariant(
             drawBabyDecor(palette, timeSec)
         BackgroundTheme.COOL ->
             drawCoolDecor(palette, timeSec)
+        BackgroundTheme.WINTER_MORNING ->
+            drawChildrenDecor(palette, timeSec)
     }
     // Small tab accent: mirror, shelf or desk corner
     // hints which area of the room you are in.

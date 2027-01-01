@@ -43,7 +43,11 @@ import kotlin.math.sin
  * for a target group. The children's room is Simon's
  * approved panorama picture (docs/ASSETS.md), the other
  * rooms are drawn on canvas in ui/RoomVariants.kt, each
- * with a real window and seasonal atmosphere. Bright
+ * with a real window and seasonal atmosphere. The
+ * winter-morning room (v0.25.0) is a second painted
+ * picture: cozy window, snowy village at sunrise and
+ * Wusel on the sill, panning across the tabs like the
+ * children's panorama. Bright
  * enough that cards, header and text stay readable.
  *
  * Animation nur im Vordergrund (Frame-Schleife, ~20 fps
@@ -98,7 +102,9 @@ fun AppBackground(
             }
         }
     }
-    if (settings.theme == BackgroundTheme.CHILDREN) {
+    if (settings.theme == BackgroundTheme.CHILDREN ||
+        settings.theme == BackgroundTheme.WINTER_MORNING
+    ) {
         // Kinderzimmer-Panorama (v0.17.0, Simons
         // freigegebenes Bild): Blick aus oberer Raumecke
         // schräg nach unten, EIN Raum mit vier Bereichen
@@ -111,11 +117,24 @@ fun AppBackground(
         // falls das Asset technisch nicht lädt.
         val position = roomPosition
             ?: RoomKind.entries.indexOf(room).toFloat()
-        val bitmap = rememberRoomBitmap()
+        val bitmap = rememberRoomBitmap(settings.theme)
         Canvas(modifier = modifier) {
             val veil = if (reduced) 0.55f else 0.05f
             if (bitmap != null) {
-                drawRoomAsset(bitmap, position, veil, atmosphere, timeSec)
+                drawRoomAsset(
+                    bitmap, position, veil, atmosphere,
+                    timeSec,
+                    window = if (
+                        settings.theme ==
+                        BackgroundTheme.WINTER_MORNING
+                    ) {
+                        WINTER_MORNING_WINDOW
+                    } else {
+                        PANORAMA_WINDOW
+                    },
+                    paintedWindow = settings.theme ==
+                        BackgroundTheme.WINTER_MORNING
+                )
             } else {
                 RoomKind.entries.forEachIndexed { index, kind ->
                     val offset = RoomParallax.roomOffsetPx(
@@ -156,14 +175,26 @@ fun AppBackground(
     }
 }
 
-/** Panorama-Asset einmalig laden (2048x973 WebP). */
+/**
+ * Panorama-Asset einmalig laden: Kinderzimmer
+ * (2048x973 WebP) oder Wintermorgen (1792x1050 WebP,
+ * v0.25.0). Null, falls das Asset nicht lädt - dann
+ * zeichnet der Canvas-Fallback den Raum.
+ */
 @Composable
-private fun rememberRoomBitmap(): ImageBitmap? {
+private fun rememberRoomBitmap(
+    theme: BackgroundTheme
+): ImageBitmap? {
     val context = LocalContext.current
-    return remember {
+    return remember(theme) {
         try {
             BitmapFactory.decodeResource(
-                context.resources, R.drawable.kinderzimmer
+                context.resources,
+                if (theme == BackgroundTheme.WINTER_MORNING) {
+                    R.drawable.wintermorgen
+                } else {
+                    R.drawable.kinderzimmer
+                }
             )?.asImageBitmap()
         } catch (e: Exception) {
             null
@@ -181,7 +212,9 @@ private fun DrawScope.drawRoomAsset(
     pagePosition: Float,
     veilAlpha: Float,
     atmosphere: SeasonalAtmosphere? = null,
-    timeSec: Float = 0f
+    timeSec: Float = 0f,
+    window: Rect = PANORAMA_WINDOW,
+    paintedWindow: Boolean = false
 ) {
     if (size.width <= 0f || size.height <= 0f) return
     val crop = RoomAssetCamera.cropForPage(
@@ -209,16 +242,19 @@ private fun DrawScope.drawRoomAsset(
         // through the same crop, so weather/birds/decor
         // sit exactly in the window while panning.
         val windowRect = Rect(
-            left = (PANORAMA_WINDOW.left - crop.left) /
+            left = (window.left - crop.left) /
                 crop.width * size.width,
-            top = (PANORAMA_WINDOW.top - crop.top) /
+            top = (window.top - crop.top) /
                 crop.height * size.height,
-            right = (PANORAMA_WINDOW.right - crop.left) /
+            right = (window.right - crop.left) /
                 crop.width * size.width,
-            bottom = (PANORAMA_WINDOW.bottom - crop.top) /
+            bottom = (window.bottom - crop.top) /
                 crop.height * size.height
         )
-        drawSeasonalAtmosphere(atmosphere, timeSec, windowRect)
+        drawSeasonalAtmosphere(
+            atmosphere, timeSec, windowRect,
+            paintedWindow = paintedWindow
+        )
     }
     if (veilAlpha > 0f) {
         drawRect(
@@ -245,18 +281,42 @@ fun BackgroundPreview(
     theme: BackgroundTheme,
     modifier: Modifier = Modifier
 ) {
-    val bitmap = if (theme == BackgroundTheme.CHILDREN) {
-        rememberRoomBitmap()
+    val bitmap = if (
+        theme == BackgroundTheme.CHILDREN ||
+        theme == BackgroundTheme.WINTER_MORNING
+    ) {
+        rememberRoomBitmap(theme)
     } else {
         null
     }
     Canvas(modifier = modifier) {
-        if (theme == BackgroundTheme.CHILDREN) {
+        if (theme == BackgroundTheme.CHILDREN ||
+            theme == BackgroundTheme.WINTER_MORNING
+        ) {
             if (bitmap != null) {
+                // Winter morning preview shows the window
+                // with the Wusel on the sill (right half).
                 drawRoomAsset(
-                    bitmap, pagePosition = 0f, veilAlpha = 0f,
+                    bitmap,
+                    pagePosition = if (
+                        theme == BackgroundTheme.WINTER_MORNING
+                    ) {
+                        2.2f
+                    } else {
+                        0f
+                    },
+                    veilAlpha = 0f,
                     atmosphere = currentSeasonalAtmosphere(),
-                    timeSec = 14f
+                    timeSec = 14f,
+                    window = if (
+                        theme == BackgroundTheme.WINTER_MORNING
+                    ) {
+                        WINTER_MORNING_WINDOW
+                    } else {
+                        PANORAMA_WINDOW
+                    },
+                    paintedWindow = theme ==
+                        BackgroundTheme.WINTER_MORNING
                 )
             } else {
                 drawRoom(RoomKind.STAGE, timeSec = 14f, veilAlpha = 0f)

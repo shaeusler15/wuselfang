@@ -6,6 +6,29 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.25.0] – 2027-01-02
+
+### Added
+
+- New room background "Wintermorgen" (winter
+  morning), based on Simon's New Year picture: cozy
+  room with a big window, snowy village at sunrise,
+  three Wusel and a blue tit on the sill. The
+  greeting text at the bottom of the original was
+  cropped away for the background asset
+  (1792x1050 WebP, docs/ASSETS.md). Tabs pan across
+  the picture with the same 75% parallax as the
+  children's panorama; seasonal weather particles
+  and the glass pane (reflections, condensation,
+  frost, raindrops) are drawn over the painted
+  window without repainting the outside. Cards stay
+  at the usual 55/96 opacity. Tenth room variant,
+  selectable in options with preview; stored choice
+  migrates like the others. The WebP is a binary
+  asset and must be uploaded via the GitHub web UI
+  before the snapshot push (see
+  wuselfang-v0.25.0-browser-upload/README.md).
+
 ## [0.24.6] – 2026-12-31
 
 ### Fixed

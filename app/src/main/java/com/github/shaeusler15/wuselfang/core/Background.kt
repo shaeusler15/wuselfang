@@ -8,7 +8,9 @@ package com.github.shaeusler15.wuselfang.core
  * the seasonal atmosphere. The children's room keeps
  * Simon's approved panorama picture; the other rooms are
  * drawn on canvas (ui/RoomVariants.kt), no foreign
- * assets. Pure logic for tests; drawing lives in ui/.
+ * assets. The winter-morning room (v0.25.0) is a
+ * second painted panorama. Pure logic for tests;
+ * drawing lives in ui/.
  */
 enum class BackgroundTheme(val emoji: String, val label: String) {
     CHILDREN("🧸", "Kinderzimmer"),
@@ -19,7 +21,8 @@ enum class BackgroundTheme(val emoji: String, val label: String) {
     GAMER("🎮", "Gamer-Zimmer"),
     NATURE("🌿", "Naturzimmer"),
     BABY("🍼", "Babyzimmer"),
-    COOL("😎", "Cool & neutral");
+    COOL("😎", "Cool & neutral"),
+    WINTER_MORNING("❄️", "Wintermorgen");
 
     companion object {
         /** Default is the children's room panorama. */

@@ -6,7 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Room backgrounds (v0.24.0, Simon): nine room variants
+ * Room backgrounds (v0.24.0, Simon): ten room variants
+ * (winter morning added v0.25.0)
  * for target groups instead of the old landscapes,
  * children's room as default, migration of stored
  * landscape choices into the closest room, fallback for
@@ -15,8 +16,8 @@ import org.junit.Test
 class BackgroundTest {
 
     @Test
-    fun `nine room variants with childrens room default`() {
-        assertEquals(9, BackgroundTheme.entries.size)
+    fun `ten room variants with childrens room default`() {
+        assertEquals(10, BackgroundTheme.entries.size)
         assertEquals(
             BackgroundTheme.CHILDREN, BackgroundTheme.DEFAULT
         )
@@ -35,7 +36,8 @@ class BackgroundTest {
             BackgroundTheme.GAMER,
             BackgroundTheme.NATURE,
             BackgroundTheme.BABY,
-            BackgroundTheme.COOL
+            BackgroundTheme.COOL,
+            BackgroundTheme.WINTER_MORNING
         )) {
             assertTrue(theme.label.isNotBlank())
             assertTrue(theme.emoji.isNotBlank())

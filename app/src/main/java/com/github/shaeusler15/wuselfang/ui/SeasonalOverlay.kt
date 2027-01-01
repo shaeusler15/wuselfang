@@ -38,10 +38,26 @@ import kotlin.math.sin
 /** Window glass area in panorama image fractions. */
 internal val PANORAMA_WINDOW = Rect(0.010f, 0.090f, 0.105f, 0.410f)
 
+/**
+ * Window glass of the winter-morning picture
+ * (v0.25.0) in image fractions: the big window above
+ * the sill where the Wusel sit (docs/ASSETS.md).
+ */
+internal val WINTER_MORNING_WINDOW =
+    Rect(0.399f, 0.0f, 0.943f, 0.680f)
+
 internal fun DrawScope.drawSeasonalAtmosphere(
     atmosphere: SeasonalAtmosphere,
     timeSec: Float,
-    windowRect: Rect?
+    windowRect: Rect?,
+    /**
+     * Painted picture window (winter morning): the
+     * outside is already painted, so only weather
+     * particles and the glass pane go over it instead
+     * of repainting sky, hills and tree in cartoon
+     * shapes over the picture.
+     */
+    paintedWindow: Boolean = false
 ) {
     // Cozy room tint by time of day, very subtle so the
     // cards and text above stay readable.
@@ -58,14 +74,59 @@ internal fun DrawScope.drawSeasonalAtmosphere(
         windowRect.right > 0f && windowRect.left < size.width &&
         windowRect.bottom > 0f && windowRect.top < size.height
     ) {
-        drawWindowScene(atmosphere, timeSec, windowRect)
-        drawLightSpill(atmosphere, windowRect)
-        drawWindowSillDecoration(atmosphere, timeSec, windowRect)
+        if (paintedWindow) {
+            drawPaintedWindowAtmosphere(
+                atmosphere, timeSec, windowRect
+            )
+            drawLightSpill(atmosphere, windowRect)
+        } else {
+            drawWindowScene(atmosphere, timeSec, windowRect)
+            drawLightSpill(atmosphere, windowRect)
+            drawWindowSillDecoration(
+                atmosphere, timeSec, windowRect
+            )
+        }
     }
     when (atmosphere.holiday) {
         SeasonalHoliday.CHRISTMAS -> drawChristmasLights(timeSec)
         SeasonalHoliday.EASTER -> drawEasterGarland(timeSec)
         SeasonalHoliday.NONE -> Unit
+    }
+}
+
+/**
+ * Seasonal glass over a painted window: falling
+ * snow/rain/fog, autumn leaves or spring petals and
+ * the real glass pane (reflections, condensation,
+ * frost, raindrops) - the painted village, Wusel on
+ * the sill and the bird stay untouched underneath.
+ */
+private fun DrawScope.drawPaintedWindowAtmosphere(
+    atmosphere: SeasonalAtmosphere,
+    timeSec: Float,
+    rect: Rect
+) {
+    clipRect(
+        left = rect.left, top = rect.top,
+        right = rect.right, bottom = rect.bottom
+    ) {
+        when (atmosphere.weather) {
+            WindowWeather.RAIN -> drawRain(timeSec, rect)
+            WindowWeather.SNOW -> drawSnow(timeSec, rect)
+            WindowWeather.FOG -> drawFog(timeSec, rect)
+            else -> Unit
+        }
+        if (atmosphere.season == Season.AUTUMN &&
+            atmosphere.weather != WindowWeather.RAIN
+        ) {
+            drawFallingLeaves(timeSec, rect)
+        }
+        if (atmosphere.season == Season.SPRING &&
+            atmosphere.weather == WindowWeather.CLEAR
+        ) {
+            drawPetals(timeSec, rect)
+        }
+        drawGlassPane(atmosphere, timeSec, rect)
     }
 }
 

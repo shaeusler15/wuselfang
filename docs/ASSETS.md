@@ -26,3 +26,34 @@
 - **Fallback:** Lädt das Asset technisch nicht, zeichnet
   `ui/AppBackground.kt` den bisherigen Canvas-Raum –
   nur als Notfall, nicht als Design-Alternative.
+
+## Wintermorgen (`res/drawable-nodpi/wintermorgen.webp`)
+
+- **Was:** Hintergrundbild für die Raum-Variante
+  „Wintermorgen“ (v0.25.0): gemütliches Zimmer am
+  Wintermorgen, großes Fenster mit verschneitem Dorf
+  im Sonnenaufgang, drei Wusel und eine Meise auf der
+  Fensterbank. Tabs fahren als 75-%-Parallax-Schwenk
+  über das Bild; Jahreszeiten-Wetter und Glasscheibe
+  liegen als Overlay auf dem gemalten Fenster
+  (`WINTER_MORNING_WINDOW` in `ui/SeasonalOverlay.kt`).
+- **Herkunft:** KI-generiertes Neujahrsbild, für Simon
+  erstellt (`workspace/proactivity/2027-01-01-neujahr/`,
+  Original 1792×1344, ~628 KB). Keine fremden Assets,
+  keine Stock-Fotos, keine Marken/Logos im Bild.
+- **Eingebettet:** Der Schriftzug „Frohes neues Jahr,
+  Simon 2027“ unten im Original wurde weggeschnitten
+  (Crop auf die oberen 1792×1050), als WebP
+  (Qualität 72) neu komprimiert, ~123 KB.
+- **Lizenz:** Verwendung in Wuselfang (MIT-Projekt) vom
+  Ersteller/Auftraggeber Simon freigegeben, wie beim
+  Kinderzimmer-Panorama.
+- **Fallback:** Lädt das Asset technisch nicht, zeichnet
+  `ui/RoomVariants.kt` einen Canvas-Raum in passender
+  Palette – nur als Notfall.
+- **Upload:** Binärdatei, geht nicht über den
+  Text-Snapshot-Push; vor dem Push per
+  GitHub-Weboberfläche nach
+  `app/src/main/res/drawable-nodpi/wintermorgen.webp`
+  hochladen (siehe
+  `wuselfang-v0.25.0-browser-upload/README.md`).
