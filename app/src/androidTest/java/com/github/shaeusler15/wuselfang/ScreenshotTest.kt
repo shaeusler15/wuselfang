@@ -596,7 +596,8 @@ class ScreenshotTest {
             Box(Modifier.size(400.dp, 700.dp)) {
                 AppBackground(
                     settings = BackgroundSettings(
-                        theme = theme, animated = false
+                        theme = theme, animated = false,
+                        autoEventRooms = false
                     ),
                     reduced = false,
                     modifier = Modifier.fillMaxSize()
@@ -667,7 +668,8 @@ class ScreenshotTest {
                     settings = BackgroundSettings(
                         theme =
                             BackgroundTheme.WINTER_MORNING,
-                        animated = false
+                        animated = false,
+                        autoEventRooms = false
                     ),
                     reduced = false,
                     modifier = Modifier.fillMaxSize(),
@@ -682,6 +684,52 @@ class ScreenshotTest {
             3f to "wintermorgen-optionen"
         )) {
             roomPos = pos
+            composeRule.mainClock.advanceTimeBy(
+                300, ignoreFrameDuration = true
+            )
+            save(name)
+        }
+    }
+
+    @Test(timeout = 90000)
+    fun eventRaeumeParallaxUndBereiche() {
+        // Event rooms (v0.25.1): Easter/Christmas
+        // pictures pan 75% across tabs and show the
+        // tab areas (stage, mirror, shelf, workshop).
+        composeRule.mainClock.autoAdvance = false
+        var theme by mutableStateOf(BackgroundTheme.EASTER)
+        var roomPos by mutableStateOf(0f)
+        composeRule.setContent {
+            Box(Modifier.size(400.dp, 700.dp)) {
+                AppBackground(
+                    settings = BackgroundSettings(
+                        theme = theme,
+                        animated = false,
+                        autoEventRooms = false
+                    ),
+                    reduced = false,
+                    modifier = Modifier.fillMaxSize(),
+                    roomPosition = roomPos
+                )
+            }
+        }
+        for ((t, pos, name) in listOf(
+            Triple(BackgroundTheme.EASTER, 0f, "ostern-home"),
+            Triple(BackgroundTheme.EASTER, 1f, "ostern-wusel"),
+            Triple(BackgroundTheme.EASTER, 2f, "ostern-album"),
+            Triple(
+                BackgroundTheme.EASTER, 3f, "ostern-optionen"
+            ),
+            Triple(
+                BackgroundTheme.CHRISTMAS, 0f,
+                "weihnachten-home"
+            ),
+            Triple(
+                BackgroundTheme.CHRISTMAS, 3f,
+                "weihnachten-optionen"
+            )
+        )) {
+            theme = t; roomPos = pos
             composeRule.mainClock.advanceTimeBy(
                 300, ignoreFrameDuration = true
             )

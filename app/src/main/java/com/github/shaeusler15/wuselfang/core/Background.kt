@@ -22,7 +22,9 @@ enum class BackgroundTheme(val emoji: String, val label: String) {
     NATURE("🌿", "Naturzimmer"),
     BABY("🍼", "Babyzimmer"),
     COOL("😎", "Cool & neutral"),
-    WINTER_MORNING("❄️", "Wintermorgen");
+    WINTER_MORNING("❄️", "Wintermorgen"),
+    EASTER("🐣", "Ostern"),
+    CHRISTMAS("🎄", "Weihnachten");
 
     companion object {
         /** Default is the children's room panorama. */
@@ -55,15 +57,39 @@ enum class BackgroundTheme(val emoji: String, val label: String) {
  */
 data class BackgroundSettings(
     val theme: BackgroundTheme = BackgroundTheme.DEFAULT,
-    val animated: Boolean = true
+    val animated: Boolean = true,
+    /** Event rooms switch on in season (opt-out). */
+    val autoEventRooms: Boolean = true
 ) {
+    /**
+     * Theme actually shown: with auto event rooms on,
+     * Easter/Christmas rooms take over in their season
+     * (same windows as the window decoration); manual
+     * choice stays stored and returns afterwards.
+     * Turning the switch off is the opt-out.
+     */
+    fun effectiveTheme(
+        holiday: SeasonalHoliday
+    ): BackgroundTheme = if (!autoEventRooms) {
+        theme
+    } else {
+        when (holiday) {
+            SeasonalHoliday.EASTER -> BackgroundTheme.EASTER
+            SeasonalHoliday.CHRISTMAS ->
+                BackgroundTheme.CHRISTMAS
+            SeasonalHoliday.NONE -> theme
+        }
+    }
+
     companion object {
         fun fromStored(
             themeName: String?,
-            animated: Boolean
+            animated: Boolean,
+            autoEventRooms: Boolean = true
         ): BackgroundSettings = BackgroundSettings(
             theme = BackgroundTheme.fromStored(themeName),
-            animated = animated
+            animated = animated,
+            autoEventRooms = autoEventRooms
         )
     }
 }

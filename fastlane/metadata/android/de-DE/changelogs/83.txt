@@ -1,0 +1,1 @@
+Neue Event-Räume „Ostern“ und „Weihnachten“ mit Bereichen je Tab bis zur Werkstatt bei den Optionen. In der Saison schalten sie sich automatisch ein, abschaltbar in den Optionen.

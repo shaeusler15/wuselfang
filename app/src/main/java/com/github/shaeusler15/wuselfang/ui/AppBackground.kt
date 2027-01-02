@@ -85,6 +85,10 @@ fun AppBackground(
     // Seasonal window atmosphere (v0.23.0): simulated
     // from the local date/time, no internet needed.
     val atmosphere = remember { currentSeasonalAtmosphere() }
+    // Event rooms (v0.25.1): Easter/Christmas rooms
+    // switch on automatically in season unless the
+    // user opted out in the options.
+    val theme = settings.effectiveTheme(atmosphere.holiday)
     val animate = settings.animated && !reduced &&
         systemScale > 0f && !LocalReducedMotion.current
     LaunchedEffect(animate) {
@@ -102,8 +106,10 @@ fun AppBackground(
             }
         }
     }
-    if (settings.theme == BackgroundTheme.CHILDREN ||
-        settings.theme == BackgroundTheme.WINTER_MORNING
+    if (theme == BackgroundTheme.CHILDREN ||
+        theme == BackgroundTheme.WINTER_MORNING ||
+        theme == BackgroundTheme.EASTER ||
+        theme == BackgroundTheme.CHRISTMAS
     ) {
         // Kinderzimmer-Panorama (v0.17.0, Simons
         // freigegebenes Bild): Blick aus oberer Raumecke
@@ -117,23 +123,24 @@ fun AppBackground(
         // falls das Asset technisch nicht lädt.
         val position = roomPosition
             ?: RoomKind.entries.indexOf(room).toFloat()
-        val bitmap = rememberRoomBitmap(settings.theme)
+        val bitmap = rememberRoomBitmap(theme)
         Canvas(modifier = modifier) {
             val veil = if (reduced) 0.55f else 0.05f
             if (bitmap != null) {
                 drawRoomAsset(
                     bitmap, position, veil, atmosphere,
                     timeSec,
-                    window = if (
-                        settings.theme ==
-                        BackgroundTheme.WINTER_MORNING
-                    ) {
-                        WINTER_MORNING_WINDOW
-                    } else {
-                        PANORAMA_WINDOW
+                    window = when (theme) {
+                        BackgroundTheme.WINTER_MORNING ->
+                            WINTER_MORNING_WINDOW
+                        BackgroundTheme.EASTER ->
+                            EASTER_WINDOW
+                        BackgroundTheme.CHRISTMAS ->
+                            CHRISTMAS_WINDOW
+                        else -> PANORAMA_WINDOW
                     },
-                    paintedWindow = settings.theme ==
-                        BackgroundTheme.WINTER_MORNING
+                    paintedWindow = theme !=
+                        BackgroundTheme.CHILDREN
                 )
             } else {
                 RoomKind.entries.forEachIndexed { index, kind ->
@@ -166,7 +173,7 @@ fun AppBackground(
     // other target groups, each with the same window.
     Canvas(modifier = modifier) {
         drawRoomVariant(
-            theme = settings.theme,
+            theme = theme,
             room = room,
             timeSec = timeSec,
             veilAlpha = if (reduced) 0.52f else 0.05f,
@@ -190,10 +197,14 @@ private fun rememberRoomBitmap(
         try {
             BitmapFactory.decodeResource(
                 context.resources,
-                if (theme == BackgroundTheme.WINTER_MORNING) {
-                    R.drawable.wintermorgen
-                } else {
-                    R.drawable.kinderzimmer
+                when (theme) {
+                    BackgroundTheme.WINTER_MORNING ->
+                        R.drawable.wintermorgen
+                    BackgroundTheme.EASTER ->
+                        R.drawable.ostern
+                    BackgroundTheme.CHRISTMAS ->
+                        R.drawable.weihnachten
+                    else -> R.drawable.kinderzimmer
                 }
             )?.asImageBitmap()
         } catch (e: Exception) {
@@ -283,7 +294,9 @@ fun BackgroundPreview(
 ) {
     val bitmap = if (
         theme == BackgroundTheme.CHILDREN ||
-        theme == BackgroundTheme.WINTER_MORNING
+        theme == BackgroundTheme.WINTER_MORNING ||
+        theme == BackgroundTheme.EASTER ||
+        theme == BackgroundTheme.CHRISTMAS
     ) {
         rememberRoomBitmap(theme)
     } else {
@@ -291,7 +304,9 @@ fun BackgroundPreview(
     }
     Canvas(modifier = modifier) {
         if (theme == BackgroundTheme.CHILDREN ||
-            theme == BackgroundTheme.WINTER_MORNING
+            theme == BackgroundTheme.WINTER_MORNING ||
+            theme == BackgroundTheme.EASTER ||
+            theme == BackgroundTheme.CHRISTMAS
         ) {
             if (bitmap != null) {
                 // Winter morning preview shows the window
@@ -299,24 +314,26 @@ fun BackgroundPreview(
                 drawRoomAsset(
                     bitmap,
                     pagePosition = if (
-                        theme == BackgroundTheme.WINTER_MORNING
+                        theme == BackgroundTheme.CHILDREN
                     ) {
-                        2.2f
-                    } else {
                         0f
+                    } else {
+                        2.2f
                     },
                     veilAlpha = 0f,
                     atmosphere = currentSeasonalAtmosphere(),
                     timeSec = 14f,
-                    window = if (
-                        theme == BackgroundTheme.WINTER_MORNING
-                    ) {
-                        WINTER_MORNING_WINDOW
-                    } else {
-                        PANORAMA_WINDOW
+                    window = when (theme) {
+                        BackgroundTheme.WINTER_MORNING ->
+                            WINTER_MORNING_WINDOW
+                        BackgroundTheme.EASTER ->
+                            EASTER_WINDOW
+                        BackgroundTheme.CHRISTMAS ->
+                            CHRISTMAS_WINDOW
+                        else -> PANORAMA_WINDOW
                     },
-                    paintedWindow = theme ==
-                        BackgroundTheme.WINTER_MORNING
+                    paintedWindow = theme !=
+                        BackgroundTheme.CHILDREN
                 )
             } else {
                 drawRoom(RoomKind.STAGE, timeSec = 14f, veilAlpha = 0f)

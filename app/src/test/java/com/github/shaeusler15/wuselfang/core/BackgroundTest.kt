@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Room backgrounds (v0.24.0, Simon): ten room variants
+ * Room backgrounds (v0.24.0, Simon): twelve room variants
  * (winter morning added v0.25.0)
  * for target groups instead of the old landscapes,
  * children's room as default, migration of stored
@@ -17,7 +17,7 @@ class BackgroundTest {
 
     @Test
     fun `ten room variants with childrens room default`() {
-        assertEquals(10, BackgroundTheme.entries.size)
+        assertEquals(12, BackgroundTheme.entries.size)
         assertEquals(
             BackgroundTheme.CHILDREN, BackgroundTheme.DEFAULT
         )
@@ -37,7 +37,9 @@ class BackgroundTest {
             BackgroundTheme.NATURE,
             BackgroundTheme.BABY,
             BackgroundTheme.COOL,
-            BackgroundTheme.WINTER_MORNING
+            BackgroundTheme.WINTER_MORNING,
+            BackgroundTheme.EASTER,
+            BackgroundTheme.CHRISTMAS
         )) {
             assertTrue(theme.label.isNotBlank())
             assertTrue(theme.emoji.isNotBlank())
@@ -111,6 +113,52 @@ class BackgroundTest {
         assertTrue(
             BackgroundSettings.fromStored("MEADOW", true)
                 .animated
+        )
+    }
+
+    @Test
+    fun `event rooms auto in season with opt out`() {
+        val settings = BackgroundSettings(
+            theme = BackgroundTheme.CHILDREN
+        )
+        assertTrue(settings.autoEventRooms)
+        assertEquals(
+            BackgroundTheme.EASTER,
+            settings.effectiveTheme(SeasonalHoliday.EASTER)
+        )
+        assertEquals(
+            BackgroundTheme.CHRISTMAS,
+            settings.effectiveTheme(
+                SeasonalHoliday.CHRISTMAS
+            )
+        )
+        assertEquals(
+            BackgroundTheme.CHILDREN,
+            settings.effectiveTheme(SeasonalHoliday.NONE)
+        )
+        val optedOut = settings.copy(autoEventRooms = false)
+        assertEquals(
+            BackgroundTheme.CHILDREN,
+            optedOut.effectiveTheme(SeasonalHoliday.EASTER)
+        )
+        assertEquals(
+            BackgroundTheme.CHILDREN,
+            optedOut.effectiveTheme(
+                SeasonalHoliday.CHRISTMAS
+            )
+        )
+        // Manual event choice works all year.
+        assertEquals(
+            BackgroundTheme.EASTER,
+            BackgroundSettings(
+                theme = BackgroundTheme.EASTER,
+                autoEventRooms = false
+            ).effectiveTheme(SeasonalHoliday.NONE)
+        )
+        assertFalse(
+            BackgroundSettings.fromStored(
+                "CHILDREN", true, false
+            ).autoEventRooms
         )
     }
 

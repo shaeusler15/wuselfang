@@ -104,6 +104,20 @@ private fun paletteFor(theme: BackgroundTheme): RoomPalette =
             Color(0xFFF3E7D3), Color(0xFFF1E4CE),
             Color(0xFFB08968), Color(0xFFE8CFA8)
         )
+        // Canvas fallbacks only; painted pictures are
+        // the real Easter/Christmas event rooms.
+        BackgroundTheme.EASTER -> RoomPalette(
+            Color(0xFFFFF7E8), Color(0xFFFDEBD2),
+            Color(0xFFD9B48A), Color(0xFFBE9668),
+            Color(0xFFF7C8D8), Color(0xFFF7C8D8),
+            Color(0xFF7FB069), Color(0xFFF2C14E)
+        )
+        BackgroundTheme.CHRISTMAS -> RoomPalette(
+            Color(0xFFFFF3E0), Color(0xFFF7DFC2),
+            Color(0xFFC99B6A), Color(0xFFA87B4C),
+            Color(0xFFC96F6F), Color(0xFFC96F6F),
+            Color(0xFF2E7D4F), Color(0xFFF2C14E)
+        )
     }
 
 /** Window glass area of a canvas room, in screen space. */
@@ -176,7 +190,9 @@ internal fun DrawScope.drawRoomVariant(
             drawBabyDecor(palette, timeSec)
         BackgroundTheme.COOL ->
             drawCoolDecor(palette, timeSec)
-        BackgroundTheme.WINTER_MORNING ->
+        BackgroundTheme.WINTER_MORNING,
+        BackgroundTheme.EASTER,
+        BackgroundTheme.CHRISTMAS ->
             drawChildrenDecor(palette, timeSec)
     }
     // Small tab accent: mirror, shelf or desk corner

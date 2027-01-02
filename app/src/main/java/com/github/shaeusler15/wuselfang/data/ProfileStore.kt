@@ -187,7 +187,10 @@ class ProfileStore(context: Context) {
         ),
         background = BackgroundSettings.fromStored(
             prefs.getString(KEY_BACKGROUND_THEME, null),
-            prefs.getBoolean(KEY_BACKGROUND_ANIMATED, true)
+            prefs.getBoolean(KEY_BACKGROUND_ANIMATED, true),
+            prefs.getBoolean(
+                KEY_BACKGROUND_AUTO_EVENT, true
+            )
         ),
         cameraMode = CameraMode.fromStored(
             prefs.getString(KEY_CAMERA_MODE, null)
@@ -251,6 +254,10 @@ class ProfileStore(context: Context) {
             .putString(KEY_BACKGROUND_THEME, stored.background.theme.name)
             .putBoolean(
                 KEY_BACKGROUND_ANIMATED, stored.background.animated
+            )
+            .putBoolean(
+                KEY_BACKGROUND_AUTO_EVENT,
+                stored.background.autoEventRooms
             )
             .putString(KEY_CAMERA_MODE, stored.cameraMode.name)
             .putString(
@@ -362,6 +369,8 @@ class ProfileStore(context: Context) {
         const val KEY_CONTROL_SENSITIVITY = "control_sensitivity"
         const val KEY_BACKGROUND_THEME = "background_theme"
         const val KEY_BACKGROUND_ANIMATED = "background_animated"
+        const val KEY_BACKGROUND_AUTO_EVENT =
+            "background_auto_event_rooms"
         const val KEY_CAMERA_MODE = "camera_mode"
         const val KEY_3D_CONTROL_MODE = "three_d_control_mode"
         const val KEY_ONLINE_WUSEL_ENABLED = "online_wusel_enabled"

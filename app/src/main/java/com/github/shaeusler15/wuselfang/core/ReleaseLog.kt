@@ -20,6 +20,29 @@ object ReleaseLog {
 
     val entries: List<ReleaseLogEntry> = listOf(
         ReleaseLogEntry(
+            version = "0.25.1",
+            date = "02.01.2027",
+            title = "Ostern & Weihnachten",
+            highlights = listOf(
+                "🐣🎄 Zwei neue Event-Räume „Ostern“ und " +
+                    "„Weihnachten“ in den Optionen, im " +
+                    "Panorama wie das Kinderzimmer, " +
+                    "mit großem Fenster.",
+                "🏠 Jeder Raum hat seine Bereiche je " +
+                    "Tab: Home-Kuschelecke, Spiegel bei " +
+                    "Wusel, Sammelregal im Album und " +
+                    "Werkstatt mit Werkbank und " +
+                    "Zahnrädern bei den Optionen. " +
+                    "Draußen vor dem Fenster lebt es " +
+                    "dezent und echt: Wetter, ferne " +
+                    "Vögel und warmes Licht.",
+                "🗓️ In der Saison schalten sich die " +
+                    "Event-Räume automatisch ein – " +
+                    "abschaltbar in den Optionen bei " +
+                    "„Event-Räume automatisch“."
+            )
+        ),
+        ReleaseLogEntry(
             version = "0.25.0",
             date = "02.01.2027",
             title = "Wintermorgen",

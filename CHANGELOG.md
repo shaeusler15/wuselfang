@@ -6,6 +6,31 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.25.1] – 2027-01-02
+
+### Added
+
+- Event rooms "Ostern" (Easter) and "Weihnachten"
+  (Christmas): final panoramas like the children's
+  room with the four tab areas integrated in the
+  picture (Home, Wusel mirror/wardrobe, Album
+  shelf, Optionen workshop/tools) and a large
+  centre window; the canvas area overlay was
+  removed. Window life stays photographic and
+  subtle over the painted outside (glass, weather,
+  distant soft birds, cloud-light drift, warm
+  light breathing), never a cartoon repaint.
+  75% parallax, cards stay 55/96.
+- Manually selectable all year in options; with
+  "Event-Räume automatisch" (default on, opt-out
+  toggle) they switch on in season (Easter two
+  weeks before Easter Sunday to Easter Monday,
+  Christmas 1-26 Dec, same windows as decoration)
+  and the stored manual choice returns afterwards.
+- Binary WebP assets (2048x960, q78) must be
+  uploaded via GitHub web UI before snapshot push
+  (wuselfang-v0.25.1-browser-upload/README.md).
+
 ## [0.25.0] – 2027-01-02
 
 ### Added

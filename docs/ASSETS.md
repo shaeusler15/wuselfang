@@ -57,3 +57,33 @@
   `app/src/main/res/drawable-nodpi/wintermorgen.webp`
   hochladen (siehe
   `wuselfang-v0.25.0-browser-upload/README.md`).
+
+## Ostern / Weihnachten (Event-Räume, v0.25.1)
+
+- **Was:** `ostern.webp` / `weihnachten.webp` in
+  `res/drawable-nodpi/`: finales Panorama wie
+  Kinderzimmer mit fest im Bild integrierten
+  Tab-Bereichen (Home Bett/Kuschelecke, Wusel
+  Schrank/Spiegel, Album Regal, Optionen
+  Werkstatt/Werkzeug mit Werkbank, Hebeln,
+  Zahnrädern) und großem Fenster in der Mitte
+  (Frühlingsdorf bzw. verschneites Lichterdorf).
+  Kein Canvas-Bereichs-Overlay mehr. Parallax
+  75 %, Karten 55/96. Fenster-Leben nur dezent/
+  foto-nah über dem gemalten Draußen: Glasscheibe,
+  Wetter, ferne weiche Vogelsilhouetten,
+  Wolkenlicht und warmes Lichtatmen
+  (`EASTER_WINDOW` / `CHRISTMAS_WINDOW`,
+  `drawPaintedWindowLife` in
+  `ui/SeasonalOverlay.kt`), keine Cartoon-Szene.
+- **Herkunft:** KI-generiert für Simon, von ihm
+  2027-01-02 freigegeben, Originale 2320×1088 in
+  `workspace/imagine_media/`
+  (`...keep-integrat-0-6763fb0d...` Ostern,
+  `...keep-integrat-0-2a5b3b19...` Weihnachten).
+  Keine fremden Assets/Marken.
+- **Eingebettet:** 2048×960, WebP Qualität 78,
+  ~255/317 KB.
+- **Lizenz/Upload:** wie Wintermorgen; Binärdateien
+  vor dem Snapshot-Push per GitHub-Weboberfläche
+  hochladen.

@@ -165,9 +165,13 @@ wählbar als Raum-Variante für die Zielgruppe: 🧸 Kinderzimmer
 Bett/Fenster, Schrank/Spiegel, Bücherregal und Spielkonsole),
 🎸 Jugendzimmer Jungs, 🌸 Jugendzimmer Mädchen, 🛋️ Wohnzimmer,
 🧶 Großeltern, 🎮 Gamer-Zimmer, 🌿 Naturzimmer, 🍼 Babyzimmer,
-😎 Cool & neutral oder ❄️ Wintermorgen (gemütliches Zimmer
-mit großem Fenster, verschneitem Dorf im Sonnenaufgang und
-Wuseln auf der Fensterbank, ebenfalls als Parallax-Schwenk). Jedes Zimmer hat ein echtes Fenster
+😎 Cool & neutral, ❄️ Wintermorgen, 🐣 Ostern oder
+🎄 Weihnachten (Panorama mit Bereichen je Tab bis zur
+Werkstatt bei den Optionen und großem Fenster, durch das
+man wie echt nach draußen sieht – Wetter, ferne Vögel und
+Licht nur dezent über dem Bild;
+Event-Räume schalten sich in der Saison automatisch ein,
+abschaltbar in den Optionen). Jedes Zimmer hat ein echtes Fenster
 mit Wetter nach Jahreszeit und Tageszeit, Vögeln im Frühling
 und Sommer, Weihnachts- und Osterdeko – inklusive Glasscheibe
 mit Spiegelung, beschlagenen Ecken, Frost und Regentropfen.

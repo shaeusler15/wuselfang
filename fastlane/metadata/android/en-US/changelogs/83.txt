@@ -1,0 +1,1 @@
+New "Easter" and "Christmas" event rooms with an area per tab, including the workshop in options. They switch on automatically in season; turn that off in options if you like.

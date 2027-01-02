@@ -46,6 +46,17 @@ internal val PANORAMA_WINDOW = Rect(0.010f, 0.090f, 0.105f, 0.410f)
 internal val WINTER_MORNING_WINDOW =
     Rect(0.399f, 0.0f, 0.943f, 0.680f)
 
+/**
+ * Large integrated windows of the final event
+ * panoramas (v0.25.1, Simon approved 2027-01-02):
+ * Easter centre window; Christmas main window
+ * (its smaller left window stays purely painted).
+ */
+internal val EASTER_WINDOW =
+    Rect(0.397f, 0.052f, 0.612f, 0.452f)
+internal val CHRISTMAS_WINDOW =
+    Rect(0.335f, 0.046f, 0.502f, 0.442f)
+
 internal fun DrawScope.drawSeasonalAtmosphere(
     atmosphere: SeasonalAtmosphere,
     timeSec: Float,
@@ -126,8 +137,100 @@ private fun DrawScope.drawPaintedWindowAtmosphere(
         ) {
             drawPetals(timeSec, rect)
         }
+        drawPaintedWindowLife(atmosphere, timeSec, rect)
         drawGlassPane(atmosphere, timeSec, rect)
     }
+}
+
+/**
+ * Life outside a painted/photo-like window, kept
+ * deliberately photographic and subtle (Simon
+ * 2027-01-02: real like the picture, not digital):
+ * no cartoon scenery or birds are repainted over
+ * the village. Only depth cues a real view has -
+ * slow cloud-light drift, distant soft bird
+ * silhouettes far away in spring/summer daytime,
+ * warm window-light breathing at dusk/night and
+ * a faint sun/moon glow - all low-alpha, blurred
+ * by layered gradients, clipped to the glass.
+ */
+private fun DrawScope.drawPaintedWindowLife(
+    atmosphere: SeasonalAtmosphere,
+    timeSec: Float,
+    rect: Rect
+) {
+    // Slow cloud light: broad soft bright/dim bands
+    // drifting across the painted landscape.
+    val drift = frac(timeSec * 0.004f)
+    for (band in 0 until 2) {
+        val cx = rect.left + rect.width *
+            (frac(drift + band * 0.55f) * 1.5f - 0.25f)
+        drawOval(
+            brush = Brush.radialGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.10f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, rect.top + rect.height * 0.30f),
+                radius = rect.width * 0.55f
+            ),
+            topLeft = Offset(
+                cx - rect.width * 0.55f,
+                rect.top - rect.height * 0.25f
+            ),
+            size = Size(rect.width * 1.1f, rect.height * 1.1f)
+        )
+    }
+    // Distant birds: tiny soft silhouettes with a
+    // slow wingbeat, far enough to read as real
+    // birds over the village, never cartoon figures.
+    if (atmosphere.birds) {
+        for (i in 0 until 3) {
+            val progress = frac(i * 0.37f + timeSec * 0.008f)
+            val cx = rect.left +
+                (progress * 1.2f - 0.1f) * rect.width
+            val cy = rect.top + rect.height *
+                (0.16f + i * 0.07f) +
+                sin(timeSec * 0.7f + i * 2f) *
+                rect.height * 0.008f
+            val wing = rect.width * (0.018f + i * 0.004f)
+            val flap = sin(timeSec * 3.2f + i * 1.7f) *
+                wing * 0.45f
+            val ink = Color(0xFF4A4038).copy(alpha = 0.38f)
+            drawLine(
+                ink, Offset(cx - wing, cy + flap),
+                Offset(cx, cy), strokeWidth = wing * 0.14f,
+                cap = androidx.compose.ui.graphics
+                    .StrokeCap.Round
+            )
+            drawLine(
+                ink, Offset(cx, cy),
+                Offset(cx + wing, cy + flap),
+                strokeWidth = wing * 0.14f,
+                cap = androidx.compose.ui.graphics
+                    .StrokeCap.Round
+            )
+        }
+    }
+    // Village lights breathe very slightly after
+    // dark; by day a faint warm sun glow instead.
+    val glowAlpha = when (atmosphere.dayPart) {
+        DayPart.NIGHT, DayPart.DUSK ->
+            0.10f + 0.03f * sin(timeSec * 0.8f)
+        DayPart.DAWN -> 0.12f
+        DayPart.DAY -> 0.06f
+    }
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(
+                Color.Transparent,
+                Color(0xFFFFC98A).copy(alpha = glowAlpha)
+            ),
+            startY = rect.top + rect.height * 0.45f,
+            endY = rect.bottom
+        ),
+        topLeft = rect.topLeft, size = rect.size
+    )
 }
 
 private fun DrawScope.drawWindowScene(

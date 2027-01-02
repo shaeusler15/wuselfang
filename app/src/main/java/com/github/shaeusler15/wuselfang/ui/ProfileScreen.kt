@@ -1904,6 +1904,27 @@ internal fun SettingsScreen(
                     }
                 }
             SettingsToggleRow(
+                title = "Event-Räume automatisch",
+                subtitle = if (
+                    stored.background.autoEventRooms
+                ) {
+                    "Ostern & Weihnachten schalten sich " +
+                        "in der Saison selbst ein"
+                } else {
+                    "Aus – nur deine eigene Wahl zählt"
+                },
+                checked = stored.background.autoEventRooms,
+                onCheckedChange = { enabled ->
+                    onChange(
+                        stored.copy(
+                            background = stored.background.copy(
+                                autoEventRooms = enabled
+                            )
+                        )
+                    )
+                }
+            )
+            SettingsToggleRow(
                 title = "Hintergrund-Animation",
                 subtitle = if (stored.background.animated) {
                     "Wetter, Vögel & Licht bewegen sich langsam"

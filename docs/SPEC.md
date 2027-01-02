@@ -557,6 +557,23 @@ Modi bis zum Podium als Journey.
   Rundenende die App verlässt (Identität in der
   Rangliste eingefroren, Protokoll rückwärtskompatibel).
 
+### Event-Räume Ostern/Weihnachten (v0.25.1, Simon 2027-01-02)
+
+- Zwei gemalte Event-Räume als Panorama wie
+  Kinderzimmer, Tab-Bereiche fest im Bild
+  integriert (Home, Wusel Spiegel/Schrank, Album
+  Regal, Optionen Werkstatt/Werkzeug), großes
+  Fenster Mitte; kein Canvas-Overlay. Fenster-
+  Leben dezent und foto-nah statt digital
+  (Simon 2027-01-02): Glasscheibe/Wetter, ferne
+  weiche Vögel, Wolkenlicht, Lichtatmen über dem
+  gemalten Draußen, 75-%-Parallax, Karten 55/96.
+- Manuell jederzeit wählbar; Auto-Saison default an
+  mit Opt-out „Event-Räume automatisch“ (Ostern
+  -14 Tage bis Ostermontag, Weihnachten 1.–26.12.),
+  gespeicherte Wahl kehrt danach zurück.
+- Binär-Assets vor Snapshot-Push per Web-UI hochladen.
+
 ### Wintermorgen-Hintergrund (v0.25.0, Simon 2027-01-02)
 
 - Zehnte Raum-Variante „Wintermorgen“ ❄️ nach Simons
