@@ -3,6 +3,28 @@ package com.github.shaeusler15.wuselfang.ui
 import android.graphics.BitmapFactory
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +53,7 @@ import com.github.shaeusler15.wuselfang.core.RoomAssetCamera
 import com.github.shaeusler15.wuselfang.core.RoomParallax
 import com.github.shaeusler15.wuselfang.core.SeasonalAtmosphere
 import com.github.shaeusler15.wuselfang.core.SeasonalAtmosphereLogic
+import com.github.shaeusler15.wuselfang.core.WindowTapLogic
 import androidx.compose.ui.geometry.Rect
 import java.util.Calendar
 import com.github.shaeusler15.wuselfang.R
@@ -84,11 +107,27 @@ fun AppBackground(
     var timeSec by remember { mutableFloatStateOf(0f) }
     // Seasonal window atmosphere (v0.23.0): simulated
     // from the local date/time, no internet needed.
-    val atmosphere = remember { currentSeasonalAtmosphere() }
+    val baseAtmosphere = remember {
+        currentSeasonalAtmosphere()
+    }
+    // Window tap (v0.25.2, Simon): tapping the window
+    // cycles day part and weather for this session.
+    var tappedAtmosphere by remember {
+        mutableStateOf<SeasonalAtmosphere?>(null)
+    }
+    val atmosphere = tappedAtmosphere ?: baseAtmosphere
+    var tapLabel by remember { mutableStateOf<String?>(null) }
+    var tapCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tapCount) {
+        if (tapCount > 0) {
+            delay(1800)
+            tapLabel = null
+        }
+    }
     // Event rooms (v0.25.1): Easter/Christmas rooms
     // switch on automatically in season unless the
     // user opted out in the options.
-    val theme = settings.effectiveTheme(atmosphere.holiday)
+    val theme = settings.effectiveTheme(baseAtmosphere.holiday)
     val animate = settings.animated && !reduced &&
         systemScale > 0f && !LocalReducedMotion.current
     LaunchedEffect(animate) {
@@ -106,6 +145,10 @@ fun AppBackground(
             }
         }
     }
+    val position = roomPosition
+        ?: RoomKind.entries.indexOf(room).toFloat()
+    var canvasSize by remember { mutableStateOf(Size.Zero) }
+    Box(modifier = modifier) {
     if (theme == BackgroundTheme.CHILDREN ||
         theme == BackgroundTheme.WINTER_MORNING ||
         theme == BackgroundTheme.EASTER ||
@@ -121,10 +164,15 @@ fun AppBackground(
         // je Bereich, Parallax-Fortschritt 75 %, siehe
         // RoomAssetCamera). Canvas bleibt nur Fallback,
         // falls das Asset technisch nicht lädt.
-        val position = roomPosition
-            ?: RoomKind.entries.indexOf(room).toFloat()
         val bitmap = rememberRoomBitmap(theme)
-        Canvas(modifier = modifier) {
+        Canvas(
+            modifier = Modifier.fillMaxSize()
+                .onSizeChanged {
+                    canvasSize = Size(
+                        it.width.toFloat(), it.height.toFloat()
+                    )
+                }
+        ) {
             val veil = if (reduced) 0.55f else 0.05f
             if (bitmap != null) {
                 drawRoomAsset(
@@ -167,11 +215,17 @@ fun AppBackground(
                 )
             }
         }
-        return
-    }
+    } else {
     // Room variants (v0.24.0): canvas rooms for the
     // other target groups, each with the same window.
-    Canvas(modifier = modifier) {
+    Canvas(
+        modifier = Modifier.fillMaxSize()
+            .onSizeChanged {
+                canvasSize = Size(
+                    it.width.toFloat(), it.height.toFloat()
+                )
+            }
+    ) {
         drawRoomVariant(
             theme = theme,
             room = room,
@@ -179,6 +233,169 @@ fun AppBackground(
             veilAlpha = if (reduced) 0.52f else 0.05f,
             atmosphere = atmosphere
         )
+    }
+    }
+    // Window tap observer: initial pass, never consumes,
+    // so buttons and scrolling above keep working; a
+    // short tap inside the window cycles the outside.
+    val windowRect = windowRectForTap(
+        theme, position, canvasSize
+    )
+    if (!reduced && windowRect != null) {
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .testTag("window_tap")
+                .semantics {
+                    contentDescription =
+                        "Fenster antippen: Tageszeit " +
+                            "und Wetter wechseln"
+                }
+                .pointerInput(windowRect, atmosphere) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val downEvent = awaitPointerEvent(
+                                PointerEventPass.Initial
+                            )
+                            val down = downEvent.changes
+                                .firstOrNull { it.pressed }
+                                ?: continue
+                            if (!windowRect.contains(
+                                    down.position
+                                )
+                            ) {
+                                continue
+                            }
+                            val start = down.position
+                            val startMs = down.uptimeMillis
+                            var tapped = false
+                            var waiting = true
+                            while (waiting) {
+                                val event = awaitPointerEvent(
+                                    PointerEventPass.Initial
+                                )
+                                val change = event.changes
+                                    .firstOrNull {
+                                        it.id == down.id
+                                    }
+                                if (change == null ||
+                                    !change.pressed
+                                ) {
+                                    waiting = false
+                                    tapped = change != null &&
+                                        (change.position - start)
+                                            .getDistance() < 48f &&
+                                        change.uptimeMillis -
+                                            startMs < 450L
+                                } else if (
+                                    (change.position - start)
+                                        .getDistance() >= 48f
+                                ) {
+                                    waiting = false
+                                }
+                            }
+                            if (tapped) {
+                                val next = WindowTapLogic
+                                    .tapped(atmosphere)
+                                tappedAtmosphere = next
+                                tapLabel = WindowTapLogic
+                                    .label(next)
+                                tapCount++
+                            }
+                        }
+                    }
+                }
+        )
+    }
+    tapLabel?.let { label ->
+        val density = LocalDensity.current
+        val labelOffset = with(density) {
+            val rect = windowRect
+            if (rect == null) {
+                16.dp to 84.dp
+            } else {
+                (rect.left.toDp() + 8.dp)
+                    .coerceAtLeast(8.dp) to
+                    (rect.bottom.toDp() + 10.dp)
+                        .coerceAtMost(
+                            (canvasSize.height.toDp() -
+                                120.dp).coerceAtLeast(84.dp)
+                        )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(
+                    x = labelOffset.first,
+                    y = labelOffset.second
+                )
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.96f))
+                .padding(horizontal = 12.dp, vertical = 7.dp)
+                .testTag("window_tap_label")
+        ) {
+            Text(
+                label,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF3B2F2F)
+            )
+        }
+    }
+    }
+}
+
+/**
+ * Window rectangle in screen space for tap hit
+ * testing, mapped through the same panorama crop
+ * the drawing uses (v0.25.2).
+ */
+private fun windowRectForTap(
+    theme: BackgroundTheme,
+    position: Float,
+    size: Size
+): Rect? {
+    if (size.width <= 0f || size.height <= 0f) return null
+    val painted = theme == BackgroundTheme.CHILDREN ||
+        theme == BackgroundTheme.WINTER_MORNING ||
+        theme == BackgroundTheme.EASTER ||
+        theme == BackgroundTheme.CHRISTMAS
+    if (!painted) return roomWindowRect(size)
+    val window = when (theme) {
+        BackgroundTheme.WINTER_MORNING ->
+            WINTER_MORNING_WINDOW
+        BackgroundTheme.EASTER -> EASTER_WINDOW
+        BackgroundTheme.CHRISTMAS -> CHRISTMAS_WINDOW
+        else -> PANORAMA_WINDOW
+    }
+    val imageAspect = when (theme) {
+        BackgroundTheme.WINTER_MORNING -> 1792f / 1050f
+        BackgroundTheme.EASTER,
+        BackgroundTheme.CHRISTMAS -> 2048f / 960f
+        else -> RoomAssetCamera.IMAGE_ASPECT
+    }
+    val crop = RoomAssetCamera.cropForPage(
+        pagePosition = position,
+        viewportAspect = size.width / size.height,
+        imageAspect = imageAspect
+    )
+    val rect = Rect(
+        left = (window.left - crop.left) /
+            crop.width * size.width,
+        top = (window.top - crop.top) /
+            crop.height * size.height,
+        right = (window.right - crop.left) /
+            crop.width * size.width,
+        bottom = (window.bottom - crop.top) /
+            crop.height * size.height
+    )
+    // Only tappable while the window is on screen.
+    return if (rect.right > 0f && rect.left < size.width &&
+        rect.bottom > 0f && rect.top < size.height
+    ) {
+        rect
+    } else {
+        null
     }
 }
 

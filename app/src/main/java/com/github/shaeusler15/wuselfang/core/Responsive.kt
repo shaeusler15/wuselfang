@@ -64,6 +64,15 @@ object ResponsiveLogic {
      * wo es natürlich ist: auf LARGE immer, im Handy-
      * Querformat nur mit genug Breite, sonst eine Spalte.
      */
+    /**
+     * Two tab pages side by side (v0.25.2, Simon):
+     * foldable opened / wide screen with enough height.
+     * A landscape phone stays on single pages, its
+     * height is too small for two full tab columns.
+     */
+    fun useTwoTabPages(widthDp: Int, heightDp: Int): Boolean =
+        widthDp >= LARGE_MIN_DP && heightDp >= 480
+
     fun useTwoColumns(widthDp: Int, heightDp: Int): Boolean =
         when (layoutMode(widthDp, heightDp)) {
             LayoutMode.LARGE -> true

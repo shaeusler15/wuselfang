@@ -1,0 +1,1 @@
+Wusel flitzt zwischen Home und Wusel, Foldable zeigt Home+Wusel und Album+Optionen nebeneinander, Fenster antippen wechselt Tageszeit und Wetter.

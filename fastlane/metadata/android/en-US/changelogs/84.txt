@@ -1,0 +1,1 @@
+Wusel dashes between Home and Wusel, foldable shows Home+Wusel and Album+Options side by side, tap the window to change time of day and weather.

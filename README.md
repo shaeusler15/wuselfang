@@ -175,6 +175,10 @@ abschaltbar in den Optionen). Jedes Zimmer hat ein echtes Fenster
 mit Wetter nach Jahreszeit und Tageszeit, Vögeln im Frühling
 und Sommer, Weihnachts- und Osterdeko – inklusive Glasscheibe
 mit Spiegelung, beschlagenen Ecken, Frost und Regentropfen.
+Tipp aufs Fenster und Tageszeit und Wetter wechseln weiter.
+Zwischen Home und Wusel flitzt dein Wusel kurz doppelt
+mit schnellen Füßchen rüber, und aufgeklappt zeigt ein
+Foldable Home+Wusel und Album+Optionen nebeneinander.
 Die Karten sind leicht transparent, damit der Raum
 durchscheint, bleiben aber immer gut lesbar. Leicht animiert (Einstellungen → Hintergrund,
 Animation dort auch abschaltbar; im Spiel bleibt er ruhig, damit

@@ -20,6 +20,32 @@ object ReleaseLog {
 
     val entries: List<ReleaseLogEntry> = listOf(
         ReleaseLogEntry(
+            version = "0.25.2",
+            date = "02.01.2027",
+            title = "Wusel flitzt & Fenster-Tipp",
+            highlights = listOf(
+                "🐾 Wechselst du zwischen Home und " +
+                    "Wusel, flitzt dein Wusel kurz " +
+                    "doppelt mit schnellen Füßchen " +
+                    "rüber und nimmt drüben seinen " +
+                    "Platz ein.",
+                "📖 Aufgeklappt zeigt das Foldable " +
+                    "jetzt zwei Seiten: Home und Wusel " +
+                    "nebeneinander, ein Wisch weiter " +
+                    "Album und Optionen.",
+                "🪟 Im Wintermorgen lebt es jetzt " +
+                    "draußen: Rauch aus den Schorn-" +
+                    "steinen, funkelnde Fenster und " +
+                    "Nebel über dem Dorf. Im Kinder-" +
+                    "zimmer steht draußen ein niedliches " +
+                    "Dörfchen mit Zaun und Blumen.",
+                "👆 Tipp aufs Fenster: Tageszeit und " +
+                    "Wetter wechseln weiter – Morgen, " +
+                    "Tag, Abend, Nacht und dazu Schnee, " +
+                    "Regen oder Nebel."
+            )
+        ),
+        ReleaseLogEntry(
             version = "0.25.1",
             date = "02.01.2027",
             title = "Ostern & Weihnachten",

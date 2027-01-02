@@ -161,14 +161,14 @@ private fun DrawScope.drawPaintedWindowLife(
 ) {
     // Slow cloud light: broad soft bright/dim bands
     // drifting across the painted landscape.
-    val drift = frac(timeSec * 0.004f)
+    val drift = frac(timeSec * 0.011f)
     for (band in 0 until 2) {
         val cx = rect.left + rect.width *
             (frac(drift + band * 0.55f) * 1.5f - 0.25f)
         drawOval(
             brush = Brush.radialGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.10f),
+                    Color.White.copy(alpha = 0.16f),
                     Color.Transparent
                 ),
                 center = Offset(cx, rect.top + rect.height * 0.30f),
@@ -186,7 +186,7 @@ private fun DrawScope.drawPaintedWindowLife(
     // birds over the village, never cartoon figures.
     if (atmosphere.birds) {
         for (i in 0 until 3) {
-            val progress = frac(i * 0.37f + timeSec * 0.008f)
+            val progress = frac(i * 0.37f + timeSec * 0.016f)
             val cx = rect.left +
                 (progress * 1.2f - 0.1f) * rect.width
             val cy = rect.top + rect.height *
@@ -196,7 +196,7 @@ private fun DrawScope.drawPaintedWindowLife(
             val wing = rect.width * (0.018f + i * 0.004f)
             val flap = sin(timeSec * 3.2f + i * 1.7f) *
                 wing * 0.45f
-            val ink = Color(0xFF4A4038).copy(alpha = 0.38f)
+            val ink = Color(0xFF4A4038).copy(alpha = 0.52f)
             drawLine(
                 ink, Offset(cx - wing, cy + flap),
                 Offset(cx, cy), strokeWidth = wing * 0.14f,
@@ -231,6 +231,116 @@ private fun DrawScope.drawPaintedWindowLife(
         ),
         topLeft = rect.topLeft, size = rect.size
     )
+    // Living village (v0.25.2, Simon missed movement
+    // in the winter-morning window): chimney smoke
+    // wisps rising and dissolving, warm windows
+    // twinkling softly, and a slow mist band drifting
+    // over the rooftops. All soft and photographic,
+    // never cartoon shapes over the painting.
+    for (chimney in 0 until 3) {
+        val baseX = rect.left + rect.width *
+            (0.24f + chimney * 0.27f)
+        val baseY = rect.top + rect.height * 0.62f
+        for (puff in 0 until 4) {
+            val t = frac(timeSec * 0.045f + puff * 0.25f +
+                chimney * 0.17f)
+            val cx = baseX + sin(
+                timeSec * 0.5f + puff * 1.4f + chimney
+            ) * rect.width * 0.012f +
+                t * rect.width * 0.05f
+            val cy = baseY - t * rect.height * 0.30f
+            val r = rect.width * (0.016f + t * 0.045f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(
+                        Color.White.copy(
+                            alpha = 0.20f * (1f - t)
+                        ),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy), radius = r
+                ),
+                radius = r, center = Offset(cx, cy)
+            )
+        }
+    }
+    // Twinkling village windows in the lower half.
+    val lightAlpha = when (atmosphere.dayPart) {
+        DayPart.NIGHT -> 0.85f
+        DayPart.DUSK, DayPart.DAWN -> 0.65f
+        DayPart.DAY -> 0.28f
+    }
+    for (i in 0 until 14) {
+        val lx = rect.left + rect.width *
+            (0.08f + frac(sin(i * 127.1f) * 311.7f) * 0.84f)
+        val ly = rect.top + rect.height *
+            (0.58f + frac(sin(i * 74.7f) * 197.3f) * 0.34f)
+        val twinkle = 0.55f + 0.45f *
+            sin(timeSec * (1.1f + i * 0.13f) + i * 2.1f)
+        val r = rect.width * 0.006f + 1.2f
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(
+                    Color(0xFFFFD9A0).copy(
+                        alpha = lightAlpha * twinkle
+                    ),
+                    Color.Transparent
+                ),
+                center = Offset(lx, ly), radius = r * 4f
+            ),
+            radius = r * 4f, center = Offset(lx, ly)
+        )
+        drawCircle(
+            color = Color(0xFFFFE9C4).copy(
+                alpha = lightAlpha * twinkle
+            ),
+            radius = r, center = Offset(lx, ly)
+        )
+    }
+    // Slow mist drifting over the village.
+    val mistX = rect.left + rect.width *
+        (frac(timeSec * 0.006f) * 1.6f - 0.3f)
+    drawOval(
+        brush = Brush.radialGradient(
+            listOf(
+                Color.White.copy(alpha = 0.13f),
+                Color.Transparent
+            ),
+            center = Offset(
+                mistX, rect.top + rect.height * 0.72f
+            ),
+            radius = rect.width * 0.55f
+        ),
+        topLeft = Offset(
+            mistX - rect.width * 0.55f,
+            rect.top + rect.height * 0.52f
+        ),
+        size = Size(rect.width * 1.1f, rect.height * 0.42f)
+    )
+    // Snow sparkles glinting in the winter light.
+    if (atmosphere.season == Season.WINTER &&
+        atmosphere.dayPart != DayPart.NIGHT
+    ) {
+        for (i in 0 until 18) {
+            val sx = rect.left + rect.width *
+                frac(sin(i * 91.3f) * 271.9f)
+            val sy = rect.top + rect.height *
+                (0.62f + frac(sin(i * 53.7f) * 173.1f) *
+                    0.36f)
+            val glint = kotlin.math.max(
+                0f, sin(timeSec * 2.2f + i * 1.9f)
+            )
+            if (glint > 0.55f) {
+                drawCircle(
+                    color = Color.White.copy(
+                        alpha = (glint - 0.55f) * 1.4f
+                    ),
+                    radius = rect.width * 0.004f + 1f,
+                    center = Offset(sx, sy)
+                )
+            }
+        }
+    }
 }
 
 private fun DrawScope.drawWindowScene(
@@ -317,6 +427,11 @@ private fun DrawScope.drawWindowScene(
         drawPath(hill, color = ground.copy(alpha = 0.9f))
         // A little tree outside, dressed by season.
         drawOutsideTree(atmosphere, rect)
+        // Cute village in the same style as the room
+        // (v0.25.2, Simon): tiny houses with warm
+        // windows, a picket fence and flowers, so the
+        // outside looks as lovely as the inside.
+        drawCuteVillage(atmosphere, timeSec, rect)
         when (atmosphere.dayPart) {
             DayPart.NIGHT -> {
                 drawStarsInWindow(timeSec, rect)
@@ -361,6 +476,180 @@ private fun DrawScope.drawWindowScene(
         drawGlassPane(atmosphere, timeSec, rect)
     }
     drawWindowFrame(atmosphere, rect)
+}
+
+/**
+ * Tiny cute village outside the children's-room
+ * window (v0.25.2): rounded houses in the room's
+ * warm palette, glowing windows after dark, chimney
+ * smoke, a picket fence and flower dots in spring
+ * and summer. Same soft style as the room itself.
+ */
+private fun DrawScope.drawCuteVillage(
+    atmosphere: SeasonalAtmosphere,
+    timeSec: Float,
+    rect: Rect
+) {
+    val groundY = rect.bottom - rect.height * 0.13f
+    val houses = listOf(
+        Triple(0.52f, 0.20f, Color(0xFFFFE3C2)),
+        Triple(0.74f, 0.16f, Color(0xFFF7D9E3)),
+        Triple(0.90f, 0.13f, Color(0xFFDCEFDC))
+    )
+    houses.forEachIndexed { index, (fx, fw, wall) ->
+        val hx = rect.left + rect.width * fx
+        val hw = rect.width * fw
+        val hh = rect.height * (0.17f - index * 0.02f)
+        val hy = groundY - hh
+        // Chimney with a soft smoke curl.
+        drawRect(
+            color = Color(0xFFB08968),
+            topLeft = Offset(hx + hw * 0.68f, hy - hh * 0.34f),
+            size = Size(hw * 0.16f, hh * 0.40f)
+        )
+        for (puff in 0 until 3) {
+            val t = frac(timeSec * 0.07f + puff * 0.33f +
+                index * 0.21f)
+            drawCircle(
+                color = Color.White.copy(
+                    alpha = 0.35f * (1f - t)
+                ),
+                radius = hw * (0.07f + t * 0.13f),
+                center = Offset(
+                    hx + hw * 0.76f + t * hw * 0.22f,
+                    hy - hh * 0.40f - t * hh * 0.55f
+                )
+            )
+        }
+        // Rounded house body and roof.
+        drawRoundRect(
+            color = wall,
+            topLeft = Offset(hx, hy),
+            size = Size(hw, hh),
+            cornerRadius = androidx.compose.ui.geometry
+                .CornerRadius(hw * 0.10f, hw * 0.10f)
+        )
+        val roof = Path().apply {
+            moveTo(hx - hw * 0.10f, hy + hh * 0.06f)
+            quadraticBezierTo(
+                hx + hw * 0.5f, hy - hh * 0.52f,
+                hx + hw * 1.10f, hy + hh * 0.06f
+            )
+            close()
+        }
+        drawPath(
+            roof,
+            color = when (index) {
+                0 -> Color(0xFFE07840)
+                1 -> Color(0xFFC96F96)
+                else -> Color(0xFF7FB069)
+            }
+        )
+        if (atmosphere.season == Season.WINTER) {
+            drawOval(
+                color = Color.White.copy(alpha = 0.92f),
+                topLeft = Offset(
+                    hx + hw * 0.08f, hy - hh * 0.34f
+                ),
+                size = Size(hw * 0.84f, hh * 0.30f)
+            )
+        }
+        // Door and glowing windows.
+        drawRoundRect(
+            color = Color(0xFF8A5A38),
+            topLeft = Offset(
+                hx + hw * 0.40f, hy + hh * 0.45f
+            ),
+            size = Size(hw * 0.22f, hh * 0.55f),
+            cornerRadius = androidx.compose.ui.geometry
+                .CornerRadius(hw * 0.10f, hw * 0.10f)
+        )
+        val glow = when (atmosphere.dayPart) {
+            DayPart.NIGHT -> 0.95f
+            DayPart.DUSK, DayPart.DAWN -> 0.80f
+            DayPart.DAY -> 0.35f
+        }
+        for (side in 0..1) {
+            val wx = hx + hw * (0.12f + side * 0.62f)
+            val wy = hy + hh * 0.30f
+            val twinkle = 0.75f + 0.25f * sin(
+                timeSec * 1.6f + index * 2f + side
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(
+                        Color(0xFFFFD9A0).copy(
+                            alpha = glow * twinkle * 0.7f
+                        ),
+                        Color.Transparent
+                    ),
+                    center = Offset(wx, wy),
+                    radius = hw * 0.22f
+                ),
+                radius = hw * 0.22f,
+                center = Offset(wx, wy)
+            )
+            drawRoundRect(
+                color = Color(0xFFFFE9C4).copy(alpha = glow),
+                topLeft = Offset(wx - hw * 0.07f, wy - hh * 0.11f),
+                size = Size(hw * 0.14f, hh * 0.22f),
+                cornerRadius = androidx.compose.ui.geometry
+                    .CornerRadius(3f, 3f)
+            )
+        }
+    }
+    // Picket fence along the garden.
+    val fenceY = rect.bottom - rect.height * 0.085f
+    drawRect(
+        color = Color(0xFFC99B6A),
+        topLeft = Offset(rect.left, fenceY + rect.height * 0.018f),
+        size = Size(rect.width, rect.height * 0.012f)
+    )
+    for (i in 0 until 16) {
+        val fx = rect.left + rect.width * (0.02f + i * 0.062f)
+        drawRoundRect(
+            color = Color(0xFFE8CBA8),
+            topLeft = Offset(fx, fenceY),
+            size = Size(
+                rect.width * 0.022f, rect.height * 0.055f
+            ),
+            cornerRadius = androidx.compose.ui.geometry
+                .CornerRadius(3f, 3f)
+        )
+    }
+    // Flowers and grass tufts in the warm seasons.
+    if (atmosphere.season == Season.SPRING ||
+        atmosphere.season == Season.SUMMER
+    ) {
+        val flowerColors = listOf(
+            Color(0xFFE58BB1), Color(0xFFF2C14E),
+            Color(0xFFFFFFFF), Color(0xFFFF8FA3)
+        )
+        for (i in 0 until 22) {
+            val fx = rect.left + rect.width *
+                frac(sin(i * 67.3f) * 191.7f)
+            val fy = rect.bottom - rect.height *
+                (0.02f + frac(sin(i * 41.9f) * 149.3f) * 0.07f)
+            val sway = sin(timeSec * 1.8f + i) *
+                rect.width * 0.004f
+            drawLine(
+                color = Color(0xFF5E9E5A),
+                start = Offset(fx, fy + rect.height * 0.03f),
+                end = Offset(fx + sway, fy),
+                strokeWidth = 2f
+            )
+            drawCircle(
+                color = flowerColors[i % flowerColors.size],
+                radius = rect.width * 0.012f + 1.5f,
+                center = Offset(fx + sway, fy)
+            )
+            drawCircle(
+                color = Color(0xFFFFE9C4),
+                radius = rect.width * 0.005f + 0.8f,
+                center = Offset(fx + sway, fy)
+            )
+        }
+    }
 }
 
 /**

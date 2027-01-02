@@ -190,3 +190,84 @@ object SeasonalAtmosphereLogic {
         )
     }
 }
+
+/**
+ * Tapping the window (v0.25.2, Simon): each tap moves
+ * the view outside to the next part of the day
+ * (dawn -> day -> dusk -> night -> dawn ...) and to
+ * the next season-typical weather, so children can
+ * play with the window. Session only, nothing stored;
+ * the real simulated atmosphere returns on restart.
+ */
+object WindowTapLogic {
+
+    fun nextDayPart(part: DayPart): DayPart = when (part) {
+        DayPart.DAWN -> DayPart.DAY
+        DayPart.DAY -> DayPart.DUSK
+        DayPart.DUSK -> DayPart.NIGHT
+        DayPart.NIGHT -> DayPart.DAWN
+    }
+
+    /** Weather cycle that fits the season. */
+    fun weatherCycle(season: Season): List<WindowWeather> =
+        when (season) {
+            Season.WINTER -> listOf(
+                WindowWeather.CLEAR, WindowWeather.SNOW,
+                WindowWeather.CLOUDY, WindowWeather.FOG,
+                WindowWeather.RAIN
+            )
+            Season.SUMMER -> listOf(
+                WindowWeather.CLEAR, WindowWeather.CLOUDY,
+                WindowWeather.RAIN
+            )
+            Season.SPRING, Season.AUTUMN -> listOf(
+                WindowWeather.CLEAR, WindowWeather.CLOUDY,
+                WindowWeather.RAIN, WindowWeather.FOG
+            )
+        }
+
+    fun nextWeather(
+        season: Season,
+        weather: WindowWeather
+    ): WindowWeather {
+        val cycle = weatherCycle(season)
+        val index = cycle.indexOf(weather)
+        return cycle[(index + 1).mod(cycle.size)]
+    }
+
+    fun tapped(atmosphere: SeasonalAtmosphere):
+        SeasonalAtmosphere {
+        val dayPart = nextDayPart(atmosphere.dayPart)
+        val weather = nextWeather(
+            atmosphere.season, atmosphere.weather
+        )
+        val birds = (atmosphere.season == Season.SPRING ||
+            atmosphere.season == Season.SUMMER) &&
+            dayPart != DayPart.NIGHT &&
+            weather != WindowWeather.RAIN &&
+            weather != WindowWeather.SNOW
+        return atmosphere.copy(
+            dayPart = dayPart,
+            weather = weather,
+            birds = birds
+        )
+    }
+
+    /** Short friendly label shown after a window tap. */
+    fun label(atmosphere: SeasonalAtmosphere): String {
+        val part = when (atmosphere.dayPart) {
+            DayPart.DAWN -> "🌅 Morgen"
+            DayPart.DAY -> "☀️ Tag"
+            DayPart.DUSK -> "🌇 Abend"
+            DayPart.NIGHT -> "🌙 Nacht"
+        }
+        val weather = when (atmosphere.weather) {
+            WindowWeather.CLEAR -> "klar"
+            WindowWeather.CLOUDY -> "wolken"
+            WindowWeather.RAIN -> "Regen 🌧️"
+            WindowWeather.SNOW -> "Schnee ❄️"
+            WindowWeather.FOG -> "Nebel 🌫️"
+        }
+        return "$part · $weather"
+    }
+}

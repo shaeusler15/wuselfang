@@ -90,7 +90,15 @@ fun DrawScope.drawFigure(
      * Namen/Rollen-Zeichen zeichnet die Arena getrennt
      * und bleiben voll deckend.
      */
-    alpha: Float = 1f
+    alpha: Float = 1f,
+    /**
+     * Running feet (v0.25.2): 0 = standing. Otherwise a
+     * step phase; the feet alternate quickly, one lifted
+     * and swung forward, the other pushing back.
+     */
+    runPhase: Float = 0f,
+    /** Run direction: +1 right, -1 left. */
+    runDirection: Int = 1
 ) {
     if (alpha < 1f) {
         // Ganze Figur als eine Ebene blenden, damit sich
@@ -106,7 +114,11 @@ fun DrawScope.drawFigure(
                 ),
                 Paint().apply { this.alpha = alpha.coerceIn(0f, 1f) }
             )
-            drawFigure(figure, center, radius, role, wobble, alpha = 1f)
+            drawFigure(
+                figure, center, radius, role, wobble,
+                alpha = 1f, runPhase = runPhase,
+                runDirection = runDirection
+            )
             canvas.restore()
         }
         return
@@ -128,7 +140,10 @@ fun DrawScope.drawFigure(
     // eigenen Ohren, keine Schnauze, keine Patches
     // (Korrektur Simon, 2026-12-25). Füßchen zuerst
     // (hinterm Körper unten), dann Körper mit Schattierung.
-    drawFeet(center, rx, ry, darken(body, 0.12f))
+    drawFeet(
+        center, rx, ry, darken(body, 0.12f),
+        runPhase, runDirection
+    )
     drawEars(figure.ears, center, rx, ry, body)
     drawBody(figure.bodyShape, center, rx, ry, body)
     // Weiches Licht oben links (3D-Gefühl, v0.15.0).
@@ -507,14 +522,36 @@ private fun DrawScope.drawScarf(center: Offset, rx: Float, ry: Float) {
 
 /** Kleine Füßchen unten (v0.15.0, niedlicher). */
 private fun DrawScope.drawFeet(
-    center: Offset, rx: Float, ry: Float, color: Color
+    center: Offset,
+    rx: Float,
+    ry: Float,
+    color: Color,
+    runPhase: Float = 0f,
+    runDirection: Int = 1
 ) {
     listOf(-1f, 1f).forEach { side ->
+        // Running: feet alternate - swing forward and
+        // lift, then push back low (v0.25.2).
+        val step = if (runPhase == 0f) {
+            0f
+        } else {
+            sin(
+                (runPhase + if (side > 0f) 0.5f else 0f) *
+                    2f * Math.PI.toFloat()
+            )
+        }
+        val swing = step * rx * 0.42f * runDirection
+        val lift = if (runPhase == 0f) {
+            0f
+        } else {
+            kotlin.math.max(0f, step) * ry * 0.22f
+        }
         drawOval(
             color = color,
             topLeft = Offset(
-                center.x + side * rx * 0.52f - rx * 0.30f,
-                center.y + ry * 0.82f
+                center.x + side * rx * 0.52f - rx * 0.30f +
+                    swing,
+                center.y + ry * 0.82f - lift
             ),
             size = Size(rx * 0.60f, ry * 0.30f)
         )

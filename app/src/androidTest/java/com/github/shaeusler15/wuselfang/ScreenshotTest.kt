@@ -819,4 +819,45 @@ class ScreenshotTest {
         composeRule.mainClock.advanceTimeBy(400, ignoreFrameDuration = true)
         save("tab-leiste-wusel-icon")
     }
+
+    @Test(timeout = 90000)
+    fun foldableDoppelseitenUndWuselLauf() {
+        // Wide foldable (v0.25.2): Home + Wusel side by
+        // side, then Album + Optionen; the runner dash
+        // between Home and Wusel mid-animation.
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            Box(Modifier.size(800.dp, 720.dp)) {
+                ProfileScreen(
+                    stored = StoredProfile(),
+                    onChange = {},
+                    onCreateGame = {},
+                    onJoinGame = {}
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(
+            600, ignoreFrameDuration = true
+        )
+        save("foldable-home-wusel")
+        composeRule.onNodeWithTag("tab_figure")
+            .performSemanticsAction(
+                SemanticsActions.OnClick
+            )
+        composeRule.mainClock.advanceTimeBy(
+            320, ignoreFrameDuration = true
+        )
+        save("wusel-lauf-mitte")
+        composeRule.mainClock.advanceTimeBy(
+            800, ignoreFrameDuration = true
+        )
+        composeRule.onNodeWithTag("tab_album")
+            .performSemanticsAction(
+                SemanticsActions.OnClick
+            )
+        composeRule.mainClock.advanceTimeBy(
+            900, ignoreFrameDuration = true
+        )
+        save("foldable-album-optionen")
+    }
 }

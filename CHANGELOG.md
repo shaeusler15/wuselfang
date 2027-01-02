@@ -6,6 +6,34 @@ Alle nennenswerten Änderungen an Wuselfang. Format angelehnt an
 [GitHub Releases](https://github.com/shaeusler15/wuselfang/releases)
 und in `docs/SPEC.md`.
 
+## [0.25.2] – 2027-01-02
+
+### Added
+
+- Cute run between Home and Wusel tabs: a duplicate
+  Wusel dashes across with fast alternating feet,
+  ghost copies, dust puffs and a landing squash with
+  sparkles, then takes its place (tap and swipe,
+  both directions; core/WuselRunLogic in Tabs.kt,
+  ui/WuselRun.kt).
+- Wide screens (foldable opened, width >= 600dp and
+  height >= 480dp) show two tab pages instead of
+  four: Home + Wusel side by side, one swipe to
+  Album + Optionen. Narrow and landscape-phone
+  layouts unchanged; easy to revert.
+- Winter-morning window life is now clearly visible
+  and photographic: chimney smoke wisps, twinkling
+  village windows, drifting mist, snow sparkles,
+  stronger cloud-light and bird movement.
+- Children's-room window outside in the same cute
+  style as the room: tiny houses with glowing
+  windows and smoke, picket fence, flowers.
+- Tapping the window cycles day part
+  (dawn/day/dusk/night) and season-typical weather
+  for the session, with a small label; taps are
+  observed in the initial pass and never consumed,
+  so buttons/scrolling keep working.
+
 ## [0.25.1] – 2027-01-02
 
 ### Added

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -152,50 +153,128 @@ fun ProfileScreen(
     /** Andere Wusel im gleichen WLAN (v0.16.0, Home-Bühne). */
     onlinePeers: List<PresencePeer> = emptyList()
 ) {
-    // Tab-Navigation wie Magic Sort (v0.10.0; Reihenfolge
-    // v0.13.0): Home, Figur, Album, Optionen ganz rechts;
-    // Wischen wechselt den
-    // Tab. Spiel-Einstellungen bleiben eigene Seite mit
-    // Zurück unten (Unterbereich).
-    val pagerState = rememberPagerState(
-        pageCount = { TabLogic.tabs.size }
-    )
+    // Tab navigation (v0.10.0, order v0.13.0): Home,
+    // Wusel, Album, Optionen far right; swiping switches
+    // the tab. Wide screens (v0.25.2, Simon, foldable
+    // opened) show two pages instead of four: Home +
+    // Wusel side by side, one swipe to Album + Optionen.
+    // Reversible: narrow screens keep the old pager.
     var gameSettingsOpen by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val narrowPager = rememberPagerState(
+        pageCount = { TabLogic.tabs.size }
+    )
+    val widePager = rememberPagerState(
+        pageCount = { com.github.shaeusler15.wuselfang.core
+            .WideTabPages.PAGE_COUNT }
+    )
+    var selectedTab by remember { mutableStateOf(MainTab.HOME) }
+    var wide by remember { mutableStateOf(false) }
+    // Cute run Home <-> Wusel (v0.25.2).
+    var runTrigger by remember { mutableIntStateOf(0) }
+    var runDirection by remember { mutableIntStateOf(1) }
+    var lastRunMs by remember {
+        androidx.compose.runtime.mutableLongStateOf(0L)
+    }
+    fun startRun(from: MainTab, to: MainTab) {
+        if (!com.github.shaeusler15.wuselfang.core
+                .WuselRunLogic.shouldRun(from, to)
+        ) {
+            return
+        }
+        // Tab tap and pager target both report the same
+        // switch; run only once per switch.
+        val now = System.currentTimeMillis()
+        val dir = com.github.shaeusler15.wuselfang.core
+            .WuselRunLogic.direction(from, to)
+        if (now - lastRunMs < 400L && dir == runDirection &&
+            runTrigger > 0
+        ) {
+            return
+        }
+        lastRunMs = now
+        runDirection = dir
+        runTrigger++
+    }
     fun goTab(tab: MainTab) {
+        val from = selectedTab
+        selectedTab = tab
+        startRun(from, tab)
         scope.launch {
-            pagerState.animateScrollToPage(TabLogic.indexOf(tab))
+            if (wide) {
+                widePager.animateScrollToPage(
+                    com.github.shaeusler15.wuselfang.core
+                        .WideTabPages.pageForTab(tab)
+                )
+            } else {
+                narrowPager.animateScrollToPage(
+                    TabLogic.indexOf(tab)
+                )
+            }
         }
     }
-    // Räume-Hintergrund (v0.14.0): Seite melden, damit
-    // der Raum beim Durchschalten mitwechselt. Spiel-
-    // Einstellungen zählen zur Werkstatt (Optionen).
+    // Swiping Home <-> Wusel also starts the run: watch
+    // the narrow pager's target page.
+    androidx.compose.runtime.LaunchedEffect(narrowPager, wide) {
+        if (wide) return@LaunchedEffect
+        var lastTarget = narrowPager.targetPage
+        androidx.compose.runtime.snapshotFlow {
+            narrowPager.targetPage
+        }.collect { target ->
+            if (target != lastTarget) {
+                val from = TabLogic.tabAt(lastTarget)
+                val to = TabLogic.tabAt(target)
+                if (!narrowPager.isScrollInProgress ||
+                    com.github.shaeusler15.wuselfang.core
+                        .WuselRunLogic.shouldRun(from, to)
+                ) {
+                    startRun(from, to)
+                }
+                lastTarget = target
+                selectedTab = to
+            }
+        }
+    }
+    // Swiping the wide pager moves the selection to
+    // the first tab of the newly shown pair.
+    androidx.compose.runtime.LaunchedEffect(widePager, wide) {
+        if (!wide) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow {
+            widePager.targetPage
+        }.collect { page ->
+            val pair = com.github.shaeusler15.wuselfang
+                .core.WideTabPages.tabsForPage(page)
+            if (selectedTab !in pair) {
+                selectedTab = pair.first()
+            }
+        }
+    }
+    // Room background follows the page (parallax 75%).
+    // Game settings count as the workshop (Optionen).
     androidx.compose.runtime.LaunchedEffect(
-        pagerState.currentPage, gameSettingsOpen
+        narrowPager, widePager, wide, gameSettingsOpen,
+        selectedTab
     ) {
         onCurrentTab(
-            if (gameSettingsOpen) {
-                MainTab.SETTINGS
-            } else {
-                TabLogic.tabAt(pagerState.currentPage)
-            }
+            if (gameSettingsOpen) MainTab.SETTINGS
+            else selectedTab
         )
-    }
-    // Panorama-Hintergrund (v0.15.0, Simon): EIN
-    // Kinderzimmer, Inhalts-Position folgt dem Pager –
-    // auch bei Tab-Tipp (animateScrollToPage fährt).
-    // Der Hintergrund selbst fährt per Parallax nur
-    // 75 % dieser Strecke (v0.17.0, RoomParallax in
-    // AppBackground).
-    androidx.compose.runtime.LaunchedEffect(
-        pagerState, gameSettingsOpen
-    ) {
         if (gameSettingsOpen) {
             onRoomPosition(3f)
+        } else if (wide) {
+            androidx.compose.runtime.snapshotFlow {
+                widePager.currentPage +
+                    widePager.currentPageOffsetFraction
+            }.collect { position ->
+                onRoomPosition(
+                    com.github.shaeusler15.wuselfang.core
+                        .WideTabPages.roomPosition(position)
+                )
+            }
         } else {
             androidx.compose.runtime.snapshotFlow {
-                pagerState.currentPage +
-                    pagerState.currentPageOffsetFraction
+                narrowPager.currentPage +
+                    narrowPager.currentPageOffsetFraction
             }.collect { position ->
                 onRoomPosition(position.coerceIn(0f, 3f))
             }
@@ -205,7 +284,8 @@ fun ProfileScreen(
         gameSettingsOpen = false
     }
     BackHandler(
-        enabled = !gameSettingsOpen && pagerState.currentPage != 0
+        enabled = !gameSettingsOpen &&
+            selectedTab != MainTab.HOME
     ) {
         goTab(MainTab.HOME)
     }
@@ -219,92 +299,176 @@ fun ProfileScreen(
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1f).testTag("main_pager"),
-            beyondViewportPageCount = 1
-        ) { page ->
-            when (TabLogic.tabAt(page)) {
-                MainTab.HOME -> ProfileHome(
-                    stored = stored,
-                    feedback = feedback,
-                    onChange = onChange,
-                    onOpenSection = { section ->
-                        when (section) {
-                            ProfileSection.FIGURE ->
-                                goTab(MainTab.FIGURE)
-                            ProfileSection.ALBUM ->
-                                goTab(MainTab.ALBUM)
-                            ProfileSection.SETTINGS ->
-                                goTab(MainTab.SETTINGS)
-                            ProfileSection.GAME ->
-                                gameSettingsOpen = true
-                            ProfileSection.HOME ->
-                                goTab(MainTab.HOME)
-                        }
-                    },
-                    onCreateGame = onCreateGame,
-                    onJoinGame = onJoinGame,
-                    child = child,
-                    parentState = parentState,
-                    onParentStateChange = onParentStateChange,
-                    onOpenTasks = onOpenTasks,
-                    onSwitchChild = onSwitchChild,
-                    onOpenParentMode = onOpenParentMode,
-                    kidProgress = kidProgress,
-                    todayEpochDay = todayEpochDay,
-                    onEasterEgg = onEasterEgg,
-                    updateVersion = updateVersion,
-                    onOpenUpdate = onOpenUpdate,
-                    onDismissUpdate = onDismissUpdate,
-                    sessionSummary = sessionSummary,
-                    onDismissSessionSummary =
-                        onDismissSessionSummary,
-                    onlinePeers = onlinePeers,
-                    homeVisible = pagerState.currentPage == 0
-                )
+    @Composable
+    fun tabContent(tab: MainTab) {
+        when (tab) {
+            MainTab.HOME -> ProfileHome(
+                stored = stored,
+                feedback = feedback,
+                onChange = onChange,
+                onOpenSection = { section ->
+                    when (section) {
+                        ProfileSection.FIGURE ->
+                            goTab(MainTab.FIGURE)
+                        ProfileSection.ALBUM ->
+                            goTab(MainTab.ALBUM)
+                        ProfileSection.SETTINGS ->
+                            goTab(MainTab.SETTINGS)
+                        ProfileSection.GAME ->
+                            gameSettingsOpen = true
+                        ProfileSection.HOME ->
+                            goTab(MainTab.HOME)
+                    }
+                },
+                onCreateGame = onCreateGame,
+                onJoinGame = onJoinGame,
+                child = child,
+                parentState = parentState,
+                onParentStateChange = onParentStateChange,
+                onOpenTasks = onOpenTasks,
+                onSwitchChild = onSwitchChild,
+                onOpenParentMode = onOpenParentMode,
+                kidProgress = kidProgress,
+                todayEpochDay = todayEpochDay,
+                onEasterEgg = onEasterEgg,
+                updateVersion = updateVersion,
+                onOpenUpdate = onOpenUpdate,
+                onDismissUpdate = onDismissUpdate,
+                sessionSummary = sessionSummary,
+                onDismissSessionSummary =
+                    onDismissSessionSummary,
+                onlinePeers = onlinePeers,
+                homeVisible = if (wide) {
+                    widePager.currentPage == 0
+                } else {
+                    narrowPager.currentPage == 0
+                }
+            )
+            MainTab.ALBUM -> StickerAlbumScreen(
+                progress = kidProgress,
+                familyWeek = familyWeek,
+                todayEpochDay = todayEpochDay,
+                feedback = feedback,
+                onClaimDailyGift = onClaimDailyGift,
+                onBack = { goTab(MainTab.HOME) },
+                inTab = true
+            )
+            MainTab.FIGURE -> FigureEditorScreen(
+                stored = stored,
+                feedback = feedback,
+                child = child,
+                onChange = onChange,
+                onBack = { goTab(MainTab.HOME) },
+                inTab = true
+            )
+            MainTab.SETTINGS -> SettingsScreen(
+                stored = stored,
+                feedback = feedback,
+                onChange = onChange,
+                onOpenParentMode = onOpenParentMode,
+                onCheckUpdate = onCheckUpdate,
+                onOpenUpdate = onOpenUpdate,
+                showUpdateButton = showUpdateButton,
+                onBack = { goTab(MainTab.HOME) },
+                inTab = true
+            )
+        }
+    }
 
-                MainTab.ALBUM -> StickerAlbumScreen(
-                    progress = kidProgress,
-                    familyWeek = familyWeek,
-                    todayEpochDay = todayEpochDay,
-                    feedback = feedback,
-                    onClaimDailyGift = onClaimDailyGift,
-                    onBack = { goTab(MainTab.HOME) },
-                    inTab = true
-                )
-
-                MainTab.FIGURE -> FigureEditorScreen(
-                    stored = stored,
-                    feedback = feedback,
-                    child = child,
-                    onChange = onChange,
-                    onBack = { goTab(MainTab.HOME) },
-                    inTab = true
-                )
-
-                MainTab.SETTINGS -> SettingsScreen(
-                    stored = stored,
-                    feedback = feedback,
-                    onChange = onChange,
-                    onOpenParentMode = onOpenParentMode,
-                    onCheckUpdate = onCheckUpdate,
-                    onOpenUpdate = onOpenUpdate,
-                    showUpdateButton = showUpdateButton,
-                    onBack = { goTab(MainTab.HOME) },
-                    inTab = true
-                )
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        val isWide = ResponsiveLogic.useTwoTabPages(
+            maxWidth.value.toInt(), maxHeight.value.toInt()
+        )
+        androidx.compose.runtime.LaunchedEffect(isWide) {
+            if (isWide != wide) {
+                wide = isWide
+                // Keep the selected tab visible after
+                // folding/unfolding.
+                if (isWide) {
+                    widePager.scrollToPage(
+                        com.github.shaeusler15.wuselfang.core
+                            .WideTabPages
+                            .pageForTab(selectedTab)
+                    )
+                } else {
+                    narrowPager.scrollToPage(
+                        TabLogic.indexOf(selectedTab)
+                    )
+                }
             }
         }
-        MainTabBar(
-            ownFigure = stored.profile.figure,
-            selected = TabLogic.tabAt(pagerState.currentPage),
-            onSelect = { tab ->
-                feedback?.play(SoundId.CLICK)
-                goTab(tab)
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            ) {
+                if (isWide) {
+                    HorizontalPager(
+                        state = widePager,
+                        modifier = Modifier.fillMaxSize()
+                            .testTag("main_pager_wide"),
+                        beyondViewportPageCount = 1
+                    ) { page ->
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            com.github.shaeusler15.wuselfang
+                                .core.WideTabPages
+                                .tabsForPage(page)
+                                .forEachIndexed { index, tab ->
+                                    if (index > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .padding(
+                                                    vertical = 18.dp
+                                                )
+                                                .background(
+                                                    WarmBorder.copy(
+                                                        alpha = 0.55f
+                                                    )
+                                                )
+                                                .width(1.dp)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    ) {
+                                        tabContent(tab)
+                                    }
+                                }
+                        }
+                    }
+                } else {
+                    HorizontalPager(
+                        state = narrowPager,
+                        modifier = Modifier.fillMaxSize()
+                            .testTag("main_pager"),
+                        beyondViewportPageCount = 1
+                    ) { page ->
+                        tabContent(TabLogic.tabAt(page))
+                    }
+                }
+                // The dashing duplicate, above the pages,
+                // never blocking touches.
+                WuselRunOverlay(
+                    figure = stored.profile.figure,
+                    trigger = runTrigger,
+                    direction = runDirection,
+                    wide = isWide,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
-        )
+            MainTabBar(
+                ownFigure = stored.profile.figure,
+                selected = selectedTab,
+                onSelect = { tab ->
+                    feedback?.play(SoundId.CLICK)
+                    goTab(tab)
+                }
+            )
+        }
     }
 }
 

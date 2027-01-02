@@ -557,6 +557,33 @@ Modi bis zum Podium als Journey.
   Rundenende die App verlässt (Identität in der
   Rangliste eingefroren, Protokoll rückwärtskompatibel).
 
+### Wusel-Lauf, Foldable-Doppelseiten, Fenster-Tipp (v0.25.2, Simon 2027-01-02)
+
+- Home↔Wusel (Tipp und Wischen, beide Richtungen):
+  Doppel-Wusel flitzt mit schnellen alternierenden
+  Füßchen, Geisterkopien, Staub und Lande-Squash
+  rüber und nimmt drüben Platz (`WuselRunLogic`,
+  `ui/WuselRun.kt`, Füße in `drawFigure(runPhase)`).
+- Breit (Foldable offen, ≥600 dp breit und ≥480 dp
+  hoch): zwei Seiten statt vier – Home+Wusel
+  nebeneinander, Wisch zu Album+Optionen
+  (`WideTabPages`, `useTwoTabPages`); schmal/quer
+  unverändert, leicht rückgängig zu machen.
+  Panorama-Position 0,5 bzw. 2,5 (zwischen Bereichen).
+- Wintermorgen-Fenster bewegt sich sichtbar und
+  foto-nah: Schornsteinrauch, funkelnde Dorffenster,
+  Nebelband, Schneeglitzern, stärkeres Wolkenlicht
+  und Vogelsilhouetten, kein Cartoon über dem Bild.
+- Kinderzimmer draußen im gleichen niedlichen Stil:
+  Häuschen mit leuchtenden Fenstern/Rauch, Zaun,
+  Blumen/Gras (Frühling/Sommer), Schnee auf Dächern.
+- Fenster antippen schaltet Tagesabschnitt
+  (Morgen→Tag→Abend→Nacht) und jahreszeitliches
+  Wetter weiter (`WindowTapLogic`), nur Sitzung,
+  kleines Label; Tipp wird nur beobachtet
+  (Initial-Pass, nie konsumiert), Buttons/Scrollen
+  bleiben bedienbar. Im Spiel kein Tipp.
+
 ### Event-Räume Ostern/Weihnachten (v0.25.1, Simon 2027-01-02)
 
 - Zwei gemalte Event-Räume als Panorama wie
